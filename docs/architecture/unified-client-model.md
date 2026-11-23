@@ -59,13 +59,13 @@ Trust follows the role, not the client type:
 
 Enabling `player` creates (or re-links on re-registration) the `devices` row, exactly as `PlayerDevice::register` does now. The player endpoints (`commands`, `state`) keep their paths and behaviour ([players.md](../api/players.md)); the token in the URL is the client's `api_token`. The Pi node therefore needs no new protocol for `player`: it speaks the player protocol next to its job REST calls.
 
-Existing players are migrated, not re-registered: each `player_token` meta becomes a `clients` row (`kind` from `player_kind`, `roles: ["player"]`, `enabled_roles: ["player"]`, no approval step) and the old token keeps working (accepted as an alias of the client's token) until the client sends its first request with the new one. `adopt_device_id` and `adopt_by_name` keep their meaning: they attach a new client to an existing player device.
+Existing players are migrated, not re-registered: each `player_token` meta becomes a `clients` row (`label` from `player_kind`, `kind: client`, `roles: ["player"]`, `enabled_roles: ["player"]`, no approval step) and the old token keeps working (accepted as an alias of the client's token) until the client sends its first request with the new one. `adopt_device_id` and `adopt_by_name` keep their meaning: they attach a new client to an existing player device.
 
 ### 5. Compatibility
 
 - `POST /api/players/register` stays as a thin wrapper that registers a client with `roles: ["player"]` and returns the same response. No client app changes for the old kinds.
 - `GET /api/players` and `GET /api/devices` are unchanged; the device gains `roles` and `capabilities` fields (additive).
-- OpenAPI: `ClientRegistration` gets `roles` and `capabilities`; the player register schema relaxes `kind` from an enum to a pattern. The iOS `Models.swift` decodes unknown kinds as a generic label (check this first: a Swift enum with no default would fail).
+- OpenAPI: `ClientRegistration` gets `roles` and `capabilities`; the player register call's `kind` (`web`, `ios`, …) becomes the free `label`. The iOS `Models.swift` must decode an unknown label as a generic one (check this first: a Swift enum with no default would fail).
 - `NodeRoles::KNOWN` is unchanged, so the node binary and its tests are untouched.
 
 ## Open points
@@ -123,10 +123,10 @@ Goal: any client can declare `roles`, `capabilities` and a `label` at registrati
 
 ## Steps
 
-1. Server (detailed above): accept `roles`/`capabilities` on `POST /api/clients/register` for every client; derive `agent`; free-form `kind`; tests. Nodes unchanged.
+1. Server (detailed above): accept `roles`/`capabilities` on `POST /api/clients/register` for every client; the free `label` (`kind` stays `client`/`node`); tests. Nodes unchanged.
 2. Server: `player` role creates the device; `/api/players/register` becomes the wrapper; migration of existing player tokens; tests (browser, iOS, adopt-by-name stay green).
 3. OpenAPI, `players.md`, `client-devices.md`, `node-agent.md`, `CLAUDE.md` updated; approval UI shows roles.
-4. Clients: `ReMomentBar` registers with `roles: ["player"]`, `kind: "mac"` (no server change needed for the label after step 1); check iOS decoding of unknown kinds.
+4. Clients: `ReMomentBar` registers with `roles: ["player"]`, `label: "mac"` (no server change needed for the label after step 1); check iOS decoding of unknown labels.
 5. Node: build the `player` role (18.4) on the player protocol.
 
 Until step 1 is done, ReMomentBar sends `kind: "ios"` and works with the server as it is.
