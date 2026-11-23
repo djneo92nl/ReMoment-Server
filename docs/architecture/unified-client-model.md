@@ -158,7 +158,7 @@ Goal: a client that declares `roles: ["player"]` gets a player device and a toke
 1. **Built (2026-11-25):** any client declares `roles`, `capabilities` and a `label`; `kind` stays `client`/`node`; gated roles need a node.
 2. **Built (2026-11-25):** the `player` role provisions a device, auto-approval for player-only clients, one token on both route families.
 3. Optional, later: move existing players to client rows (so they get labels and roles in the admin UI), and make `/api/players/register` a wrapper. Only worth doing if the old path becomes a burden.
-4. Clients: `ReMomentBar` registers at `/api/clients/register` with a random `hardware_id` kept in its settings, `roles: ["player"]`, `label: "mac"` and `capabilities.player`, and uses the returned `api_token` for the player routes; check iOS decoding of unknown labels first.
+4. **Built for ReMomentBar (2026-11-25, checked against a fake server only):** `ReMomentBar` registers at `/api/clients/register` with a random `hardware_id` kept in its settings, `roles: ["player"]`, `label: "mac"` and `capabilities.player`, and uses the returned `api_token` for the player routes; check iOS decoding of unknown labels first.
 5. Node: build the `player` role (18.4) on the player protocol.
 
 Until step 2 is done, ReMomentBar sends `kind: "ios"` to `/api/players/register` and works with the server as it is.
