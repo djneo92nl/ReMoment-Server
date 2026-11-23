@@ -1,6 +1,6 @@
 # Unified client model (plan)
 
-> **Status:** step 1 built (2026-11-25, server only, tests in `tests/Feature/Api/UnifiedClientTest.php`); steps 2 to 5 are plans. Written 2026-11-23.
+> **Status:** step 1 built (2026-11-25, server only, tests in `tests/Feature/Api/UnifiedClientTest.php`); step 2 is planned in detail below; steps 3 to 5 are plans. Written 2026-11-23.
 
 Today a thing that plays or captures audio for ReMoment is described in two unrelated ways. This plan makes one: **what a client can do is declared as roles and capabilities; `kind` is only a label.** The first user is the Mac menu bar app (`ReMomentBar`, repo `~/Code/ReMomentBar`, plan in its `PLAN-player.md`), the second the Raspberry Pi node's `player` role (workstream 18.4, [node-agent.md](node-agent.md)).
 
@@ -47,31 +47,32 @@ Reading the code showed two different things are called `kind`: `clients.kind` (
 
 ### 3. One registration, one approval model
 
-All clients register at `POST /api/clients/register` (existing flow: pairing code, approval, `api_token`). A new, optional `roles` + `capabilities` pair is accepted from every client, not only nodes. The `player_token` and `api_token` become one token per client.
+New clients register at `POST /api/clients/register` (existing flow: pairing code, approval, `api_token`) and declare `roles` and `capabilities` (step 1, built). Trust follows the role, not the client type:
 
-Trust follows the role, not the client type:
-
-- **Open roles (`player` only)** are enabled on registration, as players are today. A player with no other role needs no approval and shows up at once, so the web `/player`, the iOS app and the ESP32 keep working without a pairing step.
-- **Gated roles (`line-in`, `ripper`, `sync-target`)** stay declared until the admin switches them on (`enabled_roles`, unchanged). A client that declares both gets its `player` device at once and waits for the rest.
+- **Open roles (`player`)** need no admin. A client that declares only open roles is **approved at once** (setting `clients.auto_approve_players`, default on; off means the admin approves it like any client), so it has its token and its device straight away. A player today needs no admin either, so this adds no new exposure.
+- **Gated roles (`line-in`, `ripper`, `sync-target`)** stay declared until the admin switches them on (`enabled_roles`, unchanged), and need `kind: node`. A node that declares `player` as well gets its device when the admin switches `player` on.
 - The pairing code and the approval screen show the roles and what each unlocks.
 
 ### 4. The `player` role creates the device
 
-Enabling `player` creates (or re-links on re-registration) the `devices` row, exactly as `PlayerDevice::register` does now. The player endpoints (`commands`, `state`) keep their paths and behaviour ([players.md](../api/players.md)); the token in the URL is the client's `api_token`. The Pi node therefore needs no new protocol for `player`: it speaks the player protocol next to its job REST calls.
+When `player` becomes active for a client (at registration for an auto-approved client, at approval or role switch for a node) the server **provisions** a `devices` row of the existing player kind (driver `PlayerDriver`, as `PlayerDevice::register` makes it today) and links it to the client. From then on the player routes ([players.md](../api/players.md): `commands`, `state`) work unchanged, with the client's `api_token` in the URL.
 
-Existing players are migrated, not re-registered: each `player_token` meta becomes a `clients` row (`label` from `player_kind`, `kind: client`, `roles: ["player"]`, `enabled_roles: ["player"]`, no approval step) and the old token keeps working (accepted as an alias of the client's token) until the client sends its first request with the new one. `adopt_device_id` and `adopt_by_name` keep their meaning: they attach a new client to an existing player device.
+Tokens are **not merged**. The two schemes stay: players keep their hashed `player_token` meta (many tokens per device, for `adopt_device_id`), clients keep the plaintext `api_token`. `PlayerDevice::findByToken()` accepts both: the hashed meta first, else a client whose `api_token` matches, whose `player` role is active and which has a linked device. One credential then serves `/api/clients/{token}/…` and `/api/players/{token}/…`, and nothing else in the player code changes, since every player route already resolves its device through `findByToken`.
+
+Existing players are **not migrated and `/api/players/register` is not touched** in this plan: they keep working as they are (hashed token, `player_kind` meta). Whether they ever become `clients` rows is a later, optional step (see Steps); nothing here needs it.
 
 ### 5. Compatibility
 
-- `POST /api/players/register` stays as a thin wrapper that registers a client with `roles: ["player"]` and returns the same response. No client app changes for the old kinds.
-- `GET /api/players` and `GET /api/devices` are unchanged; the device gains `roles` and `capabilities` fields (additive).
-- OpenAPI: `ClientRegistration` gets `roles` and `capabilities`; the player register call's `kind` (`web`, `ios`, …) becomes the free `label`. The iOS `Models.swift` must decode an unknown label as a generic one (check this first: a Swift enum with no default would fail).
-- `NodeRoles::KNOWN` is unchanged, so the node binary and its tests are untouched.
+- `POST /api/players/register`, `GET /api/players` and the player routes are unchanged; the browser player, the iOS app and the ESP32 need no change.
+- `GET /api/players` shows `label` as `kind` for a device that has a client, else the `player_kind` meta.
+- OpenAPI: the register response for an approved player client and the status answer gain the player fields (`device_id`, `command_topic`, `last_command_id`, `mqtt`), the same as the player register response.
+- The iOS `Models.swift` must decode an unknown label as a generic one (check this first: a Swift enum with no default would fail), since `kind` in `GET /api/players` can now be any label.
+- `NodeRoles::KINDS` and the node binary are untouched.
 
 ## Open points
 
-1. **Is `player` really approval-free?** A browser player today needs no admin. Keeping that means any LAN client can add a device to the list; that is already true. Alternative: approval for non-browser kinds only, which brings the `kind` check back, so not recommended.
-2. **Token merge.** Players use a hashed `player_token` meta, clients a plaintext `api_token`. The merge picks one scheme (hashed, with the plaintext column kept only for the existing client routes); see the token note in [node-agent.md](node-agent.md#2-registration-and-roles).
+1. **Auto-approval.** A player-only client is approved without the admin, like a player today. `clients.auto_approve_players` turns it off. Open: also cap how many players one IP may register per hour (nothing limits this today, and the housekeeping only hides, never deletes)?
+2. **Tokens stay two schemes.** The plaintext `api_token` is a known weakness ([node-agent.md](node-agent.md), token note); fixing that (hash it) is its own change, not part of this plan.
 3. **Mac `line-in`**: see the next section.
 4. **`sync-target` and `player` on one node** (an offline library the node plays from) needs its own plan ([node-agent.md](node-agent.md), 18.4).
 
@@ -123,12 +124,39 @@ Goal: any client can declare `roles`, `capabilities` and a `label` at registrati
 
 **Risk**: low. All changes are additive; the only behaviour change is that a non-node client's `roles` and `enabled_roles` are no longer discarded.
 
+## Step 2 in detail (server only)
+
+Goal: a client that declares `roles: ["player"]` gets a player device and a token that works on the player routes, with no second registration. Nothing existing changes.
+
+**Registration** (`ClientController::register`, `ClientAdmin`): accept an optional `name` (the device and client name, max 255; the admin can rename) and, for the player role, `capabilities.player` = `{ controls: [...], formats: [...], profile: "mp3-lo" }` (same meaning and defaults as the player register call; unknown controls and profiles are dropped). A new client whose declared roles are all open and non-empty, with the setting on, is approved in the same request through `ClientAdmin::approve` (type `single`, no assigned devices) and the `201` answer then also carries `api_token` and the player fields below. Re-registering with a known `hardware_id` returns the same client and device (a stable `hardware_id` is how a reinstall finds its device again; `adopt_by_name` is not needed on this path).
+
+**`App\Domain\Players\PlayerClients`** (new):
+- `provision(Client): ?Device`: when `player` is active and no device is linked, create the player device (reusing the creation code of `PlayerDevice::register`, extracted into one method both use), set its meta from `capabilities.player` and the label (`player_kind` is also set, so `PlayerDevice::kind()` and the housekeeping keep working), link it with the device meta `player_client_id`. When a device is linked, refresh the name and capabilities (a re-registration). Idempotent.
+- `deviceFor(Client): ?Device` and `clientFor(Device)` through that meta; `answer(Client): array` builds `device_id`, `command_topic`, `last_command_id`, `mqtt` (host, port, ws_port) exactly as `PlayerController::register` does today (that response is moved into a shared method).
+- `unlink(Client)`: removes the link when the client is deleted (the device stays and is hidden by the housekeeping when silent, as any old player; its history stays).
+
+**Where it is called**: `register` (auto-approved client), `ClientAdmin::approve` and `ClientAdmin::update` (a node whose admin ticked `player`), and `ClientAdmin::delete` (`unlink`). A client that loses `player` (re-registers without it) keeps its device but the token stops working on the player routes (`findByToken` needs the active role).
+
+**Token lookup**: `PlayerDevice::findByToken()` as described above. `PlayerController::device($token)` and every other lookup keep calling it.
+
+**`status`** (`/api/clients/status/{registrationToken}`): an approved player client gets the same player fields as the register answer, so a client that waited for approval (setting off) finds its device there.
+
+**Setting**: `clients.auto_approve_players` (bool, default on), in `config/clients.php` and the settings page next to the client list. A plain client that declared nothing is unchanged and still pending.
+
+**Not touched**: `/api/players/register`, the hashed `player_token` meta, `PlayerDriver`, the player housekeeping query (it sees these devices like any other player), the node binary.
+
+**Tests** (`tests/Feature/Api/PlayerClientTest.php`, SQLite, reusing `PlayerApiTest` helpers): registering with `roles: ["player"]` and `capabilities.player` answers `201` with an `api_token` and `device_id`, and creates one device whose `capabilities`, `formats` and `profile` match; the same `api_token` works for `PUT /api/players/{token}/state` and `GET /api/players/{token}/commands`, and its commands reach the device; a second registration with the same `hardware_id` returns the same client and device; with `clients.auto_approve_players` off the client is pending and has no device until approved, then `status` carries the player fields; a gated role without `kind: node` is still `422`; a node that declares `player` gets no device until the admin ticks it; a client that drops `player` can no longer use the player routes (404) and its device stays; deleting the client keeps the device; the legacy `/api/players/register` and all existing player tests stay green; `GET /api/players` shows the label as `kind`; a device that has no client is unchanged.
+
+**Docs**: `players.md` (a section "Registering as a client"), `client-devices.md` (register `name`, `capabilities.player`, the `201` answer, the status answer), `openapi.yaml`, the settings doc, and this file.
+
+**Risk**: low to medium. The new path is additive and the old one is untouched; the one change to an existing function is `findByToken`'s fallback (a query on `clients.api_token`, indexed by its unique constraint) and the extraction of the device creation into a shared method, which `PlayerApiTest` and `PlayerHousekeepingTest` cover.
+
 ## Steps
 
-1. Server (detailed above): accept `roles`/`capabilities` on `POST /api/clients/register` for every client; the free `label` (`kind` stays `client`/`node`); tests. Nodes unchanged.
-2. Server: `player` role creates the device; `/api/players/register` becomes the wrapper; migration of existing player tokens; tests (browser, iOS, adopt-by-name stay green).
-3. OpenAPI, `players.md`, `client-devices.md`, `node-agent.md`, `CLAUDE.md` updated; approval UI shows roles.
-4. Clients: `ReMomentBar` registers with `roles: ["player"]`, `label: "mac"` (no server change needed for the label after step 1); check iOS decoding of unknown labels.
+1. **Built (2026-11-25):** any client declares `roles`, `capabilities` and a `label`; `kind` stays `client`/`node`; gated roles need a node.
+2. Server (detailed above): the `player` role provisions a device, auto-approval for player-only clients, one token on both route families.
+3. Optional, later: move existing players to client rows (so they get labels and roles in the admin UI), and make `/api/players/register` a wrapper. Only worth doing if the old path becomes a burden.
+4. Clients: `ReMomentBar` registers at `/api/clients/register` with a random `hardware_id` kept in its settings, `roles: ["player"]`, `label: "mac"` and `capabilities.player`, and uses the returned `api_token` for the player routes; check iOS decoding of unknown labels first.
 5. Node: build the `player` role (18.4) on the player protocol.
 
-Until step 1 is done, ReMomentBar sends `kind: "ios"` and works with the server as it is.
+Until step 2 is done, ReMomentBar sends `kind: "ios"` to `/api/players/register` and works with the server as it is.
