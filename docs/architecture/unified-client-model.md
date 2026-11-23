@@ -37,9 +37,13 @@ One vocabulary, the existing closed list in `App\Domain\Node\NodeRoles`:
 
 A **Mac** declares `player` (and `line-in` if the user wants its audio input offered). A **Pi with a DAC and a USB turntable input** declares `player` and `line-in`. A **browser tab** declares `player`. An **ESP32 player** declares `player`.
 
-### 2. `kind` is a free label
+### 2. A free `label`; `kind` stays closed
 
-`kind` stays on the row, but only drives the icon and wording ("Mac", "Pi", "Browser", "Phone"). It is a short string (`^[a-z0-9-]{1,20}$`), unknown values are accepted and shown with a generic icon. Nothing branches on it. The four current values keep working. The old node `kind` (`client` or `node`) is a different field: it becomes `agent` (a client that runs jobs, i.e. has at least one non-`player` role) and is derived from the declared roles instead of being fixed at registration. The stored `kind: node` stays valid for existing rows.
+Reading the code showed two different things are called `kind`: `clients.kind` (`client` or `node`, a closed list that the node binary, `AuthenticatesNode` and the job code key off) and the player's display label (the `player_kind` meta: `web`, `ios`, `esp32`, `retro`). Only the second should become free. So:
+
+- `clients.kind` **stays** `client` or `node` and keeps its meaning (a node runs jobs for gated roles). Not touched.
+- A new `clients.label` (string, max 20, `^[a-z0-9-]{1,20}$`, nullable) is the free display label ("mac", "pi", "browser", "phone"): icon and wording only, nothing branches on it, unknown values are accepted. For a player it replaces `player_kind`.
+- A client that declares a **gated** role (`line-in`, `ripper`, `sync-target`) must register as `kind: node` (`hardware_id` required, as today). A client that declares only `player` is `kind: client`. So a Mac with only the player is a `client`, and becomes a `node` the day it also offers line-in. No new "agent" field is needed.
 
 ### 3. One registration, one approval model
 
@@ -89,9 +93,37 @@ Wanted: the Mac menu bar app declares `line-in` and offers its inputs as a sourc
 
 **Order.** The `player` role first (plan in `ReMomentBar/PLAN-player.md`), then the spike, then the `line-in` role in the app: job fetch, supervisor, input picker, permission handling, status in the heartbeat.
 
+## Step 1 in detail (server only, nodes unchanged)
+
+Goal: any client can declare `roles`, `capabilities` and a `label` at registration; nothing changes for existing clients, nodes or players. No new endpoint, no change to approval or to the player routes.
+
+**Migration** (`2026_11_25_…_add_label_to_clients_table`): `clients.label` string(20) nullable. No data change.
+
+**`App\Domain\Node\NodeRoles`**: add `OPEN_ROLES = ['player']`, `gated()` (the rest) and `LABEL_PATTERN`; `normalizeLabel(?string): ?string` (lower-case, pattern or null).
+
+**`ClientController::register`** (today roles and capabilities are honoured only for `kind: node`, `ClientController.php:45`):
+- validate `label` (`nullable|string|max:20|regex`); keep `kind in client,node`;
+- accept `roles` and `capabilities` for every kind; for `kind: client` any gated role is `422 role_requires_node` ("register as kind node to offer line-in"), so the job code never sees a non-node with a gated role;
+- store `roles`, `capabilities` and `label` for every client; set `enabled_roles` to the declared **open** roles at creation (`player`), and on re-registration to the old enabled roles within the declared ones **plus** the declared open roles (a dropped role is removed, as for nodes now);
+- `kind_mismatch` and `hardware_id_required` behave as today; the response is unchanged except for `label`.
+
+**`ClientController::status`**: add `roles` (the active ones) and `label` to the approved answer for every client, not only nodes (additive; the node keys `kind`, `client_id` stay). `devices` and the approval step are untouched.
+
+**`ClientAdmin::approve` / `update`** (`ClientAdmin.php:39`, `:70`): they set `enabled_roles` to `null` for a non-node, which would drop the auto-enabled `player`. Change to: keep the open roles for everyone, gated roles only for nodes (as now).
+
+**Admin UI** (`client-manager.blade.php`, role badges at line 182 sit under `isNode()`): show the label and the role badges for any client that declared roles; the role switches stay node-only (a client has only the open role, always on).
+
+**Docs and contract**: `docs/api/client-devices.md` (register fields `label`, `roles`, `capabilities`; the status answer), `docs/architecture/client-devices.md` (column), `docs/api/openapi.yaml` (`ClientRegistration`, status), `node-agent.md` (decision "kind is separate from type" gets a pointer here).
+
+**Tests** (`tests/Feature/Api/ClientApiTest.php` and `NodeClientTest.php` style, SQLite): a client with `roles: ["player"]` and a label registers (201) and has `enabled_roles = ["player"]`; `roles: ["line-in"]` with `kind: client` is `422 role_requires_node`; a node still declares gated roles and gets none enabled; re-registration keeps `player` and drops a role no longer declared; an unknown label shape is `422` and a new unknown value like `mac` is stored; the status answer carries `roles` and `label` for a plain client; approve and edit keep `player`; every existing test stays green.
+
+**Not in step 1** (so the step stays safe): the `player` role creating the device, approval-free player-only clients, merging `player_token` and `api_token`, `/api/players/register` as a wrapper. Those are step 2. After step 1 the Mac app can already send `roles: ["player"]` and `label: "mac"` to `/api/clients/register`, but keeps using `/api/players/register` until step 2 links the two.
+
+**Risk**: low. All changes are additive; the only behaviour change is that a non-node client's `roles` and `enabled_roles` are no longer discarded.
+
 ## Steps
 
-1. Server: accept `roles`/`capabilities` on `POST /api/clients/register` for every client; derive `agent`; free-form `kind`; tests. Nodes unchanged.
+1. Server (detailed above): accept `roles`/`capabilities` on `POST /api/clients/register` for every client; derive `agent`; free-form `kind`; tests. Nodes unchanged.
 2. Server: `player` role creates the device; `/api/players/register` becomes the wrapper; migration of existing player tokens; tests (browser, iOS, adopt-by-name stay green).
 3. OpenAPI, `players.md`, `client-devices.md`, `node-agent.md`, `CLAUDE.md` updated; approval UI shows roles.
 4. Clients: `ReMomentBar` registers with `roles: ["player"]`, `kind: "mac"` (no server change needed for the label after step 1); check iOS decoding of unknown kinds.
