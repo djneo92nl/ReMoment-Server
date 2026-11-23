@@ -1,6 +1,6 @@
 # Unified client model (plan)
 
-> **Status:** plan, nothing built. Written 2026-11-23.
+> **Status:** step 1 built (2026-11-25, server only, tests in `tests/Feature/Api/UnifiedClientTest.php`); steps 2 to 5 are plans. Written 2026-11-23.
 
 Today a thing that plays or captures audio for ReMoment is described in two unrelated ways. This plan makes one: **what a client can do is declared as roles and capabilities; `kind` is only a label.** The first user is the Mac menu bar app (`ReMomentBar`, repo `~/Code/ReMomentBar`, plan in its `PLAN-player.md`), the second the Raspberry Pi node's `player` role (workstream 18.4, [node-agent.md](node-agent.md)).
 
@@ -118,6 +118,8 @@ Goal: any client can declare `roles`, `capabilities` and a `label` at registrati
 **Tests** (`tests/Feature/Api/ClientApiTest.php` and `NodeClientTest.php` style, SQLite): a client with `roles: ["player"]` and a label registers (201) and has `enabled_roles = ["player"]`; `roles: ["line-in"]` with `kind: client` is `422 role_requires_node`; a node still declares gated roles and gets none enabled; re-registration keeps `player` and drops a role no longer declared; an unknown label shape is `422` and a new unknown value like `mac` is stored; the status answer carries `roles` and `label` for a plain client; approve and edit keep `player`; every existing test stays green.
 
 **Not in step 1** (so the step stays safe): the `player` role creating the device, approval-free player-only clients, merging `player_token` and `api_token`, `/api/players/register` as a wrapper. Those are step 2. After step 1 the Mac app can already send `roles: ["player"]` and `label: "mac"` to `/api/clients/register`, but keeps using `/api/players/register` until step 2 links the two.
+
+**Built as planned**, with two decisions made while building: a node's declared `player` is **not** auto-enabled yet (nodes stay exactly as before; that is step 2), and a registration that sends `roles: []` explicitly clears the roles while one that leaves `roles` out leaves them alone.
 
 **Risk**: low. All changes are additive; the only behaviour change is that a non-node client's `roles` and `enabled_roles` are no longer discarded.
 

@@ -32,6 +32,7 @@ Client devices (ESP8266, ESP32, Raspberry Pi, software integrations) register wi
 | `battery_percent` | unsigned tinyint nullable | null | 0–100, reported on heartbeat; null = no battery / never reported |
 | `battery_charging` | boolean nullable | null | true while on external power, reported on heartbeat |
 | `kind` | string(20) | `client` | `client` or `node` (workstream 18, [node-agent.md](node-agent.md)); fixed at first registration. Separate from `type`, which is about the players a client sees |
+| `label` | string(20) nullable | null | Free display label (`mac`, `pi`, `web`), pattern `^[a-z0-9-]{1,20}$`; icon and wording only. Not `kind` |
 | `roles` | json nullable | null | A node's declared roles (`App\Domain\Node\NodeRoles`: `ripper`, `line-in`, `player`, `sync-target`) |
 | `enabled_roles` | json nullable | null | The roles the admin switched on; `Client::activeRoles()` is this within `roles` |
 | `capabilities` | json nullable | null | A node's informational capabilities per role (max 16 KiB); never executed |

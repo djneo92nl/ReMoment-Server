@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 class Client extends Model
 {
     protected $fillable = [
-        'name', 'type', 'kind', 'roles', 'enabled_roles', 'capabilities', 'node_status', 'hidden_sources', 'status', 'hardware_id',
+        'name', 'type', 'kind', 'label', 'roles', 'enabled_roles', 'capabilities', 'node_status', 'hidden_sources', 'status', 'hardware_id',
         'registration_token', 'pairing_code', 'api_token',
         'ip_address', 'firmware_version', 'build_number',
         'battery_percent', 'battery_charging',

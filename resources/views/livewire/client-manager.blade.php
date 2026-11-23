@@ -46,6 +46,9 @@
                                             <span>{{ $k }}: {{ is_scalar($v) ? $v : json_encode($v) }}</span>
                                         @endforeach
                                     @endif
+                                    @if($client->label)
+                                        <span><x-badge variant="neutral">{{ $client->label }}</x-badge></span>
+                                    @endif
                                     @if($client->isNode())
                                         <span><x-badge variant="outline"><i class="fa-solid fa-server text-[10px]"></i> node</x-badge></span>
                                         @foreach($client->roles ?? [] as $role)
@@ -179,7 +182,7 @@
                                         @endif
                                     </div>
 
-                                    @if($client->isNode())
+                                    @if($client->isNode() || $client->roles)
                                         <div class="mt-2 flex flex-wrap gap-2 items-center">
                                             @forelse($client->roles ?? [] as $role)
                                                 <x-badge :variant="in_array($role, $client->activeRoles()) ? 'outline' : 'neutral'">

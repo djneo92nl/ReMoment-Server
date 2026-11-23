@@ -28,6 +28,24 @@ class ClientAdmin
     }
 
     /**
+     * The roles to switch on: a node's roles only when listed (and declared); a plain client's open role
+     * (player) is always on once declared. null when nothing is on (a node keeps its empty list).
+     *
+     * @param  list<string>  $wanted
+     * @return list<string>|null
+     */
+    private static function enabledRoles(Client $client, array $wanted): ?array
+    {
+        $declared = $client->roles ?? [];
+
+        if ($client->isNode()) {
+            return NodeRoles::normalize(array_intersect($wanted, $declared));
+        }
+
+        return NodeRoles::open($declared) ?: null;
+    }
+
+    /**
      * Approves a pending registration: it gets its API token now (the client collects it from its status poll).
      * A node's declared roles are switched on only when listed in `roles` (default: none of them; the web form ticks them all first).
      *
@@ -36,9 +54,7 @@ class ClientAdmin
     public static function approve(Client $client, array $data = []): Client
     {
         $client->update([
-            'enabled_roles' => $client->isNode()
-                ? NodeRoles::normalize(array_intersect($data['roles'] ?? [], $client->roles ?? []))
-                : null,
+            'enabled_roles' => self::enabledRoles($client, $data['roles'] ?? []),
             'status' => self::APPROVED,
             'type' => $data['type'] ?? 'single',
             'name' => self::name($data['name'] ?? null),
@@ -67,9 +83,7 @@ class ClientAdmin
             $attributes['type'] = $data['type'];
         }
         if (array_key_exists('roles', $data)) {
-            $attributes['enabled_roles'] = $client->isNode()
-                ? NodeRoles::normalize(array_intersect($data['roles'], $client->roles ?? []))
-                : null;
+            $attributes['enabled_roles'] = self::enabledRoles($client, $data['roles']);
         }
         if (array_key_exists('hidden_sources', $data)) {
             $attributes['hidden_sources'] = LibrarySources::normalize($data['hidden_sources']) ?: null;
@@ -117,6 +131,7 @@ class ClientAdmin
             'id' => $client->id,
             'name' => $client->name,
             'kind' => $client->kind ?? NodeRoles::KIND_CLIENT,
+            'label' => $client->label,
             'type' => $client->type,
             'status' => $client->status,
             'pairing_code' => $client->status === self::PENDING ? $client->pairing_code : null,

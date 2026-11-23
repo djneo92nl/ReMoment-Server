@@ -5392,14 +5392,19 @@ paths:
                   type: string
                   enum: [client, node]
                   description: "`node` for a ReMoment Node (a headless agent, see docs/architecture/node-agent.md; needs `hardware_id`). Fixed at first registration (`422 kind_mismatch` afterwards)."
+                label:
+                  type: string
+                  pattern: "^[a-z0-9-]{1,20}$"
+                  description: "A free display label (`mac`, `pi`, `web`), for the icon and wording only; nothing depends on it. Kept when a later registration leaves it out."
                 roles:
                   type: array
-                  description: Roles a node can take; the admin switches them on. Nodes only.
+                  description: |
+                    What the client can do. `player` is on from the start for a plain client; the gated roles (`ripper`, `line-in`, `sync-target`) need `kind: node` (`422 role_requires_node` otherwise) and the admin switches them on.
                   items: { $ref: "#/components/schemas/NodeRole" }
                 capabilities:
                   type: object
                   additionalProperties: true
-                  description: Informational, keyed by role, at most 16 KiB. Nodes only.
+                  description: Informational, keyed by role, at most 16 KiB.
       responses:
         "200":
           description: Already registered
@@ -9233,8 +9238,9 @@ components:
         client_id: { type: integer, description: "Present for a node only; the id in its MQTT topics remoment/node/{client_id}/..." }
         roles:
           type: array
-          description: Present for a node only; the roles the admin has switched on
+          description: The roles that are switched on. Present for a node, and for a plain client that declared roles.
           items: { $ref: "#/components/schemas/NodeRole" }
+        label: { type: string, description: Present when the client sent one }
         devices:
           type: array
           items: { $ref: "#/components/schemas/DeviceList" }

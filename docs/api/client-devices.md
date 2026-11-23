@@ -119,6 +119,8 @@ If the client was already approved, `status` will be `"approved"` but the `regis
 
 ---
 
+**Label.** Any client may send `label` (`^[a-z0-9-]{1,20}$`, for example `mac`, `pi`, `web`): a free display name for the kind of device, used for the icon and wording only. It is kept when a later registration leaves it out; `422` when it does not match the pattern. It is not `kind`, which stays `client` or `node`.
+
 **Node registration.** Add `kind: "node"` (a stable `hardware_id` is then required, else `422 hardware_id_required`), `roles` and `capabilities`:
 
 ```json
@@ -126,7 +128,7 @@ If the client was already approved, `status` will be `"approved"` but the `regis
   "capabilities": { "ripper": { "drive": "/dev/sr0" } } }
 ```
 
-`roles` are from the closed list `ripper`, `line-in`, `player`, `sync-target` (an unknown name is `422`); they are what the node *can* do, and the admin switches roles on at approval. `capabilities` is an informational object keyed by role, at most 16 KiB (`422 too_large`). `kind` is fixed at the first registration: a known `hardware_id` registering with the other kind is `422 kind_mismatch`. A plain client's `roles` and `capabilities` are ignored. Re-registering updates the declared roles and drops enabled roles the node no longer declares.
+`roles` are from the closed list `ripper`, `line-in`, `player`, `sync-target` (an unknown name is `422`); they are what the node *can* do, and the admin switches roles on at approval. `capabilities` is an informational object keyed by role, at most 16 KiB (`422 too_large`). `kind` is fixed at the first registration: a known `hardware_id` registering with the other kind is `422 kind_mismatch`. Any client may declare `roles` and `capabilities` (the unified client model, [unified-client-model.md](../architecture/unified-client-model.md)): a plain client can declare `player`, which is switched on at once; a gated role (`ripper`, `line-in`, `sync-target`) from a client that is not a node is `422 role_requires_node`. Re-registering updates the declared roles and drops enabled roles the node no longer declares.
 
 ---
 
@@ -168,7 +170,7 @@ Polls approval status. Call this after registration until `status` is `approved`
 
 `devices` is the complete list of devices this client is allowed to control. For `single` clients this is always one entry; for `multi` clients it may be many. Store the `api_token` immediately to persistent storage — this is the only place it is returned alongside the approval notification.
 
-For a node the approved answer also has `kind: "node"`, `client_id` (the id in its MQTT topics `remoment/node/{client_id}/…`) and `roles`: the roles the admin switched on (never more than it declared). Plain clients get neither key.
+For a node the approved answer also has `kind: "node"`, `client_id` (the id in its MQTT topics `remoment/node/{client_id}/…`) and `roles`: the roles the admin switched on (never more than it declared). A plain client gets `roles` only when it declared some (then `["player"]`), and `label` when it sent one; otherwise neither key.
 
 Returns `HTTP 404` if the `registration_token` is unknown.
 

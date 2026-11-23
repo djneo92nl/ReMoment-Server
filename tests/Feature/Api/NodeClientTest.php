@@ -71,13 +71,12 @@ class NodeClientTest extends TestCase
         $this->assertSame(0, Client::count());
     }
 
-    public function test_roles_and_capabilities_of_a_plain_client_are_ignored(): void
+    public function test_a_plain_client_cannot_declare_a_gated_role(): void
     {
-        $this->postJson('/api/clients/register', ['hardware_id' => 'c', 'roles' => ['ripper'], 'capabilities' => ['a' => 1]])->assertCreated();
+        $this->postJson('/api/clients/register', ['hardware_id' => 'c', 'roles' => ['ripper'], 'capabilities' => ['a' => 1]])
+            ->assertStatus(422)->assertJsonPath('error', 'role_requires_node');
 
-        $client = Client::first();
-        $this->assertNull($client->roles);
-        $this->assertNull($client->capabilities);
+        $this->assertSame(0, Client::count());
     }
 
     public function test_re_registering_keeps_only_enabled_roles_that_are_still_declared(): void

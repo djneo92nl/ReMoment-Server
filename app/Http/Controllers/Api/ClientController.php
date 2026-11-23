@@ -28,6 +28,7 @@ class ClientController extends Controller
             'build_number' => ['nullable', 'integer', 'min:0'],
             'metadata' => ['nullable', 'array'],
             'kind' => ['nullable', 'in:'.implode(',', NodeRoles::KINDS)],
+            'label' => ['nullable', 'string', 'regex:'.NodeRoles::LABEL_PATTERN],
             'roles' => ['nullable', 'array'],
             'roles.*' => ['string', 'in:'.implode(',', NodeRoles::names())],
             'capabilities' => ['nullable', 'array'],
@@ -42,12 +43,19 @@ class ClientController extends Controller
         if ($isNode && empty($data['hardware_id'])) {
             return response()->json(['error' => 'hardware_id_required', 'message' => 'A node must send a stable hardware_id.'], 422);
         }
-        // Roles and capabilities only mean something for a node.
-        $nodeData = $isNode ? [
-            'roles' => NodeRoles::normalize($data['roles'] ?? []),
+        // Any client may declare roles, but a gated one (it runs jobs) means a node: stable hardware_id, admin approval.
+        if (!$isNode && NodeRoles::hasGated($data['roles'] ?? [])) {
+            return response()->json(['error' => 'role_requires_node', 'message' => 'Roles '.implode(', ', NodeRoles::gated()).' need kind "node".'], 422);
+        }
+        $declared = NodeRoles::normalize($data['roles'] ?? []);
+        $nodeData = ($isNode || array_key_exists('roles', $data)) ? [
+            'roles' => $declared,
             'capabilities' => $data['capabilities'] ?? null,
         ] : [];
-        unset($data['kind'], $data['roles'], $data['capabilities']);
+        if (array_key_exists('label', $data)) {
+            $nodeData['label'] = $data['label'];
+        }
+        unset($data['kind'], $data['roles'], $data['capabilities'], $data['label']);
 
         $ip = $request->ip();
 
@@ -57,8 +65,13 @@ class ClientController extends Controller
                 if ($kind !== null && $kind !== $existing->kind) {
                     return response()->json(['error' => 'kind_mismatch', 'message' => 'This hardware_id is registered as a '.$existing->kind.'; remove it in /settings/clients to register it as a '.$kind.'.'], 422);
                 }
-                if ($existing->isNode()) {
-                    $nodeData['enabled_roles'] = NodeRoles::normalize(array_intersect($existing->enabled_roles ?? [], $nodeData['roles'] ?? []));
+                if (array_key_exists('roles', $nodeData)) {
+                    // Switched-on roles stay within what is declared now. A plain client's open role (player) is on
+                    // from the start; a node's roles stay as the admin set them (the node player role is step 2).
+                    $nodeData['enabled_roles'] = NodeRoles::normalize(array_merge(
+                        array_intersect($existing->enabled_roles ?? [], $nodeData['roles']),
+                        $existing->isNode() ? [] : NodeRoles::open($nodeData['roles']),
+                    ));
                 }
                 $existing->update(array_merge($data, $nodeData, [
                     'ip_address' => $ip,
@@ -74,6 +87,7 @@ class ClientController extends Controller
         }
 
         $client = Client::create(array_merge($data, $nodeData, [
+            'enabled_roles' => (!$isNode && ($nodeData['roles'] ?? []) !== []) ? (NodeRoles::open($nodeData['roles']) ?: null) : null,
             'kind' => $isNode ? NodeRoles::KIND_NODE : NodeRoles::KIND_CLIENT,
             'ip_address' => $ip,
             'status' => 'pending',
@@ -103,7 +117,7 @@ class ClientController extends Controller
             'type' => $client->type,
             'api_token' => $client->api_token,
             'devices' => DeviceListResource::collection($devices),
-        ], $client->isNode() ? ['kind' => 'node', 'client_id' => $client->id, 'roles' => $client->activeRoles()] : []));
+        ], $client->isNode() ? ['kind' => 'node', 'client_id' => $client->id, 'roles' => $client->activeRoles()] : [], $client->isNode() ? [] : ($client->roles ? ['roles' => $client->activeRoles()] : []), $client->label ? ['label' => $client->label] : []));
     }
 
     public function devices(string $apiToken): JsonResponse
