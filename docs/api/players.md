@@ -76,3 +76,13 @@ Anything else is `404` (size, format) or `422` (colors). `404` also means the co
 ## Web player
 
 `/player` is the browser implementation (`public/js/player.js`): `<audio>` on `/stream/{id}`, Media Session for lock screen and media keys, on-page controls (previous/next through the device API, play/pause, volume and mute, click-to-seek progress bar with times; no seeking in live streams), shuffle/repeat (when the player has those capabilities), an Up next list, a Quick start row while nothing plays (latest album from `recent-items`, latest library track from `history`, latest radio station; one click starts it on this player), keyboard shortcuts, and a receiver-style look (blurred cover backdrop, accent colour from the cover's palette), one click anywhere on the page to allow audio (asked right at load; a browser that already allows autoplay for the site never asks). Playback lasts while the tab is open; pin the player in the bar to control it from every page. Not done yet: a second tab with the same token does not stop the first; no sync between players.
+
+## macOS menu bar app
+
+`ReMomentBar` (repo `~/Code/ReMomentBar`, `macos/` in the umbrella workspace) is a menu bar remote that is also a player: it registers as a ReMoment Player named after the Mac (`adopt_by_name: true`, so a reinstall takes the same device over), plays `/stream/{id}` with `AVPlayer`, and publishes Now Playing and the media keys. Next and previous go to the server like for any player.
+
+- **Kind:** it sends `kind: "ios"` for now, the closest value in the list above. A proper kind waits for the unified client model ([../architecture/unified-client-model.md](../architecture/unified-client-model.md)).
+- **Commands:** over MQTT (`command_topic`, `ws_port` from the register response) with the long-poll as catch-up; commands are de-duplicated by id. Both are needed: the subscription is QoS 0, so a published command can be lost.
+- **FLAC ends:** `AVPlayer` never reports the end of a FLAC on macOS (the clock runs past the duration), so the app sends `ended: true` itself when the position reaches the duration. A client built on `AVPlayer` has to do the same.
+- **Token:** kept per server in UserDefaults, not the Keychain (an ad-hoc signed build asks for the login password after every rebuild).
+
