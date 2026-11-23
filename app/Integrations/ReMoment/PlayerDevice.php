@@ -3,6 +3,7 @@
 namespace App\Integrations\ReMoment;
 
 use App\Domain\Artwork\LibraryArtwork;
+use App\Domain\Players\PlayerClients;
 use App\Domain\Players\PlayerHousekeeping;
 use App\Domain\Storage\Proxies;
 use App\Domain\Storage\StreamUrl;
@@ -31,11 +32,12 @@ class PlayerDevice
         return hash('sha256', $token);
     }
 
+    /** The device of a player token (hashed meta), or of the `api_token` of a client whose `player` role is active. */
     public static function findByToken(string $token): ?Device
     {
         $meta = DeviceMeta::where('key', 'player_token')->where('value', self::hash($token))->first();
 
-        return $meta?->device;
+        return $meta?->device ?? PlayerClients::deviceForApiToken($token);
     }
 
     /**
@@ -70,27 +72,44 @@ class PlayerDevice
 
         if (!$device) {
             $token = Str::random(48);
-            $device = Device::create([
-                'device_name' => $name,
-                'device_brand_name' => 'ReMoment',
-                'device_driver_name' => 'ReMoment Player',
-                'device_product_type' => 'Player',
-                'device_driver' => PlayerDriver::class,
-                'ip_address' => null,
-            ]);
+            $device = self::create($name);
             self::setMeta($device, 'player_token', self::hash($token));
         } elseif (!$adopted) {
             $device->update(['device_name' => $name]);
         }
 
         if (!$adopted) {
-            self::setMeta($device, 'player_kind', $kind);
-            self::setMeta($device, 'player_capabilities', json_encode(array_values(array_intersect($capabilities ?? self::OPTIONAL, self::OPTIONAL))));
-            self::setMeta($device, 'player_formats', json_encode($formats ?: self::DEFAULT_FORMATS));
-            self::setMeta($device, 'player_profile', Proxies::known($profile) ? $profile : '');
+            self::configure($device, $kind, $capabilities, $formats, $profile);
         }
 
         return [$device, $token];
+    }
+
+    /** A new, empty player device; the caller gives it its credentials and `configure()`s it. */
+    public static function create(string $name): Device
+    {
+        return Device::create([
+            'device_name' => $name,
+            'device_brand_name' => 'ReMoment',
+            'device_driver_name' => 'ReMoment Player',
+            'device_product_type' => 'Player',
+            'device_driver' => PlayerDriver::class,
+            'ip_address' => null,
+        ]);
+    }
+
+    /**
+     * What the player says it can do: its label, optional controls, decodable formats and proxy profile.
+     *
+     * @param  string[]|null  $capabilities  optional capabilities (null: all)
+     * @param  string[]|null  $formats  MIME types (null or empty: the defaults)
+     */
+    public static function configure(Device $device, string $kind, ?array $capabilities = null, ?array $formats = null, ?string $profile = null): void
+    {
+        self::setMeta($device, 'player_kind', $kind);
+        self::setMeta($device, 'player_capabilities', json_encode(array_values(array_intersect($capabilities ?? self::OPTIONAL, self::OPTIONAL))));
+        self::setMeta($device, 'player_formats', json_encode($formats ?: self::DEFAULT_FORMATS));
+        self::setMeta($device, 'player_profile', Proxies::known($profile) ? $profile : '');
     }
 
     /** @return string[] */

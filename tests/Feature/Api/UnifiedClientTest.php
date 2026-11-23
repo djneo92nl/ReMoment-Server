@@ -17,7 +17,7 @@ class UnifiedClientTest extends TestCase
         $this->postJson('/api/clients/register', [
             'hardware_id' => 'mac-1', 'label' => 'mac', 'roles' => ['player'],
             'capabilities' => ['player' => ['controls' => ['seek', 'volume_control'], 'formats' => ['audio/flac']]],
-        ])->assertCreated()->assertJsonPath('status', 'pending');
+        ])->assertCreated()->assertJsonPath('status', 'approved');  // a player-only client is approved at once (step 2)
 
         $client = Client::first();
         $this->assertSame('client', $client->kind);

@@ -119,6 +119,8 @@ If the client was already approved, `status` will be `"approved"` but the `regis
 
 ---
 
+**Name and player role.** Any client may send `name` (its own name; the admin's name is not overwritten later). A client that declares `roles: ["player"]` (and nothing gated) is approved at once (`CLIENTS_AUTO_APPROVE_PLAYERS`, default on) and the answer carries `api_token`, `device_id`, `command_topic`, `last_command_id` and `mqtt` (the same fields as the status answer once approved): see [players.md](players.md#registering-as-a-client-the-player-role). `capabilities.player` is `{ controls, formats, profile }`.
+
 **Label.** Any client may send `label` (`^[a-z0-9-]{1,20}$`, for example `mac`, `pi`, `web`): a free display name for the kind of device, used for the icon and wording only. It is kept when a later registration leaves it out; `422` when it does not match the pattern. It is not `kind`, which stays `client` or `node`.
 
 **Node registration.** Add `kind: "node"` (a stable `hardware_id` is then required, else `422 hardware_id_required`), `roles` and `capabilities`:

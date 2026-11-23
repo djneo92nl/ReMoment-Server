@@ -1,6 +1,6 @@
 # Unified client model (plan)
 
-> **Status:** step 1 built (2026-11-25, server only, tests in `tests/Feature/Api/UnifiedClientTest.php`); step 2 is planned in detail below; steps 3 to 5 are plans. Written 2026-11-23.
+> **Status:** step 1 built (2026-11-25, server only, tests in `tests/Feature/Api/UnifiedClientTest.php`); step 2 built (2026-11-25, `tests/Feature/Api/PlayerClientTest.php`); steps 3 to 5 are plans. Written 2026-11-23.
 
 Today a thing that plays or captures audio for ReMoment is described in two unrelated ways. This plan makes one: **what a client can do is declared as roles and capabilities; `kind` is only a label.** The first user is the Mac menu bar app (`ReMomentBar`, repo `~/Code/ReMomentBar`, plan in its `PLAN-player.md`), the second the Raspberry Pi node's `player` role (workstream 18.4, [node-agent.md](node-agent.md)).
 
@@ -149,12 +149,14 @@ Goal: a client that declares `roles: ["player"]` gets a player device and a toke
 
 **Docs**: `players.md` (a section "Registering as a client"), `client-devices.md` (register `name`, `capabilities.player`, the `201` answer, the status answer), `openapi.yaml`, the settings doc, and this file.
 
+**Built as planned**, with these decisions: the setting is the env/config `CLIENTS_AUTO_APPROVE_PLAYERS` (`config/clients.php`), not a settings-page toggle; the per-IP registration cap stays open; `GET /api/players` takes the label from the `player_kind` meta, which provisioning sets from the label, so no extra lookup was needed.
+
 **Risk**: low to medium. The new path is additive and the old one is untouched; the one change to an existing function is `findByToken`'s fallback (a query on `clients.api_token`, indexed by its unique constraint) and the extraction of the device creation into a shared method, which `PlayerApiTest` and `PlayerHousekeepingTest` cover.
 
 ## Steps
 
 1. **Built (2026-11-25):** any client declares `roles`, `capabilities` and a `label`; `kind` stays `client`/`node`; gated roles need a node.
-2. Server (detailed above): the `player` role provisions a device, auto-approval for player-only clients, one token on both route families.
+2. **Built (2026-11-25):** the `player` role provisions a device, auto-approval for player-only clients, one token on both route families.
 3. Optional, later: move existing players to client rows (so they get labels and roles in the admin UI), and make `/api/players/register` a wrapper. Only worth doing if the old path becomes a burden.
 4. Clients: `ReMomentBar` registers at `/api/clients/register` with a random `hardware_id` kept in its settings, `roles: ["player"]`, `label: "mac"` and `capabilities.player`, and uses the returned `api_token` for the player routes; check iOS decoding of unknown labels first.
 5. Node: build the `player` role (18.4) on the player protocol.

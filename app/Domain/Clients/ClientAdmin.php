@@ -4,6 +4,7 @@ namespace App\Domain\Clients;
 
 use App\Domain\Library\LibrarySources;
 use App\Domain\Node\NodeRoles;
+use App\Domain\Players\PlayerClients;
 use App\Models\Client;
 use Illuminate\Support\Collection;
 
@@ -62,7 +63,10 @@ class ClientAdmin
             'approved_at' => now(),
         ]);
 
-        return $client->refresh();
+        $client->refresh();
+        PlayerClients::provision($client);
+
+        return $client;
     }
 
     /**
@@ -100,7 +104,10 @@ class ClientAdmin
             $client->devices()->sync($deviceIds);
         }
 
-        return $client->refresh();
+        $client->refresh();
+        PlayerClients::provision($client);  // a renamed client renames its player; a node whose player role was just ticked gets its device
+
+        return $client;
     }
 
     /** A new API token: the client's old one stops working at once. */
@@ -114,6 +121,7 @@ class ClientAdmin
     /** Rejects a registration or removes a client: the row, and with it the token. */
     public static function delete(Client $client): void
     {
+        PlayerClients::unlink($client);
         $client->delete();
     }
 

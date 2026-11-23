@@ -7,9 +7,11 @@ use App\Domain\Artwork\LibraryArtwork;
 use App\Domain\Artwork\NowPlayingArtwork;
 use App\Domain\Artwork\PlaylistArtwork;
 use App\Domain\Artwork\SourceLogo;
+use App\Domain\Clients\ClientAdmin;
 use App\Domain\Device\SpotifyRouting;
 use App\Domain\Library\LibrarySources;
 use App\Domain\Node\NodeRoles;
+use App\Domain\Players\PlayerClients;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\DeviceListResource;
 use App\Models\Client;
@@ -29,6 +31,7 @@ class ClientController extends Controller
             'metadata' => ['nullable', 'array'],
             'kind' => ['nullable', 'in:'.implode(',', NodeRoles::KINDS)],
             'label' => ['nullable', 'string', 'regex:'.NodeRoles::LABEL_PATTERN],
+            'name' => ['nullable', 'string', 'max:255'],
             'roles' => ['nullable', 'array'],
             'roles.*' => ['string', 'in:'.implode(',', NodeRoles::names())],
             'capabilities' => ['nullable', 'array'],
@@ -73,16 +76,22 @@ class ClientController extends Controller
                         $existing->isNode() ? [] : NodeRoles::open($nodeData['roles']),
                     ));
                 }
+                if ($existing->name !== null) {
+                    unset($data['name']);  // the admin's name for a client is not overwritten by the client's own
+                }
                 $existing->update(array_merge($data, $nodeData, [
                     'ip_address' => $ip,
                     'pairing_code' => $existing->pairing_code ?? Client::generatePairingCode(),
                 ]));
+                $existing = $this->approvePlayer($existing->refresh());
+                PlayerClients::provision($existing);
+                $this->announcePlayer($existing);
 
                 return response()->json([
                     'registration_token' => $existing->registration_token,
                     'pairing_code' => $existing->pairing_code,
                     'status' => $existing->status,
-                ]);
+                ] + PlayerClients::answer($existing, $request));
             }
         }
 
@@ -95,14 +104,41 @@ class ClientController extends Controller
             'pairing_code' => Client::generatePairingCode(),
         ]));
 
+        $client = $this->approvePlayer($client);
+        PlayerClients::provision($client);
+        $this->announcePlayer($client);
+
         return response()->json([
             'registration_token' => $client->registration_token,
             'pairing_code' => $client->pairing_code,
             'status' => $client->status,
-        ], 201);
+        ] + PlayerClients::answer($client, $request), 201);
     }
 
-    public function status(string $registrationToken): JsonResponse
+    /**
+     * A client that declares only open roles (`player`) is approved at once, unless `clients.auto_approve_players`
+     * is off. Anything else, and a client that is already approved, is returned as it is.
+     */
+    private function approvePlayer(Client $client): Client
+    {
+        $roles = $client->roles ?? [];
+
+        if ($client->status !== 'pending' || !config('clients.auto_approve_players') || $client->isNode()
+            || $roles === [] || array_diff($roles, NodeRoles::OPEN_ROLES) !== []) {
+            return $client;
+        }
+
+        return ClientAdmin::approve($client, ['name' => $client->name]);
+    }
+
+    private function announcePlayer(Client $client): void
+    {
+        if ($device = PlayerClients::deviceFor($client)) {
+            PlayerClients::announce($device);
+        }
+    }
+
+    public function status(Request $request, string $registrationToken): JsonResponse
     {
         $client = Client::where('registration_token', $registrationToken)->firstOrFail();
 
@@ -117,7 +153,7 @@ class ClientController extends Controller
             'type' => $client->type,
             'api_token' => $client->api_token,
             'devices' => DeviceListResource::collection($devices),
-        ], $client->isNode() ? ['kind' => 'node', 'client_id' => $client->id, 'roles' => $client->activeRoles()] : [], $client->isNode() ? [] : ($client->roles ? ['roles' => $client->activeRoles()] : []), $client->label ? ['label' => $client->label] : []));
+        ], $client->isNode() ? ['kind' => 'node', 'client_id' => $client->id, 'roles' => $client->activeRoles()] : [], $client->isNode() ? [] : ($client->roles ? ['roles' => $client->activeRoles()] : []), $client->label ? ['label' => $client->label] : [], PlayerClients::answer($client, $request)));
     }
 
     public function devices(string $apiToken): JsonResponse

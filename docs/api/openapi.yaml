@@ -5392,6 +5392,10 @@ paths:
                   type: string
                   enum: [client, node]
                   description: "`node` for a ReMoment Node (a headless agent, see docs/architecture/node-agent.md; needs `hardware_id`). Fixed at first registration (`422 kind_mismatch` afterwards)."
+                name:
+                  type: string
+                  maxLength: 255
+                  description: The client's own name for itself (also the name of its player device). The admin's name for it is not overwritten by a later registration.
                 label:
                   type: string
                   pattern: "^[a-z0-9-]{1,20}$"
@@ -5404,7 +5408,8 @@ paths:
                 capabilities:
                   type: object
                   additionalProperties: true
-                  description: Informational, keyed by role, at most 16 KiB.
+                  description: |
+                    Informational, keyed by role, at most 16 KiB. For the `player` role: `player: { controls: [seek, queue, queue_jump, shuffle, repeat, volume_control, radio_control, stream_url], formats: [MIME types], profile: mp3-lo }`, the same meaning and defaults as `POST /players/register`.
       responses:
         "200":
           description: Already registered
@@ -9228,6 +9233,17 @@ components:
         registration_token: { type: string }
         pairing_code: { type: string, example: K7M3QX }
         status: { type: string, example: pending }
+        api_token: { type: string, description: "Only for a client with the `player` role that is approved (at once, when it declares only `player`). The same token works on `/players/{token}/state` and `/players/{token}/commands`." }
+        device_id: { type: integer, description: Only with `api_token`; the client's player device }
+        command_topic: { type: string, description: "Only with `api_token`, e.g. remoment/playercmd/95" }
+        last_command_id: { type: integer, description: Only with `api_token`; start polling commands after it }
+        mqtt:
+          type: object
+          description: Only with `api_token`
+          properties:
+            host: { type: string }
+            port: { type: integer }
+            ws_port: { type: integer }
     ClientStatus:
       type: object
       properties:
@@ -9241,6 +9257,10 @@ components:
           description: The roles that are switched on. Present for a node, and for a plain client that declared roles.
           items: { $ref: "#/components/schemas/NodeRole" }
         label: { type: string, description: Present when the client sent one }
+        device_id: { type: integer, description: "Present for an approved client with the `player` role, with `command_topic`, `last_command_id` and `mqtt` as in the register answer" }
+        command_topic: { type: string }
+        last_command_id: { type: integer }
+        mqtt: { type: object, additionalProperties: true }
         devices:
           type: array
           items: { $ref: "#/components/schemas/DeviceList" }

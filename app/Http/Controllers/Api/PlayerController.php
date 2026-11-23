@@ -10,6 +10,7 @@ use App\Domain\Media\ArtistData;
 use App\Domain\Media\NowPlaying;
 use App\Domain\Media\Radio;
 use App\Domain\Media\TrackData;
+use App\Domain\Players\PlayerClients;
 use App\Domain\Players\PlayerHousekeeping;
 use App\Domain\Radio\IcyReader;
 use App\Domain\Radio\StreamTitles;
@@ -46,24 +47,12 @@ class PlayerController extends Controller
         ]);
 
         [$device, $token] = PlayerDevice::register($data['token'] ?? null, $data['name'], $data['kind'], $data['capabilities'] ?? null, $data['formats'] ?? null, $data['adopt_device_id'] ?? null, $data['profile'] ?? null, (bool) ($data['adopt_by_name'] ?? false));
-        PlayerHousekeeping::touch($device);
-
-        // A player that registers is online until it misses its heartbeats.
-        DeviceCache::markListenerAlive($device->id);
-        DeviceCache::updateState($device->id, DeviceCache::getState($device->id) ?? State::Standby);
+        PlayerClients::announce($device);
 
         return response()->json([
             'player_token' => $token,
-            'device_id' => $device->id,
             'name' => $device->device_name,
-            'command_topic' => PlayerCommands::topic($device->id),
-            'last_command_id' => PlayerCommands::lastId($device->id),
-            'mqtt' => [
-                'host' => config('mqtt.public_host') ?? $request->getHost(),
-                'port' => (int) config('mqtt.public_port'),
-                'ws_port' => (int) config('mqtt.public_ws_port'),
-            ],
-        ], 201);
+        ] + PlayerClients::connection($device, $request), 201);
     }
 
     /** The existing players, so a new browser can take one over instead of adding another. */

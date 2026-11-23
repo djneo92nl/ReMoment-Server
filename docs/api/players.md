@@ -16,6 +16,16 @@ Only tracks with a file of the server's own (`GET /stream/{track}`) are playable
 
 Response `201`: `{ player_token, device_id, command_topic, last_command_id, mqtt: { host, port, ws_port } }`. Start polling commands after `last_command_id`, so a reloaded player does not replay old ones. `player_token` is secret: it is the only credential of the player endpoints.
 
+## Registering as a client (the `player` role)
+
+A player can also register as a client with the `player` role ([client-devices.md](client-devices.md), [the unified client model](../architecture/unified-client-model.md)): `POST /api/clients/register` with a stable `hardware_id` (a random id the app keeps), `name`, `label` (`mac`, `pi`, … free), `roles: ["player"]` and `capabilities.player = { controls, formats, profile }`, the same meaning and defaults as the player register call above. A client that declares only `player` is approved at once (`CLIENTS_AUTO_APPROVE_PLAYERS=false` makes the admin approve it) and the `201` answer carries what `POST /api/players/register` answers, with its `api_token` in place of `player_token`:
+
+```json
+{ "registration_token": "…", "pairing_code": "K7M3QX", "status": "approved", "api_token": "…", "device_id": 95, "command_topic": "remoment/playercmd/95", "last_command_id": 0, "mqtt": { "host": "…", "port": 1883, "ws_port": 9001 } }
+```
+
+The `api_token` is then the player token: `PUT /api/players/{api_token}/state`, `GET /api/players/{api_token}/commands` and the MQTT command topic work as described below, and the same token serves `/api/clients/{api_token}/…`. Registering again with the same `hardware_id` returns the same client and device (no `adopt_by_name` needed), updates the label, formats and controls, and keeps a name the admin gave the client. The device shows in `GET /api/players` with the label as `kind`. A client that drops the `player` role, or is deleted, loses the player routes (`404`); its device stays and is hidden by the housekeeping when silent. A node that declares `player` gets its device when the admin switches the role on. The old `POST /api/players/register` and its hashed `player_token` are unchanged.
+
 ## Taking over an existing player
 
 `GET /api/players` lists the players (`{ data: [{ id, name, kind, state, last_seen, hidden }] }`; players hidden by the housekeeping are left out unless `?include_hidden=1`). A client that has no token yet can send `adopt_device_id` with the register call: it gets a token of its own for that device and the device keeps its name, kind and formats (the other fields are ignored). Every token of a device works, so the browsers share it; nothing stops two of them playing at once. An id that is no player registers a new one. The `/player` page asks this once, when the browser has no token.
