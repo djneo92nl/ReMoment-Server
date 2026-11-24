@@ -79,6 +79,10 @@ The ripper role is being ported so the ReMomentBar app (a node on a Mac, see [un
 - `node/ripper_prepare_darwin.go` `prepareDrive`: `diskutil unmountDisk /dev/diskN` before the rip, because macOS mounts an audio CD (`cddafs`) and a ripper cannot read it mounted. Only a real `/dev/diskN` or `/dev/rdiskN` node is touched; every other device is a no-op (so tests and Linux are unaffected).
 - `ripArgs`: no `ionice` off Linux (`ripperOS`; the Linux tests pin it).
 
+- **`device: "auto"`** (`ripper.go` `resolveDrive`, `findDisc`; `ripper_nodes.go`): a Mac's disc node (`/dev/rdiskN`) exists only while a disc is inserted and N changes with each insert, so a fixed device cannot work. With `"auto"` the node tries the raw whole-disk nodes (`/dev/rdisk[0-9]+`, on Linux `/dev/sr*`), reads the TOC of each, skips whatever is not a CD drive or cannot be opened, and uses the first that answers; `ripper.status` reports `drive` as the node found, the unmount and `cyanrip -d` use that node. Tested with fake nodes and a fake cyanrip (picks the node with a disc, skips the rest, no disc anywhere is `present: false`, the rip passes the found node to `prepareDrive` and `-d`).
+- **In ReMomentBar** a "CD ripper" switch declares the role (`capabilities.ripper { drive: "auto", engine: "cyanrip" }`), writes `"ripper": { "device": "auto", "cyanrip": <path> }` into the bundled node's config and looks for `cyanrip` in `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`, `~/.local/bin`. The admin still switches the gated role on in Settings › Clients.
+- **Checked end to end on a Mac with no drive (2026-11-24):** the app declares the role, the admin enables it, `ripper.status` runs through the job path and the node answers `{"drive":"auto","present":false,"candidates":[]}`.
+
 **Not done, and why:**
 
 - **`cyanrip` has no Homebrew formula** (checked 2026-11-24, `brew info cyanrip`), so on a Mac it has to be built from source; whether it reads a Mac drive through libcdio-paranoia, and whether the flags in `ripArgs` and its output lines match, is unknown. The alternative is a different ripper behind the same job (the node only needs files, tags and progress).

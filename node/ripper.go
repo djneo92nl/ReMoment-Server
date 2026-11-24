@@ -29,7 +29,9 @@ import (
 
 // RipperConfig is the `ripper` object of the node config.
 type RipperConfig struct {
-	// Device is the CD drive, e.g. /dev/sr0. Empty: the node has no drive and the role reports `absent`.
+	// Device is the CD drive, e.g. /dev/sr0. Empty: the node has no drive and the role reports `absent`. "auto" finds
+	// the disc in whatever drive holds one when it is needed: on a Mac the disc's device node (/dev/rdiskN) exists only
+	// while a disc is in, and N changes with every insert, so a fixed device cannot work there.
 	Device string `json:"device"`
 	// Cyanrip is the program (default "cyanrip").
 	Cyanrip string `json:"cyanrip"`
@@ -257,19 +259,21 @@ type ripper struct {
 	run runCmd
 	// prepare makes the drive ready to be ripped (macOS unmounts the audio CD); tests leave it as it is: it only touches /dev/diskN.
 	prepare func(device string) error
-	logf    func(string, ...any)
-	every   time.Duration // how often progress goes to the server (2 s; tests shorten it)
-	busy    sync.Mutex
-	mu      sync.Mutex
-	state   string
-	detail  string
+	// nodes lists the device nodes "auto" tries (tests give fixed ones).
+	nodes  func() []string
+	logf   func(string, ...any)
+	every  time.Duration // how often progress goes to the server (2 s; tests shorten it)
+	busy   sync.Mutex
+	mu     sync.Mutex
+	state  string
+	detail string
 }
 
 func newRipper(cfg RipperConfig, stateDir string, logf func(string, ...any)) *ripper {
 	if cfg.TempDir == "" {
 		cfg.TempDir = filepath.Join(stateDir, "rips")
 	}
-	return &ripper{cfg: cfg, toc: readTOC, run: execRipper, prepare: prepareDrive, logf: logf, every: 2 * time.Second, state: "idle"}
+	return &ripper{cfg: cfg, toc: readTOC, run: execRipper, prepare: prepareDrive, nodes: driveNodes, logf: logf, every: 2 * time.Second, state: "idle"}
 }
 
 func (r *ripper) roleState() roleState {
@@ -303,12 +307,40 @@ func (r *ripper) cleanStale() {
 	}
 }
 
+// autoDrive is the config value that means "the drive that has a disc in it".
+const autoDrive = "auto"
+
+// resolveDrive says which device to read and rip, and the TOC of the disc in it. With a fixed device that is the device;
+// with "auto" it is the first node that answers with a TOC (errNoDisc when none does).
+func (r *ripper) resolveDrive() (string, *TOC, error) {
+	if r.cfg.Device != autoDrive {
+		t, err := r.toc(r.cfg.Device)
+		return r.cfg.Device, t, err
+	}
+	nodes := r.nodes
+	if nodes == nil {
+		nodes = driveNodes
+	}
+	return findDisc(nodes(), r.toc)
+}
+
+// findDisc reads each candidate node and returns the first that has a disc. A node that cannot be read (not a CD drive,
+// no permission) is skipped, never an error: on a Mac most /dev/rdiskN nodes are not CD drives.
+func findDisc(nodes []string, read tocReader) (string, *TOC, error) {
+	for _, node := range nodes {
+		if t, err := read(node); err == nil && t != nil {
+			return node, t, nil
+		}
+	}
+	return "", nil, errNoDisc
+}
+
 // status is job `ripper.status`: is there a disc, and which.
 func (r *ripper) status() (map[string]any, error) {
 	if r.cfg.Device == "" {
 		return nil, fmt.Errorf("no_drive_configured")
 	}
-	t, err := r.toc(r.cfg.Device)
+	device, t, err := r.resolveDrive()
 	if errors.Is(err, errNoDisc) {
 		return map[string]any{"present": false, "drive": r.cfg.Device}, nil
 	}
@@ -318,7 +350,7 @@ func (r *ripper) status() (map[string]any, error) {
 	if !t.valid() {
 		return nil, fmt.Errorf("drive_error: the TOC makes no sense")
 	}
-	res := map[string]any{"present": true, "audio": t.Audio, "tracks": t.tracks(), "drive": r.cfg.Device}
+	res := map[string]any{"present": true, "audio": t.Audio, "tracks": t.tracks(), "drive": device}
 	if t.Audio {
 		res["disc_id"] = t.discID()
 		res["toc"] = t.tocString()
@@ -450,7 +482,7 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 	}
 
 	// The disc in the drive must be the one the server chose a release for.
-	t, err := r.toc(r.cfg.Device)
+	device, t, err := r.resolveDrive()
 	if errors.Is(err, errNoDisc) {
 		return nil, fmt.Errorf("no_disc")
 	}
@@ -465,11 +497,13 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 	}
 
 	if r.prepare != nil {
-		if err := r.prepare(r.cfg.Device); err != nil {
+		if err := r.prepare(device); err != nil {
 			return nil, fmt.Errorf("drive_error: %v", err)
 		}
 	}
-	argv, err := ripArgs(r.cfg, p)
+	cfg := r.cfg
+	cfg.Device = device // the node found by "auto", or the configured one
+	argv, err := ripArgs(cfg, p)
 	if err != nil {
 		return nil, err
 	}

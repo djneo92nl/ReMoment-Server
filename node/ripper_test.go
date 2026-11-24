@@ -779,3 +779,75 @@ func TestPrepareDriveLeavesAFakeDriveAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestFindDiscPicksTheNodeWithADiscAndSkipsTheRest(t *testing.T) {
+	read := func(node string) (*TOC, error) {
+		if node == "/dev/rdisk4" {
+			return testTOC, nil
+		}
+		return nil, fmt.Errorf("not a CD drive: %s", node) // an SSD, a USB stick, no permission ...
+	}
+	node, toc, err := findDisc([]string{"/dev/rdisk0", "/dev/rdisk2", "/dev/rdisk4", "/dev/rdisk5"}, read)
+	if err != nil || node != "/dev/rdisk4" || toc != testTOC {
+		t.Fatalf("%s %v %v", node, toc, err)
+	}
+	if _, _, err := findDisc([]string{"/dev/rdisk0"}, read); !errors.Is(err, errNoDisc) {
+		t.Fatalf("no node with a disc is errNoDisc: %v", err)
+	}
+	if _, _, err := findDisc(nil, read); !errors.Is(err, errNoDisc) {
+		t.Fatalf("no nodes at all: %v", err)
+	}
+}
+
+func TestAutoDriveStatusNamesTheNodeItFound(t *testing.T) {
+	r, _, _, _ := newTestRipper(t, "ok", testTOC)
+	r.cfg.Device = "auto"
+	r.nodes = func() []string { return []string{"/dev/rdisk0", "/dev/rdisk7"} }
+	r.toc = func(node string) (*TOC, error) {
+		if node == "/dev/rdisk7" {
+			return testTOC, nil
+		}
+		return nil, errNoDisc
+	}
+	res, err := r.status()
+	if err != nil || res["present"] != true || res["drive"] != "/dev/rdisk7" || res["tracks"] != 3 {
+		t.Fatalf("%v %v", res, err)
+	}
+
+	r.nodes = func() []string { return nil }
+	res, err = r.status()
+	if err != nil || res["present"] != false || res["drive"] != "auto" {
+		t.Fatalf("no disc anywhere: %v %v", res, err)
+	}
+}
+
+func TestAutoDriveRipsFromTheNodeItFoundAndPreparesThatOne(t *testing.T) {
+	r, api, _, _ := newTestRipper(t, "ok", testTOC)
+	script, argsFile := fakeCyanrip(t, "ok")
+	r.cfg.Cyanrip = script
+	r.cfg.Device = "auto"
+	r.nodes = func() []string { return []string{"/dev/rdisk3", "/dev/rdisk9"} }
+	r.toc = func(node string) (*TOC, error) {
+		if node == "/dev/rdisk9" {
+			return testTOC, nil
+		}
+		return nil, errNoDisc
+	}
+	var prepared string
+	r.prepare = func(device string) error { prepared = device; return nil }
+
+	if _, err := r.rip(api, testJob, okParams()); err != nil {
+		t.Fatal(err)
+	}
+	if prepared != "/dev/rdisk9" {
+		t.Fatalf("the disc is unmounted on the node that was found, got %q", prepared)
+	}
+	b, _ := os.ReadFile(argsFile)
+	args := strings.Split(string(b), "\n")
+	for i, a := range args {
+		if a == "-d" && i+1 < len(args) && args[i+1] == "/dev/rdisk9" {
+			return
+		}
+	}
+	t.Fatalf("cyanrip must be told the node that was found (-d /dev/rdisk9), got %q", args)
+}
