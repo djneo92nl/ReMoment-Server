@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -77,6 +78,8 @@ func TestTOCValidity(t *testing.T) {
 		t.Fatal("the test TOC is valid")
 	}
 }
+
+func init() { ripperOS = "linux" } // the tests describe the Linux command (ionice); macOS has its own test below
 
 func TestRipArgsAreAnArgumentArrayWithTheReleaseAsTags(t *testing.T) {
 	argv, err := ripArgs(RipperConfig{Device: "/dev/sr0"}, okParams())
@@ -666,4 +669,113 @@ func TestExecRipperCancelsViaContext(t *testing.T) {
 		t.Fatalf("output %q %v", tail, err)
 	}
 	_ = io.Discard
+}
+
+// iokitTOC builds a TOC buffer the way macOS returns it (IOCDTypes.h): header, then 11-byte descriptors.
+func iokitTOC(descriptors ...[11]byte) []byte {
+	buf := make([]byte, 4, 4+11*len(descriptors))
+	n := 2 + 11*len(descriptors) // the length field does not count itself
+	buf[0], buf[1], buf[2], buf[3] = byte(n>>8), byte(n), 1, 1
+	for _, d := range descriptors {
+		buf = append(buf, d[:]...)
+	}
+	return buf
+}
+
+// desc: session 1, control/adr, point, and the p field (minute, second, frame).
+func desc(control, point, m, s, f byte) [11]byte {
+	return [11]byte{1, control | 0x10, 0, point, 0, 0, 0, 0, m, s, f}
+}
+
+func TestParseIOKitTOCReadsAThreeTrackAudioDisc(t *testing.T) {
+	// Track starts as absolute MSF: 00:02:00 (frame 150), 03:12:30 and 07:00:10; lead-out 10:05:00.
+	buf := iokitTOC(desc(0, 0xA0, 1, 0, 0), desc(0, 0xA1, 3, 0, 0), desc(0, 0xA2, 10, 5, 0),
+		desc(0, 1, 0, 2, 0), desc(0, 2, 3, 12, 30), desc(0, 3, 7, 0, 10))
+	toc, err := parseIOKitTOC(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if toc.First != 1 || toc.Last != 3 || !toc.Audio || !toc.valid() {
+		t.Fatalf("%+v", toc)
+	}
+	want := []int{150, (3*60+12)*75 + 30, 7*60*75 + 10}
+	for i, o := range want {
+		if toc.Offsets[i] != o {
+			t.Fatalf("offsets %v, want %v", toc.Offsets, want)
+		}
+	}
+	if toc.Leadout != (10*60+5)*75 {
+		t.Fatalf("lead-out %d", toc.Leadout)
+	}
+	if toc.tocString() != "1 3 45375 150 14430 31510" {
+		t.Fatalf("toc string %q", toc.tocString())
+	}
+	if len(toc.discID()) != 28 {
+		t.Fatalf("disc id %q", toc.discID())
+	}
+}
+
+func TestParseIOKitTOCSeesADataTrackAndIgnoresOtherSessions(t *testing.T) {
+	other := desc(0, 1, 5, 5, 5)
+	other[0] = 2 // a second session is not read
+	buf := iokitTOC(desc(0, 0xA0, 1, 0, 0), desc(0, 0xA1, 2, 0, 0), desc(0, 0xA2, 9, 0, 0),
+		desc(0, 1, 0, 2, 0), desc(4, 2, 4, 0, 0), other)
+	toc, err := parseIOKitTOC(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if toc.Audio {
+		t.Fatal("control bit 2 is a data track: the disc is not audio")
+	}
+	if len(toc.Offsets) != 2 {
+		t.Fatalf("%v", toc.Offsets)
+	}
+}
+
+func TestParseIOKitTOCRefusesShortOddAndEmptyBuffers(t *testing.T) {
+	if _, err := parseIOKitTOC(nil); err == nil {
+		t.Fatal("nil buffer")
+	}
+	if _, err := parseIOKitTOC(make([]byte, 3)); err == nil {
+		t.Fatal("short header")
+	}
+	if _, err := parseIOKitTOC(iokitTOC()); !errors.Is(err, errNoDisc) {
+		t.Fatalf("a TOC with no descriptors is an empty drive: %v", err)
+	}
+	// A track the first/last range promises but the buffer lacks.
+	buf := iokitTOC(desc(0, 0xA0, 1, 0, 0), desc(0, 0xA1, 2, 0, 0), desc(0, 0xA2, 9, 0, 0), desc(0, 1, 0, 2, 0))
+	if _, err := parseIOKitTOC(buf); err == nil {
+		t.Fatal("missing track 2")
+	}
+	// A length field that claims more than the buffer holds must not read past it.
+	big := iokitTOC(desc(0, 0xA0, 1, 0, 0), desc(0, 0xA1, 1, 0, 0), desc(0, 0xA2, 4, 0, 0), desc(0, 1, 0, 2, 0))
+	big[0], big[1] = 0xFF, 0xFF
+	if _, err := parseIOKitTOC(big); err != nil {
+		t.Fatalf("a long length is clipped to the buffer: %v", err)
+	}
+}
+
+func TestRipArgsHaveNoIoniceOffLinux(t *testing.T) {
+	old := ripperOS
+	defer func() { ripperOS = old }()
+	ripperOS = "darwin"
+	argv, err := ripArgs(RipperConfig{Device: "/dev/rdisk4"}, okParams())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if argv[0] == "ionice" || strings.Contains(strings.Join(argv, " "), "ionice") {
+		t.Fatalf("macOS has no ionice: %v", argv)
+	}
+	if argv[0] != "nice" {
+		t.Fatalf("%v", argv)
+	}
+}
+
+func TestPrepareDriveLeavesAFakeDriveAlone(t *testing.T) {
+	// Only a real /dev/diskN node is unmounted on macOS; every other device (the tests' fake drives, Linux nodes) is a no-op.
+	for _, device := range []string{"/dev/sr0", "/dev/cdrom", "/dev/null", "/dev/disk-x"} {
+		if err := prepareDrive(device); err != nil {
+			t.Fatalf("%s: %v", device, err)
+		}
+	}
 }

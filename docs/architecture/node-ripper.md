@@ -66,4 +66,23 @@ admin card / app / MCP ──▶ POST /api/admin/rips {node_id}              rip
 
 ## Not built
 
-- `ripper.eject` (decided: the node is write-only), the retained MQTT topic `remoment/node/{id}/disc` (the disc is read on demand by `ripper.status`; the drive is never polled, so it never spins up by itself), AccurateRip confidence from the log as a field (the raw log is kept on the job; the library health report does not read it yet), flagging an unconfident rip, a resumable upload inside one file (resume is per file), rips from the apps' UI (the API and MCP exist), disc number tags for multi-disc releases, a Windows or macOS node.
+- `ripper.eject` (decided: the node is write-only), the retained MQTT topic `remoment/node/{id}/disc` (the disc is read on demand by `ripper.status`; the drive is never polled, so it never spins up by itself), AccurateRip confidence from the log as a field (the raw log is kept on the job; the library health report does not read it yet), flagging an unconfident rip, a resumable upload inside one file (resume is per file), rips from the apps' UI (the API and MCP exist), disc number tags for multi-disc releases, a Windows node (macOS: see below).
+
+## macOS (started 2026-11-24)
+
+The ripper role is being ported so the ReMomentBar app (a node on a Mac, see [unified-client-model.md](unified-client-model.md)) can rip from an external USB CD drive. **Nothing here has run against a drive**: the Mac it was written on has none (`drutil list` is empty).
+
+**Built (unit-tested without a drive):**
+
+- `node/ripper_toc_iokit.go` `parseIOKitTOC`: turns the buffer `DKIOCCDREADTOC` returns (full TOC format, MSF) into the same `TOC` the Linux reader makes, so the disc id and the TOC string for MusicBrainz are shared. Written from Apple's `IOCDTypes.h` (descriptor layout, little-endian bitfields: control is the low nibble, a data track is control bit 2). Tested with synthetic discs: a three-track audio disc (offsets, lead-out, TOC string, disc id length), a data track, a second session, short or odd buffers, an empty drive and a length field that overshoots.
+- `node/ripper_toc_darwin.go` `readTOC`: the ioctl itself (`0xC0186464`, a 24-byte struct as on a 64-bit Mac), opening the raw node (`/dev/rdiskN`) read-only. Compiles; **unverified**: the struct layout and request number come from the header, not from a run.
+- `node/ripper_prepare_darwin.go` `prepareDrive`: `diskutil unmountDisk /dev/diskN` before the rip, because macOS mounts an audio CD (`cddafs`) and a ripper cannot read it mounted. Only a real `/dev/diskN` or `/dev/rdiskN` node is touched; every other device is a no-op (so tests and Linux are unaffected).
+- `ripArgs`: no `ionice` off Linux (`ripperOS`; the Linux tests pin it).
+
+**Not done, and why:**
+
+- **`cyanrip` has no Homebrew formula** (checked 2026-11-24, `brew info cyanrip`), so on a Mac it has to be built from source; whether it reads a Mac drive through libcdio-paranoia, and whether the flags in `ripArgs` and its output lines match, is unknown. The alternative is a different ripper behind the same job (the node only needs files, tags and progress).
+- **The drive**: config `ripper.device` is the raw node, e.g. `/dev/rdisk4` (`drutil list` and `diskutil list external` show it). The app has no drive picker yet.
+- **Permissions**: reading a raw disk node may need the app to be allowed to access removable volumes; unchecked.
+
+**To verify with a drive:** insert an audio CD, run `go run . -config` with `"roles": ["ripper"]` and `"ripper": { "device": "/dev/rdisk4" }`, then `ripper.status` should answer the disc id and track count (compare the disc id with MusicBrainz), then one rip.

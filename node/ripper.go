@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -138,6 +139,9 @@ func metaString(pairs [][2]string) string {
 // from the server's release: no MusicBrainz lookup by the node (-N), the release id and barcode are written as the
 // Vorbis comments MUSICBRAINZ_ALBUMID and BARCODE, which is what links the files to the CD of the physical collection.
 // The flags are cyanrip's as documented; unverified against a real cyanrip build (docs/architecture/node-ripper.md).
+// ripperOS is the OS the rip command is built for: the one running, except in tests that pin it.
+var ripperOS = runtime.GOOS
+
 func ripArgs(c RipperConfig, p *ripParams) ([]string, error) {
 	if !driveRe.MatchString(c.Device) {
 		return nil, fmt.Errorf("invalid_device")
@@ -151,7 +155,7 @@ func ripArgs(c RipperConfig, p *ripParams) ([]string, error) {
 		nice = *c.Nice
 	}
 	var argv []string
-	if !c.NoIonice {
+	if !c.NoIonice && ripperOS == "linux" { // ionice is Linux's; macOS has no idle I/O class tool
 		argv = append(argv, "ionice", "-c", "3")
 	}
 	if nice > 0 {
@@ -248,22 +252,24 @@ func execRipper(ctx context.Context, argv []string, dir string, onLine func(stri
 
 // ripper is the role: one rip at a time, the state for the heartbeat.
 type ripper struct {
-	cfg    RipperConfig
-	toc    tocReader
-	run    runCmd
-	logf   func(string, ...any)
-	every  time.Duration // how often progress goes to the server (2 s; tests shorten it)
-	busy   sync.Mutex
-	mu     sync.Mutex
-	state  string
-	detail string
+	cfg RipperConfig
+	toc tocReader
+	run runCmd
+	// prepare makes the drive ready to be ripped (macOS unmounts the audio CD); tests leave it as it is: it only touches /dev/diskN.
+	prepare func(device string) error
+	logf    func(string, ...any)
+	every   time.Duration // how often progress goes to the server (2 s; tests shorten it)
+	busy    sync.Mutex
+	mu      sync.Mutex
+	state   string
+	detail  string
 }
 
 func newRipper(cfg RipperConfig, stateDir string, logf func(string, ...any)) *ripper {
 	if cfg.TempDir == "" {
 		cfg.TempDir = filepath.Join(stateDir, "rips")
 	}
-	return &ripper{cfg: cfg, toc: readTOC, run: execRipper, logf: logf, every: 2 * time.Second, state: "idle"}
+	return &ripper{cfg: cfg, toc: readTOC, run: execRipper, prepare: prepareDrive, logf: logf, every: 2 * time.Second, state: "idle"}
 }
 
 func (r *ripper) roleState() roleState {
@@ -458,6 +464,11 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 		return nil, fmt.Errorf("disc_changed")
 	}
 
+	if r.prepare != nil {
+		if err := r.prepare(r.cfg.Device); err != nil {
+			return nil, fmt.Errorf("drive_error: %v", err)
+		}
+	}
 	argv, err := ripArgs(r.cfg, p)
 	if err != nil {
 		return nil, err
