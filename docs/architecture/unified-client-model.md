@@ -173,3 +173,14 @@ Built 2026-11-24. The menu bar app (`~/Code/ReMomentBar`) and the Go node are on
 - **Line-in on the Mac.** The node builds an AVFoundation ffmpeg input (`node/linein.go`); the app lists the audio inputs (`AVCaptureDevice`), the user picks one, the app asks for the microphone and registers again with the new roles. Needs `ffmpeg` (Homebrew) on the Mac. The ripper stays Linux only.
 - **Lifecycle.** The app supervises the helper (restart with backoff; exit status 2 deletes its token and registers again), stops it on Quit, and kills a helper left by a killed app at the next start (pid file).
 - **Checked** against the local dev server (pending, approve, device online, node heartbeat, playback, stale helper cleanup) and with unit tests. **Not checked:** the line-in capture itself (the dev Icecast is not published on the host), the microphone prompt, Quit stopping the helper, and the popover on screen.
+
+## The node panel on the device page
+
+Built 2026-11-24. A device that is the player of a node (the client that made it, found through the `player_client_id` meta: `PlayerClients::clientFor`) shows a **Node** panel on `/devices/{id}` (Livewire `NodePanel`, `resources/views/livewire/node-panel.blade.php`, refreshed every 5 s). Any other device, and a legacy player without a client, shows nothing.
+
+- **Header:** the node's name, online (last heartbeat within `alerts.node_offline_seconds`) or offline, its label (`mac`, `pi`), every declared role with `(off)` for the ones the admin has not switched on, last seen, uptime and free disk from the heartbeat.
+- **CD ripper** (role on, profile with `rip_upload`): the collection page's rip card for this node only (`<livewire:rip-disc :node-id>`): check the disc, choose the MusicBrainz release, follow the rip, cancel. Starting and cancelling need the admin login.
+- **Line-in** (role on): the input the node reports, live state and listeners (Icecast), the error the node reports (for example a denied microphone), where it plays now, a picker of the other devices with `stream_url` (never the node's own player, which would feed back) with "Play on this device" (the open `POST /api/devices/{id}/line-in`), and "Stop line-in" for the admin (`LineIns::stop`).
+- **Not built:** the CD player as a source (play the disc in the drive on another device, without ripping): see the next section when it exists.
+
+Tests: `tests/Feature/NodePanelTest.php`.

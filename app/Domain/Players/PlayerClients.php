@@ -31,6 +31,14 @@ class PlayerClients
         return DeviceMeta::where('key', self::LINK)->where('value', (string) $client->id)->first()?->device;
     }
 
+    /** The client a player device belongs to (the device page's node panel), or null for a player that registered on its own. */
+    public static function clientFor(Device $device): ?Client
+    {
+        $id = DeviceMeta::where('device_id', $device->id)->where('key', self::LINK)->value('value');
+
+        return $id === null ? null : Client::find((int) $id);
+    }
+
     /** The device behind the `api_token` of an approved client with the player role, else null. */
     public static function deviceForApiToken(string $token): ?Device
     {

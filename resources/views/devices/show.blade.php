@@ -113,6 +113,8 @@
                     </section>
                 @endif
 
+                <livewire:node-panel :device="$device" :key="'node-'.$device->id" />
+
                 <section>
                     <h2 class="{{ $label }}">Details</h2>
                     <dl class="divide-y divide-gray-200 dark:divide-stone-800 text-sm [&>div]:py-3.5">

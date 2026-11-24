@@ -18,6 +18,9 @@ class RipDisc extends Component
 {
     public ?string $error = null;
 
+    /** Show only this node (the node panel of a device page); null lists every ripper node (the collection page). */
+    public ?int $nodeId = null;
+
     /** The MusicBrainz release id typed in when the disc is not known there, per node. @var array<int, string> */
     public array $manual = [];
 
@@ -75,6 +78,9 @@ class RipDisc extends Component
     {
         $available = Profile::allows('rip_upload');
         $nodes = $available ? Rips::nodes() : collect();
+        if ($this->nodeId !== null) {
+            $nodes = $nodes->where('id', $this->nodeId)->values();
+        }
 
         $cards = $nodes->map(fn ($n) => ['node' => Rips::describeNode($n), 'job' => Rips::latest($n)])->all();
         $active = collect($cards)->contains(fn ($c) => in_array($c['job']['state'] ?? '', ['probing', 'looking_up', 'queued', 'ripping', 'uploading'], true));
