@@ -90,3 +90,18 @@ The ripper role is being ported so the ReMomentBar app (a node on a Mac, see [un
 - **Permissions**: reading a raw disk node may need the app to be allowed to access removable volumes; unchecked.
 
 **To verify with a drive:** insert an audio CD, run `go run . -config` with `"roles": ["ripper"]` and `"ripper": { "device": "/dev/rdisk4" }`, then `ripper.status` should answer the disc id and track count (compare the disc id with MusicBrainz), then one rip.
+
+## CD player
+
+Built 2026-11-24, **never run against a drive**. The disc in a node's drive as a stream source, next to the line-in
+([line-in.md](line-in.md)): the node plays the disc with ffmpeg from a track to the end and pushes MP3 to the server's
+Icecast mount `cd-{node id}.mp3`; a speaker with `stream_url` plays that URL (a few seconds of delay). It belongs to the
+`ripper` role (one drive): a node that can play says so in `capabilities.ripper.playback`, and playing and ripping exclude
+each other on the node (`busy`).
+
+- **Server:** `App\Domain\CdPlayer\CdPlayers` (nodes, mount, describe, `ensureLive`, `stop`, idle `sweep` every minute while something is wanted, `CD_PLAYER_IDLE_SECONDS` 300, `CD_PLAYER_LIVE_WAIT_SECONDS` 25, `CD_PLAYER_SWITCH_WAIT_SECONDS` 3; `config/cd_player.php`), jobs `cd.start { mount, track? }` and `cd.stop` (role `ripper`; the Icecast port and password are added at delivery, never stored), `GET /api/cd-players`, `POST /api/devices/{id}/cd-player { node_id?, track? }` ([openapi.yaml](../api/openapi.yaml)). The disc's tracks and lengths come from the TOC of the last disc check (`ripper.status`, now with `toc` in its disc object): "Check the disc" in the panel.
+- **Node** (`node/cdplayer.go`): `cd.start` validates the params (mount `cd-N.mp3`, port, password), refuses while a rip runs (`busy`), finds the disc (`resolveDrive`, so `device: "auto"` works), refuses no disc, a data disc and a track outside the disc, then plays. **macOS** reads the audio CD where macOS mounted it (`/Volumes/<name>/<n> Audio Track.aiff`, the volume with the most such files) through an ffmpeg concat list from the track on (written to `<state_dir>/cd/`, mode 0600) with `-re`; the disc stays mounted (ripping is what unmounts it). **Linux** pipes `cdparanoia -q -w -d <device> <track>- -` into ffmpeg. A play that fails is reported (the heartbeat's ripper role is `error` with the reason), a disc that plays to its end is `idle`; there is no automatic restart. `ripper.rip` answers `busy` while a disc plays.
+- **UI:** the node panel on the device page has a CD player section: disc state, the track list with lengths, a device picker with Play per track, "Check the disc" and "Stop CD" (admin).
+- **ReMomentBar** declares `capabilities.ripper.playback` and gives the node its ffmpeg path, so the CD player appears when the "CD ripper" switch is on and the admin has switched the role on.
+
+**Unverified:** everything with a real disc. The macOS file names and mount point of an audio CD (`<n> Audio Track.aiff` under `/Volumes`), the concat demuxer reading them seamlessly, `-re` pacing into Icecast, cdparanoia's stdout WAV on Linux, which track is playing after the first (the stream is one continuous source, so the UI shows only where it started), and the lag when switching tracks. Checked without a disc: the node refuses cleanly (`no_disc`) and the server reports it (`502 cd_not_live`).

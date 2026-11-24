@@ -107,6 +107,7 @@ final class Rips
             'audio' => (bool) ($r['audio'] ?? false),
             'disc_id' => $r['disc_id'] ?? null,
             'tracks' => (int) ($r['tracks'] ?? 0),
+            'toc' => is_string($r['toc'] ?? null) ? $r['toc'] : null,
             'checked_at' => $probe->finished_at->toIso8601String(),
         ];
     }

@@ -103,5 +103,9 @@ Schedule::call(fn () => app(\App\Domain\Scenes\SceneRunner::class)->runDue())->e
 Schedule::call(fn () => \App\Domain\LineIn\LineIns::sweep())->everyMinute()->name('line-in-sweep')
     ->when(fn () => Profile::allows('line_in') && \App\Domain\LineIn\LineIns::anyWanted());
 
+// CD player (docs/architecture/node-ripper.md): stop a node's disc when nobody listens to its mount any more. Only while something is wanted.
+Schedule::call(fn () => \App\Domain\CdPlayer\CdPlayers::sweep())->everyMinute()->name('cd-player-sweep')
+    ->when(fn () => Profile::allows('line_in') && \App\Domain\CdPlayer\CdPlayers::anyWanted());
+
 // Podcasts (workstream 8.2, docs/api/podcasts.md): queue the feeds that are due; each is a conditional GET, spaced out.
 Schedule::command('podcasts:refresh')->everyThirtyMinutes()->withoutOverlapping(30)->when(fn () => Profile::allows('podcasts'));

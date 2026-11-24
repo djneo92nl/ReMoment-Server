@@ -41,6 +41,9 @@ type RipperConfig struct {
 	// Nice level of the ripper (default 15, 0 = no nice); NoIonice true leaves out the idle I/O class (`ionice -c 3`).
 	Nice     *int `json:"nice"`
 	NoIonice bool `json:"no_ionice"`
+	// FFmpeg and Cdparanoia are the programs of the CD player (defaults "ffmpeg" and "cdparanoia"); cdparanoia is Linux's.
+	FFmpeg     string `json:"ffmpeg"`
+	Cdparanoia string `json:"cdparanoia"`
 	// Offset is the drive's read offset in samples (AccurateRip database); nil: not passed. Retries: cyanrip's -r.
 	Offset  *int `json:"offset"`
 	Retries int  `json:"retries"`
@@ -260,13 +263,15 @@ type ripper struct {
 	// prepare makes the drive ready to be ripped (macOS unmounts the audio CD); tests leave it as it is: it only touches /dev/diskN.
 	prepare func(device string) error
 	// nodes lists the device nodes "auto" tries (tests give fixed ones).
-	nodes  func() []string
-	logf   func(string, ...any)
-	every  time.Duration // how often progress goes to the server (2 s; tests shorten it)
-	busy   sync.Mutex
-	mu     sync.Mutex
-	state  string
-	detail string
+	nodes func() []string
+	// playing says whether the CD player holds the drive (nil: never); a rip then answers busy.
+	playing func() bool
+	logf    func(string, ...any)
+	every   time.Duration // how often progress goes to the server (2 s; tests shorten it)
+	busy    sync.Mutex
+	mu      sync.Mutex
+	state   string
+	detail  string
 }
 
 func newRipper(cfg RipperConfig, stateDir string, logf func(string, ...any)) *ripper {
@@ -305,6 +310,15 @@ func (r *ripper) cleanStale() {
 			}
 		}
 	}
+}
+
+// isRipping says whether a rip holds the drive; the CD player will not start then.
+func (r *ripper) isRipping() bool {
+	if r.busy.TryLock() {
+		r.busy.Unlock()
+		return false
+	}
+	return true
 }
 
 // autoDrive is the config value that means "the drive that has a disc in it".
@@ -477,6 +491,9 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 		return nil, fmt.Errorf("busy")
 	}
 	defer r.busy.Unlock()
+	if r.playing != nil && r.playing() {
+		return nil, fmt.Errorf("busy")
+	}
 	if !jobIDRe.MatchString(jobID) {
 		return nil, fmt.Errorf("invalid_job_id")
 	}

@@ -181,6 +181,6 @@ Built 2026-11-24. A device that is the player of a node (the client that made it
 - **Header:** the node's name, online (last heartbeat within `alerts.node_offline_seconds`) or offline, its label (`mac`, `pi`), every declared role with `(off)` for the ones the admin has not switched on, last seen, uptime and free disk from the heartbeat.
 - **CD ripper** (role on, profile with `rip_upload`): the collection page's rip card for this node only (`<livewire:rip-disc :node-id>`): check the disc, choose the MusicBrainz release, follow the rip, cancel. Starting and cancelling need the admin login.
 - **Line-in** (role on): the input the node reports, live state and listeners (Icecast), the error the node reports (for example a denied microphone), where it plays now, a picker of the other devices with `stream_url` (never the node's own player, which would feed back) with "Play on this device" (the open `POST /api/devices/{id}/line-in`), and "Stop line-in" for the admin (`LineIns::stop`).
-- **Not built:** the CD player as a source (play the disc in the drive on another device, without ripping): see the next section when it exists.
+- **CD player** (role on, node can play): the disc state, its track list with lengths, a device picker with Play per track, "Check the disc" and "Stop CD" (admin); see [node-ripper.md](node-ripper.md#cd-player). Never run against a drive.
 
 Tests: `tests/Feature/NodePanelTest.php`.

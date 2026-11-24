@@ -1083,6 +1083,80 @@ paths:
           description: The line-in did not come up in time
         "503":
           description: The node or the device is offline
+  /cd-players:
+    get:
+      tags: [Radio]
+      summary: CD players - one per ReMoment Node with the ripper role on that can play its disc - the disc as of the last check, the MP3 stream URL, whether the mount is live and which devices were told to play it
+      operationId: listCdPlayers
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer, description: The node's client id }
+                        name: { type: string, description: 'CD player on <node name>' }
+                        node_name: { type: string, nullable: true }
+                        title: { type: string }
+                        mount: { type: string, example: cd-12.mp3 }
+                        url: { type: string }
+                        node_online: { type: boolean }
+                        node_state: { type: string, description: "idle, busy (playing or ripping), error, absent or unknown" }
+                        detail: { type: string, nullable: true }
+                        disc:
+                          type: object
+                          nullable: true
+                          description: The disc as of the last disc check (a `ripper.status` job), null when there was none or it is older than `ripper.disc_fresh_seconds`
+                          properties:
+                            present: { type: boolean }
+                            audio: { type: boolean }
+                            tracks: { type: array, items: { type: object, properties: { number: { type: integer }, seconds: { type: integer } } } }
+                            checked_at: { type: string, format: date-time }
+                        live: { type: boolean, description: Icecast has a source on the mount }
+                        listeners: { type: integer }
+                        track: { type: integer, nullable: true, description: The track the play was last started from }
+                        device_ids: { type: array, items: { type: integer } }
+  /devices/{device}/cd-player:
+    parameters: [{ $ref: "#/components/parameters/device" }]
+    post:
+      tags: [Radio]
+      summary: Play a node's CD on this device (capability stream_url) from a track; a few seconds of delay, and the drive is not available for ripping meanwhile
+      operationId: playCdPlayer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                node_id: { type: integer, description: Needed when more than one node can play a CD }
+                track: { type: integer, minimum: 1, maximum: 99, description: "The track to start from; the disc plays on to the last track. Default: the first" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  url: { type: string }
+                  node_id: { type: integer }
+                  title: { type: string, example: "CD · track 2" }
+                  track: { type: integer, nullable: true }
+        "422":
+          description: No CD player, node_id missing or unknown, a bad track, or the device cannot play a stream
+        "502":
+          description: The disc did not start in time (no audio CD in the drive, the drive is ripping, or Icecast is down)
+        "503":
+          description: The node or the device is offline
   /beolink-stream:
     get:
       tags: [Radio]

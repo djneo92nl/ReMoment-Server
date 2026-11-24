@@ -11,6 +11,8 @@ import (
 var handlers = map[string]func(n *Node, params json.RawMessage) (map[string]any, error){
 	"line_in.start": lineInStart,
 	"line_in.stop":  lineInStop,
+	"cd.start":      cdStart,
+	"cd.stop":       cdStop,
 	"ripper.status": ripperStatus,
 	"ripper.rip":    ripperRip,
 	"sync.scan":     syncScan,

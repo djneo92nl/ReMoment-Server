@@ -32,6 +32,7 @@ type Node struct {
 	mu      sync.Mutex
 	roles   []string
 	lineIn  *lineIn
+	cd      *cdPlayer
 	ripper  *ripper
 	syncing atomic.Bool
 	job     *Job // the job being run (one at a time), for handlers that report progress
@@ -73,7 +74,10 @@ func main() {
 	n := &Node{cfg: cfg, api: newAPI(cfg.Server), started: time.Now(), nudge: make(chan struct{}, 1)}
 	n.lineIn = newLineIn(cfg.LineIn, n.logf)
 	defer n.lineIn.Stop()
+	n.cd = newCDPlayer(n.logf)
+	defer n.cd.Stop()
 	n.ripper = newRipper(cfg.Ripper, cfg.StateDir, n.logf)
+	n.ripper.playing = n.cd.running
 	n.ripper.cleanStale() // what an interrupted rip left behind
 
 	if err := n.run(done); err != nil {
@@ -200,6 +204,10 @@ func (n *Node) status() nodeStatus {
 		}
 		if r == "ripper" && n.ripper != nil {
 			st.Roles[r] = n.ripper.roleState()
+			// While a disc plays (or has just failed) the CD player's state is the role's: one drive, one state.
+			if n.cd != nil && (n.cd.running() || n.cd.roleState().State == "error") {
+				st.Roles[r] = n.cd.roleState()
+			}
 		}
 		if r == "sync-target" {
 			st.Roles[r] = n.syncRoleState()
@@ -255,7 +263,7 @@ func (n *Node) capabilities() map[string]any {
 		caps["sync-target"] = map[string]any{"volume": n.cfg.Sync.VolumePath}
 	}
 	if n.cfg.Ripper.Device != "" {
-		caps["ripper"] = map[string]any{"drive": n.cfg.Ripper.Device, "engine": "cyanrip"}
+		caps["ripper"] = map[string]any{"drive": n.cfg.Ripper.Device, "engine": "cyanrip", "playback": true}
 	}
 	return caps
 }

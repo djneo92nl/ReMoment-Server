@@ -293,6 +293,22 @@ func (l *lineIn) Stop() {
 	l.mu.Unlock()
 }
 
+// icecastHost is where Icecast is: the line-in config's `icecast_host`, else the host of the server the node talks to.
+func (n *Node) icecastHost() (string, error) {
+	if host := n.cfg.LineIn.IcecastHost; host != "" {
+		return host, nil
+	}
+	u, err := url.Parse(n.cfg.Server)
+	if err != nil || u.Hostname() == "" {
+		return "", fmt.Errorf("no icecast host")
+	}
+	host := u.Hostname()
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	return host, nil
+}
+
 // lineInStart validates the job's params (all untrusted) and starts the capture.
 func lineInStart(n *Node, params json.RawMessage) (map[string]any, error) {
 	if n.lineIn == nil || n.cfg.LineIn.Device == "" {
@@ -306,16 +322,9 @@ func lineInStart(n *Node, params json.RawMessage) (map[string]any, error) {
 	if err := json.Unmarshal(params, &p); err != nil {
 		return nil, fmt.Errorf("bad params: %w", err)
 	}
-	host := n.cfg.LineIn.IcecastHost
-	if host == "" {
-		u, err := url.Parse(n.cfg.Server)
-		if err != nil || u.Hostname() == "" {
-			return nil, fmt.Errorf("no icecast host")
-		}
-		host = u.Hostname()
-		if strings.Contains(host, ":") {
-			host = "[" + host + "]"
-		}
+	host, err := n.icecastHost()
+	if err != nil {
+		return nil, err
 	}
 	if err := n.lineIn.Start(IcecastTarget{Host: host, Port: p.IcecastPort, Mount: p.Mount, Password: p.SourcePassword}); err != nil {
 		return nil, err

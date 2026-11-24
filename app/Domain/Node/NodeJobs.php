@@ -48,6 +48,13 @@ final class NodeJobs
             'meta.tracks.*.title' => ['required', 'string', 'max:300'],
             'meta.tracks.*.artist' => ['nullable', 'string', 'max:300'],
         ]],
+        // CD player (docs/architecture/node-ripper.md, "CD player"): the disc in the node's drive as a stream source. The drive
+        // is the node's own config (the ripper role's); the Icecast port and password are added at delivery like the line-in's.
+        'cd.start' => ['role' => 'ripper', 'ttl' => 120, 'params' => [
+            'mount' => ['required', 'string', 'regex:/^cd-\d{1,9}\.mp3$/'],
+            'track' => ['nullable', 'integer', 'min:1', 'max:99'],
+        ]],
+        'cd.stop' => ['role' => 'ripper', 'ttl' => 120, 'params' => []],
         // Sync target (18.3, docs/architecture/offline-sync.md section 6): the volume is the node's own config, never a param;
         // a job only names the target. The server id is added when the node fetches the job (see deliver()).
         'sync.scan' => ['role' => 'sync-target', 'ttl' => 120, 'params' => ['target_id' => self::TARGET_ID]],
@@ -119,7 +126,7 @@ final class NodeJobs
             $payload['params'] = ((array) ($job->params ?? [])) + ['server_id' => \App\Domain\Sync\Syncs::serverId()];
         }
 
-        if ($job->type === 'line_in.start') {
+        if (in_array($job->type, ['line_in.start', 'cd.start'], true)) {
             $payload['params'] = ((array) ($job->params ?? [])) + [
                 'icecast_port' => (int) config('radio_relay.icecast.port'),
                 'source_password' => (string) config('radio_relay.icecast.source_password'),

@@ -111,6 +111,8 @@ Route::get('/spotify-stream', [SpotifyStreamController::class, 'show']);
 Route::post('/devices/{device}/spotify-stream', [SpotifyStreamController::class, 'play']);
 Route::get('/line-ins', [\App\Http\Controllers\Api\LineInController::class, 'index']);
 Route::post('/devices/{device}/line-in', [\App\Http\Controllers\Api\LineInController::class, 'play']);
+Route::get('/cd-players', [\App\Http\Controllers\Api\CdPlayerController::class, 'index']);
+Route::post('/devices/{device}/cd-player', [\App\Http\Controllers\Api\CdPlayerController::class, 'play']);
 Route::post('/librespot/event', [SpotifyStreamController::class, 'event']);
 
 Route::get('/beolink-stream', [BeolinkStreamController::class, 'show']);
