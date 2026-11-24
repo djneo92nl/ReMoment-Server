@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,7 +20,9 @@ import (
 
 // LineInConfig is the `line_in` object of the node config.
 type LineInConfig struct {
-	// Device is the ALSA capture device, e.g. "hw:1,0" or "plughw:CARD=USB,DEV=0". Never taken from a job.
+	// Device is the capture device. Linux (ALSA): "hw:1,0" or "plughw:CARD=USB,DEV=0". macOS (AVFoundation): the
+	// audio device's index or name as `ffmpeg -f avfoundation -list_devices true -i ""` lists it, e.g. "0" or
+	// "MacBook Pro Microphone". Never taken from a job.
 	Device string `json:"device"`
 	// Label is shown in the node's capabilities.
 	Label string `json:"label"`
@@ -43,16 +46,38 @@ type IcecastTarget struct {
 
 var (
 	alsaDeviceRe = regexp.MustCompile(`^[A-Za-z0-9_:,.=\-]{1,64}$`)
-	mountRe      = regexp.MustCompile(`^linein-[0-9]{1,9}\.mp3$`)
-	hostRe       = regexp.MustCompile(`^[A-Za-z0-9.\-]{1,253}$|^\[[0-9A-Fa-f:]+\]$`)
+	// macOS: an AVFoundation audio device by index ("0") or by name; never starts with "-", and the argument is
+	// built as ":<device>" so it cannot be read as an option.
+	avDeviceRe = regexp.MustCompile(`^[0-9]{1,2}$|^[A-Za-z0-9][A-Za-z0-9 ._()\-]{0,63}$`)
+	mountRe    = regexp.MustCompile(`^linein-[0-9]{1,9}\.mp3$`)
+	hostRe     = regexp.MustCompile(`^[A-Za-z0-9.\-]{1,253}$|^\[[0-9A-Fa-f:]+\]$`)
 )
 
 // captureCommand builds the argument array of the capture; pure, so it is tested without ffmpeg or audio hardware.
 // It never goes through a shell.
 func captureCommand(c LineInConfig, t IcecastTarget) ([]string, error) {
+	return captureCommandFor(lineInOS, c, t)
+}
+
+// lineInOS is the OS the capture command is built for: the one running, except in tests that pin it.
+var lineInOS = runtime.GOOS
+
+// captureInput is the ffmpeg input of the capture device: ALSA on Linux, AVFoundation on macOS.
+func captureInput(goos string, c LineInConfig, rate int) ([]string, error) {
+	if goos == "darwin" {
+		device := strings.TrimPrefix(c.Device, ":")
+		if !avDeviceRe.MatchString(device) {
+			return nil, fmt.Errorf("invalid_device")
+		}
+		return []string{"-f", "avfoundation", "-i", ":" + device}, nil
+	}
 	if !alsaDeviceRe.MatchString(c.Device) {
 		return nil, fmt.Errorf("invalid_device")
 	}
+	return []string{"-f", "alsa", "-ac", "2", "-ar", strconv.Itoa(rate), "-i", c.Device}, nil
+}
+
+func captureCommandFor(goos string, c LineInConfig, t IcecastTarget) ([]string, error) {
 	if !mountRe.MatchString(t.Mount) {
 		return nil, fmt.Errorf("invalid_mount")
 	}
@@ -72,6 +97,10 @@ func captureCommand(c LineInConfig, t IcecastTarget) ([]string, error) {
 	if rate < 8000 || rate > 192000 || bitrate < 32 || bitrate > 320 {
 		return nil, fmt.Errorf("invalid_audio_settings")
 	}
+	input, err := captureInput(goos, c, rate)
+	if err != nil {
+		return nil, err
+	}
 	ffmpeg := c.FFmpeg
 	if ffmpeg == "" {
 		ffmpeg = "ffmpeg"
@@ -88,8 +117,10 @@ func captureCommand(c LineInConfig, t IcecastTarget) ([]string, error) {
 	}
 	argv = append(argv,
 		ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error",
-		"-f", "alsa", "-ac", "2", "-ar", strconv.Itoa(rate), "-i", c.Device,
-		"-vn", "-c:a", "libmp3lame", "-b:a", strconv.Itoa(bitrate)+"k", "-ar", "44100",
+	)
+	argv = append(argv, input...)
+	argv = append(argv,
+		"-vn", "-ac", "2", "-c:a", "libmp3lame", "-b:a", strconv.Itoa(bitrate)+"k", "-ar", "44100",
 		"-f", "mp3", "-content_type", "audio/mpeg", target,
 	)
 	return argv, nil

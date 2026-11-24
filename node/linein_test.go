@@ -12,6 +12,27 @@ import (
 
 var okTarget = IcecastTarget{Host: "192.168.1.5", Port: 8000, Mount: "linein-7.mp3", Password: "p@ss/word"}
 
+func init() { lineInOS = "linux" } // the tests below describe the Linux (ALSA) command; macOS has its own tests
+
+func TestCaptureCommandOnMacUsesAVFoundationAndRefusesOddDevices(t *testing.T) {
+	target := IcecastTarget{Host: "remoment.local", Port: 8000, Mount: "linein-3.mp3", Password: "pw"}
+	for device, input := range map[string]string{"0": ":0", ":1": ":1", "MacBook Pro Microphone": ":MacBook Pro Microphone"} {
+		argv, err := captureCommandFor("darwin", LineInConfig{Device: device}, target)
+		if err != nil {
+			t.Fatalf("%q: %v", device, err)
+		}
+		line := strings.Join(argv, "\x00")
+		if !strings.Contains(line, "-f\x00avfoundation\x00-i\x00"+input+"\x00") || strings.Contains(line, "alsa") {
+			t.Fatalf("%q: %q", device, argv)
+		}
+	}
+	for _, device := range []string{"", "-f", "-i x", "a;b", "hw:1,0", "$(x)", strings.Repeat("a", 65)} {
+		if _, err := captureCommandFor("darwin", LineInConfig{Device: device}, target); err == nil {
+			t.Errorf("device %q must be refused on macOS", device)
+		}
+	}
+}
+
 func TestCaptureCommandIsAnArgumentArrayWithNiceAndEscapedPassword(t *testing.T) {
 	argv, err := captureCommand(LineInConfig{Device: "hw:1,0"}, okTarget)
 	if err != nil {
