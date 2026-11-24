@@ -23,6 +23,9 @@ type Config struct {
 	LineIn LineInConfig `json:"line_in"`
 	// Ripper is the CD drive and ripper of the ripper role (device, cyanrip, temp_dir, nice ...).
 	Ripper RipperConfig `json:"ripper"`
+	// ExtraCapabilities are declared as they are next to the ones the node works out itself (an embedding app puts
+	// the capabilities of a role it runs itself here, for example `player`). Informational; never executed.
+	ExtraCapabilities map[string]any `json:"capabilities_extra"`
 	// Sync is the volume of the sync-target role: the mount point of the USB stick or share. Never taken from a job.
 	Sync SyncConfig `json:"sync"`
 }

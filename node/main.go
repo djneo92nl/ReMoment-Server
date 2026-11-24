@@ -241,6 +241,9 @@ func (n *Node) drain() error {
 // capabilities is what the node declares at registration: informational only, never executed by the server.
 func (n *Node) capabilities() map[string]any {
 	caps := map[string]any{}
+	for role, value := range n.cfg.ExtraCapabilities {
+		caps[role] = value
+	}
 	if n.cfg.LineIn.Device != "" {
 		label := n.cfg.LineIn.Label
 		if label == "" {

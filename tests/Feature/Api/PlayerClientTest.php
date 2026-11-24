@@ -88,20 +88,34 @@ class PlayerClientTest extends TestCase
             ->assertJsonStructure(['api_token', 'device_id', 'command_topic']);
     }
 
-    public function test_a_node_that_declares_player_gets_its_device_when_the_admin_ticks_it(): void
+    public function test_a_node_that_declares_player_gets_its_device_when_the_admin_approves_it(): void
     {
-        $this->postJson('/api/clients/register', ['kind' => 'node', 'hardware_id' => 'pi-1', 'label' => 'pi', 'roles' => ['line-in', 'player']])
+        $registered = $this->postJson('/api/clients/register', ['kind' => 'node', 'hardware_id' => 'mac-1', 'name' => 'Studio Mac', 'label' => 'mac', 'roles' => ['line-in', 'player']])
             ->assertCreated()->assertJsonPath('status', 'pending');
-        $this->assertSame(0, Device::count());
+        $this->assertSame(0, Device::count(), 'a node waits for the admin, also for its player');
 
+        // The admin ticks only the gated role: approving the node already approves its player.
         $node = ClientAdmin::approve(Client::first(), ['roles' => ['line-in']]);
-        $this->assertSame(0, Device::count(), 'player not ticked, no device');
-
-        ClientAdmin::update($node, ['roles' => ['line-in', 'player']]);
+        $this->assertSame(['line-in', 'player'], $node->activeRoles());
         $this->assertSame(1, Device::count());
-        $this->assertSame('pi', PlayerDevice::kind(Device::first()));
+        $this->assertSame('mac', PlayerDevice::kind(Device::first()));
 
         $this->putJson('/api/players/'.$node->api_token.'/state', ['state' => 'stopped'])->assertOk();
+
+        // The same node registering again (the app and its bundled node helper both do) gets its token and device.
+        $again = $this->postJson('/api/clients/register', ['kind' => 'node', 'hardware_id' => 'mac-1', 'label' => 'mac', 'roles' => ['line-in', 'player']])->assertOk();
+        $this->assertSame($node->api_token, $again->json('api_token'));
+        $this->assertSame(Device::first()->id, $again->json('device_id'));
+        $this->assertSame(1, Client::count());
+    }
+
+    public function test_a_node_without_the_player_role_gets_no_device(): void
+    {
+        $this->postJson('/api/clients/register', ['kind' => 'node', 'hardware_id' => 'pi-1', 'roles' => ['line-in']])->assertCreated();
+
+        ClientAdmin::approve(Client::first(), ['roles' => ['line-in']]);
+
+        $this->assertSame(0, Device::count());
     }
 
     public function test_a_gated_role_without_kind_node_is_still_refused(): void

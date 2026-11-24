@@ -1,6 +1,6 @@
 # Unified client model (plan)
 
-> **Status:** step 1 built (2026-11-25, server only, tests in `tests/Feature/Api/UnifiedClientTest.php`); step 2 built (2026-11-25, `tests/Feature/Api/PlayerClientTest.php`); steps 3 to 5 are plans. Written 2026-11-23.
+> **Status:** step 1 built (2026-11-25, server only, tests in `tests/Feature/Api/UnifiedClientTest.php`); step 2 built (2026-11-25, `tests/Feature/Api/PlayerClientTest.php`); step 4 is built for ReMomentBar; steps 3 and 5 are plans. The menu bar app and the node are now one app (see "One app: ReMomentBar with the bundled node"). Written 2026-11-23.
 
 Today a thing that plays or captures audio for ReMoment is described in two unrelated ways. This plan makes one: **what a client can do is declared as roles and capabilities; `kind` is only a label.** The first user is the Mac menu bar app (`ReMomentBar`, repo `~/Code/ReMomentBar`, plan in its `PLAN-player.md`), the second the Raspberry Pi node's `player` role (workstream 18.4, [node-agent.md](node-agent.md)).
 
@@ -162,3 +162,14 @@ Goal: a client that declares `roles: ["player"]` gets a player device and a toke
 5. Node: build the `player` role (18.4) on the player protocol.
 
 Until step 2 is done, ReMomentBar sends `kind: "ios"` to `/api/players/register` and works with the server as it is.
+
+## One app: ReMomentBar with the bundled node
+
+Built 2026-11-24. The menu bar app (`~/Code/ReMomentBar`) and the Go node are one install with one identity.
+
+- **One client.** The app registers at `POST /api/clients/register` as `kind: "node"`, `label: "mac"`, `roles: ["player"]` plus `"line-in"` when an input is chosen, and `capabilities.player` / `capabilities["line-in"].inputs`. Its bundled node (`Contents/MacOS/remoment-node`, built by `build-app.sh` from this repo's `node/`, universal arm64 + x86_64) is started by the app with a config file the app writes (`capabilities_extra` in `node/config.go` is how the app hands the node the player capabilities), using **the same `hardware_id`**, so the two registrations are one client row and never overwrite each other's roles or capabilities.
+- **One approval.** A node waits for the admin. Approving it (Settings › Clients) also switches its `player` role on: `ClientAdmin::enabledRoles` now enables the open role for nodes as for plain clients, so the Mac's player device appears with the approval and the admin only ticks gated roles (`line-in`). The popover shows "Waiting for approval" with the pairing code meanwhile.
+- **Without the helper** (no Go or no server checkout at build time) the app registers as a plain client with the player role, approved at once, as before.
+- **Line-in on the Mac.** The node builds an AVFoundation ffmpeg input (`node/linein.go`); the app lists the audio inputs (`AVCaptureDevice`), the user picks one, the app asks for the microphone and registers again with the new roles. Needs `ffmpeg` (Homebrew) on the Mac. The ripper stays Linux only.
+- **Lifecycle.** The app supervises the helper (restart with backoff; exit status 2 deletes its token and registers again), stops it on Quit, and kills a helper left by a killed app at the next start (pid file).
+- **Checked** against the local dev server (pending, approve, device online, node heartbeat, playback, stale helper cleanup) and with unit tests. **Not checked:** the line-in capture itself (the dev Icecast is not published on the host), the microphone prompt, Quit stopping the helper, and the popover on screen.

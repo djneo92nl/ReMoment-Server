@@ -29,8 +29,9 @@ class ClientAdmin
     }
 
     /**
-     * The roles to switch on: a node's roles only when listed (and declared); a plain client's open role
-     * (player) is always on once declared. null when nothing is on (a node keeps its empty list).
+     * The roles to switch on: a node's gated roles only when listed (and declared); the open role (player) is
+     * on for everyone once declared, since approving the client already approves it. null when nothing is on
+     * (a node keeps its empty list).
      *
      * @param  list<string>  $wanted
      * @return list<string>|null
@@ -40,7 +41,7 @@ class ClientAdmin
         $declared = $client->roles ?? [];
 
         if ($client->isNode()) {
-            return NodeRoles::normalize(array_intersect($wanted, $declared));
+            return NodeRoles::normalize(array_merge(array_intersect($wanted, $declared), NodeRoles::open($declared)));
         }
 
         return NodeRoles::open($declared) ?: null;

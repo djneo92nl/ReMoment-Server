@@ -205,3 +205,17 @@ func TestCapabilitiesDeclareTheConfiguredInput(t *testing.T) {
 		t.Fatal("no device, no capability")
 	}
 }
+
+func TestExtraCapabilitiesAreDeclaredAndTheNodesOwnWin(t *testing.T) {
+	n := &Node{cfg: &Config{
+		LineIn:            LineInConfig{Device: "0", Label: "Mic"},
+		ExtraCapabilities: map[string]any{"player": map[string]any{"formats": []string{"audio/flac"}}, "line-in": "ignored"},
+	}}
+	caps := n.capabilities()
+	if _, ok := caps["player"]; !ok {
+		t.Fatal("the embedding app's player capabilities are declared")
+	}
+	if _, ok := caps["line-in"].(map[string]any); !ok {
+		t.Fatalf("the node's own line-in capability wins over the extra one: %v", caps["line-in"])
+	}
+}
