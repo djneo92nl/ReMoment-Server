@@ -6,7 +6,8 @@ Detailed documentation lives in `docs/`. CLAUDE.md holds enough context to under
 
 ```
 docs/
-  user/                     End-user docs (English, tiered): install per method, first run, adding devices, troubleshooting, reverse proxy, upgrades and backups; start at README.md
+  user/                     End-user docs (English, tiered): what ReMoment does (rooms, scenes, podcasts, library), install per method (Docker, Ansible, Pi, the Node with line-in, ripper and USB sync), first run and the admin-gate rule, adding devices, hardware table, troubleshooting, reverse proxy, upgrades (`app:upgrade`, the Manager) and backups with a second copy; start at README.md
+  ../CHANGELOG.md           What 1.0 contains, grouped, with what is unverified on real hardware (Keep a Changelog); at the repo root
   api/
     client-devices.md       Client device registration flow, all endpoints, firmware guide
     jellyfin.md             Jellyfin on a Philips TV: continue watching / next up and play in the Jellyfin app (GET /api/devices/{id}/jellyfin, POST .../jellyfin/play); wrappers over media-servers.md

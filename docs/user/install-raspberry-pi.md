@@ -2,7 +2,7 @@
 
 ## Where this stands
 
-**There is no ReMoment Raspberry Pi image yet.** It is planned for 1.0 (an SD-card image you write with the Raspberry Pi Imager, switch on, and open in your browser), but it has not been built. Please do not look for a download: there is none. This page says what a Pi can do and how a technical person can already install it by hand.
+**There is no ReMoment Raspberry Pi image yet.** It is planned (an SD-card image you write with the Raspberry Pi Imager, switch on, and open in your browser), but it has not been built. Please do not look for a download: there is none. Published container images do not exist yet either, so the software is built on the Pi itself. This page says what a Pi can do and how a technical person can already install it by hand.
 
 ## What a Pi can run
 
@@ -39,6 +39,10 @@ For Standard use `PROFILE=standard` with MariaDB as described on the Docker page
 ## The Manager on a Pi
 
 On a Pi with systemd the Manager is installed with `sudo manager/install/install-linux.sh` (see [install-docker.md](install-docker.md#the-manager-recommended)); the finished Pi image will have it preinstalled. It is a small Node.js service; how much memory it uses on a Pi has not been measured. It lets you restart containers and upgrade from the web page when the app misbehaves, and mount a NAS for your music. A Pi on Wi-Fi may not keep up with music over a network share: *unverified*.
+
+## A Pi as a helper
+
+A second Pi (or the same one) can also run a [Node](install-node.md) that records a turntable, rips CDs or fills a USB stick. It is a small `.deb` package for 32-bit and 64-bit Raspberry Pi OS, found by the server over the network. Not tried on a real Pi yet.
 
 ## Moving up later
 

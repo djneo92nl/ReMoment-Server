@@ -57,7 +57,7 @@ ansible-playbook -i ansible/inventory.yml ansible/deploy.yml --ask-vault-pass
 
 - `proxmox.yml`: Debian template (default `debian-13-standard`), unprivileged LXC with nesting, deploy user and your key. Skips an existing container.
 - `setup.yml`: Docker, Avahi advertising `_remoment._tcp` (so ESP32 and other clients find the server), the music folders.
-- `deploy.yml`: clone, `.env` from the template, image build, start, `composer install`, `npm ci`, `npm run build`, `migrate`, admin seed, `storage:link`, restart. Safe to re-run; re-running it is also how you update (see [upgrading-and-backups.md](upgrading-and-backups.md)).
+- `deploy.yml`: back up the running install first (skipped on the first deploy; `-e backup_before_deploy=false` turns it off), clone, `.env` from the template, image build, start, `composer install`, `npm ci`, `npm run build`, `migrate`, admin seed, `storage:link`, restart, and a final `GET /api/info` check that prints the version and profile. Safe to re-run; re-running it is also how you update (see [upgrading-and-backups.md](upgrading-and-backups.md)).
 
 Then open `app_url` and continue with [first-run.md](first-run.md). After deploying, add `music_dir` and `library_dir` as storage locations at `/settings/storage`.
 

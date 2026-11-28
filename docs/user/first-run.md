@@ -6,7 +6,9 @@ You have installed ReMoment ([Docker](install-docker.md), [Ansible](install-ansi
 
 ReMoment has exactly one shared admin login. There are no personal accounts and no registration. The install creates it (`php artisan db:seed`, run by the Ansible deploy and by the Docker steps) with the email `admin@admin.com` and the password `admin`.
 
-The login is only needed for setup and configuration: everything under `/settings`, the setup wizard, connecting Spotify and Last.fm, and approving client devices. Everything else (device list, playback controls, history, library, `/receiver`) works without logging in, and so does the REST API. Apps that cannot use a browser session sign in with the same password at `POST /api/admin/login` and get a token; the signed-in apps are listed under Settings › Admin & Apps (`/settings/users`).
+For **device settings** the rule is: open to everyone on your network, unless it can break how the server connects to the device. So playback, volume, sources, sound settings, Bluetooth, power, the sleep timer, renaming a device, rooms and multiroom presets need no login, while a device's network settings, adding, editing or removing a device, and the discovery inbox do. Setup and configuration always need the login: everything under `/settings`, the setup wizard, connecting Spotify and Last.fm, entering service keys, choosing storage locations, approving client devices and nodes, and the Manager. A few heavier actions also ask for it today (the tag editor, exports and the sync page, adding or removing a podcast, volume limits). Everything else works without logging in: the device list, playback, history, the library, `/receiver`, and the REST API. The login is a way to make sure a risky action was done on purpose, not a wall between family members; see [reverse-proxy.md](reverse-proxy.md) for keeping outsiders out. The exact rule and lists: [admin-auth.md](../api/admin-auth.md).
+
+Apps that cannot use a browser session sign in with the same password at `POST /api/admin/login` and get a token (one per app install); the signed-in apps are listed under Settings › Admin & Apps (`/settings/users`), where you can sign one out. Changing the admin password signs all apps out.
 
 Sign in at `/login`.
 
@@ -27,6 +29,13 @@ While no device exists, opening `/devices` after signing in sends you to `/setup
 - Spotify: first enter your own app's Client ID and secret at `/settings/services` (each install uses its own; see [spotify-app-setup.md](../architecture/spotify-app-setup.md)), then connect. Last.fm scrobbling is at `/settings/lastfm`.
 
 All keys for external services (Spotify, Last.fm, Discogs, AcoustID, TheAudioDB, Jellyfin) are entered at `/settings/services`; they are stored encrypted.
+
+## What to set up next
+
+- **Rooms** (`/rooms`) and **scenes** (`/scenes`): see [adding devices](adding-devices.md#after-adding-devices).
+- **Backups:** one runs every night; give it a second copy on another disk or a NAS under Settings › Health ([upgrading-and-backups.md](upgrading-and-backups.md)). Keep the install on your home network ([reverse-proxy.md](reverse-proxy.md)).
+- **Podcasts, playlists, a wishlist** (Standard and Full): `/library`.
+- **Home Assistant:** `/settings/mqtt` has a download of a ready-made package.
 
 ## Check that it works
 

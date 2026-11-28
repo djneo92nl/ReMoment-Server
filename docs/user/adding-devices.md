@@ -21,6 +21,10 @@ Found by SSDP, then by Sonos topology: one reachable speaker lists the whole hou
 
 Any audio MediaRenderer without its own driver (hi-fi streamers, Kodi, foobar2000, and so on) is added with the generic UPnP driver: play, pause, stop, volume and seek where the device lists them, plus a queue kept by the server. No multiroom, sources or power ([upnp-renderer.md](../architecture/upnp-renderer.md)). A renderer that answers no multicast can be given by IP, or by the URL of its description file (for example `http://192.168.1.105:49153/nmrDescription.xml`) in "Known device IPs". The Philips Streamium MCi900 was verified this way ([philips-streamium.md](../architecture/philips-streamium.md)). Other brands are *untested*; a WiiM player is built from documentation only.
 
+## WiiM (LinkPlay)
+
+WiiM Mini, Pro, Pro Plus, Amp and Ultra are found by SSDP and use their own driver on WiiM's public HTTP interface (playback, volume, queue, sources, power, battery). It is built from the vendor's documentation and has never run on a real WiiM: *unverified*. If you own one, `php artisan wiim:probe` output helps confirm it.
+
 ## Philips Android TV
 
 The TV is first added as a generic UPnP device. To get standby, its apps as sources and the app in front as now playing, pair it:
@@ -38,6 +42,10 @@ Pairing, apps as sources and standby are confirmed on a real TV; every remote ke
 
 Spotify is a virtual device, not a speaker. Enter your own Spotify app's Client ID and secret at `/settings/services` (every install brings its own; steps in [spotify-app-setup.md](../architecture/spotify-app-setup.md); Spotify needs a Premium account for the app owner and allows 5 users per Client ID), then connect at `/settings/spotify`. To make a speaker behave as the Spotify player, map its Spotify Connect name at `/settings/spotify-connect`. For speakers without Spotify of their own there is an optional librespot stream ([spotify-stream.md](../architecture/spotify-stream.md)); it needs the `spotify-stream` compose profile and a Linux host.
 
-## Client devices (wall panels, apps)
+## After adding devices
 
-These are not players. They self-register and you approve them at `/settings/clients`; see [first-run.md](first-run.md#the-setup-wizard-setup).
+Give each device a **room** at `/rooms` (a room can have a volume maximum, and you can set the volume or pause a whole room), group speakers for multiroom at `/multiroom`, and save what you start often as a **scene** at `/scenes`. A device that is connected to another device (a converter on a TV, a Chromecast on an HDMI input) is linked to it by an admin so its commands follow the active one (unverified on hardware). Every device also has a technical page (`/devices/{id}/technical`) with what the server found out about them and an event log, which helps when something misbehaves.
+
+## Client devices (wall panels, apps) and nodes
+
+These are not players, except where they declare a player role. They self-register and you approve them at `/settings/clients`; a helper [Node](install-node.md) (line-in, CD ripper, USB sync) registers and is approved the same way; see [first-run.md](first-run.md#the-setup-wizard-setup).

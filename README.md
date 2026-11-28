@@ -20,7 +20,7 @@ ReMoment is a Laravel-based PHP service that acts as a **universal controller** 
 
 The goal is not to replace native apps, but to provide a **consistent, extensible control surface** for heterogeneous devices that were never designed to work together.
 
-This project is still in development.
+This project is heading for its first public release, 1.0 (see [CHANGELOG.md](CHANGELOG.md)). What is built, what is still unverified on real hardware, and what is missing is written down in [docs/architecture/v1-roadmap.md](docs/architecture/v1-roadmap.md).
 
 ---
 
@@ -51,12 +51,14 @@ Each supported ecosystem is a driver that translates these generic commands into
 | **Bang & Olufsen ASE** (Beosound / Beolab / BeoPlay V1 and more) | Full: playback, sources, multiroom, power, sound, Bluetooth, network, WiSA and wired speaker setup, sleep timer, library playback |
 | **Bang & Olufsen Mozart** platform | Playback, volume, power (standby only), sound, device info, battery, multiroom, DLNA library playback |
 | **BeoLink Converter NL/ML** | Added as a device; FM presets of its tuner, join a converter's playing source |
+| **WiiM** (LinkPlay: Mini, Pro, Pro Plus, Amp, Ultra) | Playback, volume, queue, sources, power, battery. Built from the vendor documentation, unverified on a real WiiM |
+| **Generic UPnP/DLNA renderer**, **Philips Android TV** | Playback and volume where the device offers it; for the TV standby, apps as sources, remote keys and a Jellyfin card |
 | **Sonos** | Playback, volume, radio, multiroom, library playback, seek, queue, shuffle, repeat, sources, sound adjustment, battery on portable models |
 | **Spotify** | Virtual device (Web API) with seek, queue, shuffle, repeat and like; routes to a mapped speaker via Spotify Connect |
 
 Planned / under investigation: Logitech Squeezebox, Bose SoundTouch, Deezer.
 
-Devices are found with `php artisan device:discover` (SSDP, mDNS, Sonos topology) or added by hand. Drivers are composable; Mozart support already ships as separate Composer packages (see `docs/architecture/plugin-architecture.md`).
+Devices are found with `php artisan device:discover` (SSDP, mDNS, Sonos topology), from Settings › Devices, or added by hand. Which models were checked on real hardware and which are built from documentation only: [docs/user/hardware.md](docs/user/hardware.md). Drivers are composable; Mozart support already ships as separate Composer packages (see `docs/architecture/plugin-architecture.md`).
 
 ---
 
@@ -64,10 +66,14 @@ Devices are found with `php artisan device:discover` (SSDP, mDNS, Sonos topology
 
 ### Device control
 * Live device dashboard, per-device detail page, source manager (hide, reorder, activate)
-* **Multiroom** between ASE, Mozart and Sonos, with named presets and a role badge (host / listener) per device
+* **Multiroom** between ASE, Mozart and Sonos, with named presets and a role badge (host / listener) per device; sync groups for devices without multiroom of their own
+* **Rooms**: named places devices belong to, a volume maximum per room, volume and pause for a whole room
+* **Scenes**: step lists started by hand, on a schedule, by an MQTT message or a device event; alarm with a volume ramp and a server-side sleep timer
+* **Announcements** (a short clip on one or more speakers, then back to what they were doing), **sub devices** (a converter or Chromecast connected to a TV) and a device **technical page** with an event log
 * **Spotify routing**: while a speaker mapped to a Spotify Connect name plays Spotify, speaker and Spotify behave as one device in web, REST and MQTT
 * **Per-device settings** pages and endpoints: sound adjustment, Bluetooth pairing, device name and firmware, network and Wi-Fi, WiSA and wired speaker types, sleep timer
-* **Radio**: BeoRadio / TuneIn stations per platform, household-wide favorites
+* **Radio**: BeoRadio / TuneIn stations per platform, household-wide favorites, and a relay for streams a speaker cannot play itself
+* **Podcasts** (RSS) played on your speakers, with resume position for podcasts, audiobooks and long tracks
 * **Battery** level and charging state for portable devices
 * Sticky **player bar** for a device pinned in the browser, with play buttons across the library
 
@@ -77,10 +83,14 @@ Devices are found with `php artisan device:discover` (SSDP, mDNS, Sonos topology
 * **Playback from the library** on any capable device: tracks, albums, artists and playlists, over DLNA first and Spotify second
 * **Playlists**: synced Spotify playlists, local playlists, and **smart playlists** built from rules with a live-preview editor and a daily refresh
 * Generated **playlist covers** (2×2 mosaics) and **logos** for sources without artwork
+* **Discover**: new releases from your artists, rediscover shelves, a daily mix, similar tracks and a catalogue and wishlist of albums you do not own; a **physical collection** (CDs, records, tapes) with CSV import
+* **Audio analysis** (Full profile): loudness, BPM, key, mood, waveform, listening modes, library health, and on-demand sections, mood over time and stems per track
+* **Export** an album, artist or playlist as a zip for a car radio or MP3 player
 
 ### Own music server
 * Index your own audio files from local disk or **S3** storage locations, stream them from this server, and play them on your devices
 * Inbox import, organizer (`artist/album`), reorganize and verify commands, managed at `/settings/storage` with live status
+* **Tag and cover editor** with undo and suggestions from MusicBrainz and the Cover Art Archive
 
 ### Metadata and enrichment
 * Asynchronous, rate-limited enrichment from **MusicBrainz, Cover Art Archive, Wikipedia, Spotify, Last.fm, TheAudioDB, Discogs** and lyrics providers
@@ -101,12 +111,17 @@ Devices are found with `php artisan device:discover` (SSDP, mDNS, Sonos topology
 * **Client devices** (ESP32, Raspberry Pi, Squeezebox Touch, ...) self-register, are approved by an admin and see only their assigned devices
 * `GET /api/info` bootstrap endpoint, and the server announces itself over **mDNS** (`_remoment._tcp`) so clients find it
 * `/receiver`, a full-screen now-playing display
+* **Home Assistant**: MQTT discovery, events and a generated package, with an opt-in MQTT command path (unverified in a real Home Assistant)
+* An installable web app (PWA) with browser notifications and optional background Web Push for alerts
 
 ### Administration
 * A **single shared admin login** gates setup and configuration; everything else is guest-accessible, matching the REST API. Apps sign in with the same password for a revocable bearer token (`POST /api/admin/login`). There are no user accounts, by design.
 * First-time **setup wizard** at `/setup`
 * **System health** page: MQTT broker, scheduler and queue heartbeats, failed jobs, per-device listener state
-* Ansible playbook for a Proxmox LXC deployment, plus Docker (Laravel Sail) for development
+* **Profiles** (`PROFILE=control|standard|full`): Control is device control only and fits a Raspberry Pi with SQLite, Standard adds the library, Full adds audio analysis
+* **Backups** every night with an optional second copy on a mounted share or drive, and `php artisan app:upgrade` (backup, migrate, health check, rollback instructions); a **diagnostics bundle** with secrets and addresses left out
+* The **Manager**: a service on the host that restarts and upgrades the stack from the web, serves your library as a network share and mounts a NAS (unverified on a real host)
+* A **Node** for a Raspberry Pi: line-in, CD ripper and offline sync to a USB stick (unverified on a real Pi, see [docs/user/install-node.md](docs/user/install-node.md))
 
 ---
 
@@ -117,8 +132,8 @@ Available at `http://localhost`, built with Blade, Livewire 3 and Alpine.js, sty
 * `/devices`: live device grid; playing devices get a full now-playing card with controls, seek and volume
 * `/devices/{id}`: now playing, up next, sources, lyrics, "add to library", device settings
 * `/library`, `/albums`, `/artists`, genres, favorites, playlists and smart playlist editor
-* `/multiroom`, `/radio`, `/history`, `/stats`, `/receiver`, `/setup`
-* `/settings/*`: DLNA servers, storage, Spotify and Last.fm connections, Spotify Connect mapping, client devices, health
+* `/multiroom`, `/rooms`, `/scenes`, `/radio`, `/library/podcasts`, `/history`, `/stats`, `/receiver`, `/setup`, and a Tools menu (export, sync)
+* `/settings/*`: DLNA servers, storage, services and keys, Spotify and Last.fm connections, Spotify Connect mapping, client devices, library, analysis, MQTT, profile, the Manager, health
 
 ---
 
@@ -139,6 +154,21 @@ Detailed documentation lives in [`docs/`](docs): `api/` for integrators, `archit
 
 ## Getting Started
 
+### Install
+
+Plain-language and technical guides are in [docs/user/](docs/user/README.md). Pick one:
+
+| Method | Guide | State |
+|---|---|---|
+| Docker Compose (`docker-compose.prod.yml`, Linux host) | [install-docker.md](docs/user/install-docker.md) | Builds the images from source. Published images are **not available yet** |
+| Ansible (Proxmox LXC or any Debian host) | [install-ansible.md](docs/user/install-ansible.md) | Written for the author's Proxmox host; other setups untested |
+| Raspberry Pi | [install-raspberry-pi.md](docs/user/install-raspberry-pi.md) | The Pi image is **not available yet**; the Control profile can be installed by hand with Docker |
+| A helper Node (optional) | [install-node.md](docs/user/install-node.md) | A `.deb` for a Pi, not tried on a real Pi |
+
+Then follow [first-run.md](docs/user/first-run.md) (setup wizard, the one admin login), [adding-devices.md](docs/user/adding-devices.md), [upgrading-and-backups.md](docs/user/upgrading-and-backups.md) and, before you expose anything beyond your home network, [reverse-proxy.md](docs/user/reverse-proxy.md). The REST API and MQTT have no login by design: keep the server on your LAN.
+
+### Development
+
 ```bash
 composer setup      # install, env, key, migrate
 composer dev        # Laravel, queue, Vite and log viewer
@@ -146,6 +176,8 @@ composer test       # run the test suite
 php artisan device:discover   # find devices on your network
 php artisan library:scan      # import DLNA libraries
 ```
+
+Developer documentation: [docs/INDEX.md](docs/INDEX.md).
 
 ---
 
@@ -161,9 +193,9 @@ ReMoment is under active development and is intentionally opinionated:
 
 * Focused on **local network control**
 * Designed to be **headless-first** (API before UI)
-* Optimized for **long-lived hardware projects** rather than cloud dependency; a Raspberry Pi 2/3 is the minimum hardware
+* Optimized for **long-lived hardware projects** rather than cloud dependency; a Raspberry Pi 2/3 is the minimum hardware (not yet measured on a real Pi)
 
-Expect breaking changes while interfaces are refined and new device families are added.
+The API is documented in [docs/api/](docs/api/) with an OpenAPI contract. Much driver behaviour has only been run against fakes, not real hardware: the [hardware table](docs/user/hardware.md) and the changelog say which. New device families are still being added, so expect changes after 1.0 as well.
 
 ---
 

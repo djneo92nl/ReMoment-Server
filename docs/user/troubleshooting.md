@@ -12,7 +12,7 @@ docker compose -f docker-compose.prod.yml ps
 tail -f storage/logs/laravel.log                                # in the checkout (other *.log files may sit next to it)
 ```
 
-`LOG_LEVEL=warning` (the production default of the Ansible template) hides most detail; raise it to `debug` in `.env` and restart while investigating. A diagnostics bundle download is planned and not built.
+`LOG_LEVEL=warning` (the production default of the Ansible template) hides most detail; raise it to `debug` in `.env` and restart while investigating. To report a problem, attach a diagnostics bundle (see the end of this page).
 
 ## My device is not found
 
@@ -62,4 +62,8 @@ It holds versions, profile, health results, queue and failed-job summaries, your
 
 - **Jobs stuck, enrichment never finishes:** the Queue tab at `/settings/health` shows pending and failed jobs and can restart the workers.
 - **Admin pages ask you to log in:** see [first-run.md](first-run.md#the-admin-login).
+- **Alerts:** `/settings/health` lists them (queue stuck, backup stale or its copy failed, storage unreachable, device or node offline, a rip failed, a NAS mount gone). Most clear themselves when the cause is fixed. A browser notification can be switched on in the alert card.
+- **A scene did not run, a room's volume will not go higher:** a room can have a volume maximum, and a device can have its own limit or quiet hours; the lowest one wins. Every run of a scene stores when it ran, how it was started and the result of each step (`last_run`, in the scenes API and MCP).
+- **A node (line-in, ripper, sync stick) is offline or the job does not start:** check the node is approved at Settings › Clients and run `journalctl -u remoment-node` on the Pi; see [install-node.md](install-node.md).
+- **A podcast shows an amber line:** the last check of its feed failed; the server retries with growing delays. Feeds that use HTTPS-only or redirecting audio addresses may not play on every speaker.
 - **Backup warning on the health page:** [upgrading-and-backups.md](upgrading-and-backups.md).
