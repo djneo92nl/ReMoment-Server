@@ -10,8 +10,8 @@ import (
 )
 
 // DKIOCCDREADTOC = _IOWR('d', 100, dk_cd_read_toc_t) from <IOKit/storage/IOCDMediaBSDClient.h>; the struct is 24 bytes
-// on a 64-bit Mac (format, formatAsTime, 5 reserved, address, 6 reserved, bufferLength, 4 pad, buffer pointer).
-// Unverified on a real drive: this Mac has none.
+// on a 64-bit Mac (format, formatAsTime, 5 reserved, address, 6 reserved, bufferLength at 14, the buffer pointer at 16),
+// checked against Apple's header with a C program and a real drive (2026-11-28): the request number and the size are right.
 const (
 	dkiocCDReadTOC  = 0xC0186464
 	cdTOCFormatTOC  = 0x02 // kCDTOCFormatTOC: the full TOC
@@ -26,8 +26,7 @@ type dkCDReadTOC struct {
 	Address      uint8
 	_            [6]uint8
 	BufferLength uint16
-	_            [4]uint8
-	Buffer       unsafe.Pointer
+	Buffer       unsafe.Pointer // Go aligns the pointer to offset 16, where C has it
 }
 
 // readTOC reads the TOC of the disc in `device` (the raw whole-disk node of the drive, e.g. /dev/rdisk4) with

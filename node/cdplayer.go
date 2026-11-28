@@ -28,11 +28,14 @@ import (
 var cdOS = runtime.GOOS
 
 var (
-	cdMountRe   = regexp.MustCompile(`^cd-[0-9]{1,9}\.mp3$`)
-	aiffTrackRe = regexp.MustCompile(`^([0-9]{1,2}) Audio Track\.aiff$`)
-	// volumePathRe is a mounted volume's directory; anything with a quote, newline or control character is refused
-	// because the path ends up in ffmpeg's concat list.
-	volumePathRe = regexp.MustCompile(`^/Volumes/[^'\x00-\x1f"\\]{1,200}$`)
+	cdMountRe = regexp.MustCompile(`^cd-[0-9]{1,9}\.mp3$`)
+	// aiffTrackRe is a track file of a mounted audio CD: "<n> <title>.aiff" (the title comes from the disc's data, or is
+	// "Audio Track" when there is none). Seen on a real disc: "8 I Belong To You (+ Mon Cœur S'Ouvre À Ta Voix).aiff".
+	aiffTrackRe = regexp.MustCompile(`^([0-9]{1,2}) (.{1,200})\.aiff$`)
+	// volumePathRe is a mounted volume's directory. Quotes are fine (they are escaped in the concat list); control
+	// characters and newlines are not, since the path ends up in ffmpeg's concat list.
+	volumePathRe = regexp.MustCompile(`^/Volumes/[^\x00-\x1f\x7f]{1,200}$`)
+	controlRe    = regexp.MustCompile(`[\x00-\x1f\x7f]`)
 )
 
 // cdCommand is what a track start runs: for Linux a feeder (cdparanoia) whose output goes into ffmpeg, for macOS only
@@ -46,11 +49,17 @@ type cdCommand struct {
 	Mount    string
 }
 
+// cdMarker is the file macOS puts in the root of a mounted audio CD (the disc's TOC): what tells a CD from a folder of aiff files.
+const cdMarker = ".TOC.plist"
+
 // macAudioTracks reads a mounted audio CD's directory listing: track number -> file name, only for names macOS gives
-// audio tracks ("3 Audio Track.aiff").
+// audio tracks ("3 Undisclosed Desires.aiff"). A name with a control character is skipped.
 func macAudioTracks(names []string) map[int]string {
 	tracks := map[int]string{}
 	for _, name := range names {
+		if controlRe.MatchString(name) {
+			continue
+		}
 		if m := aiffTrackRe.FindStringSubmatch(name); m != nil {
 			n, _ := strconv.Atoi(m[1])
 			tracks[n] = name
@@ -59,8 +68,9 @@ func macAudioTracks(names []string) map[int]string {
 	return tracks
 }
 
-// findMountedCD returns the volume under /Volumes that holds the most audio tracks (the CD), and its tracks. `list`
-// lists a directory (os.ReadDir in the real node, a fake in tests).
+// findMountedCD returns the volume under /Volumes that is an audio CD (it has the `.TOC.plist` and audio track files;
+// with more than one, the one with the most tracks), and its tracks. `list` lists a directory (os.ReadDir in the real
+// node, a fake in tests).
 func findMountedCD(list func(dir string) []string) (string, map[int]string, error) {
 	var bestDir string
 	var best map[int]string
@@ -69,7 +79,17 @@ func findMountedCD(list func(dir string) []string) (string, map[int]string, erro
 		if !volumePathRe.MatchString(dir) {
 			continue
 		}
-		if tracks := macAudioTracks(list(dir)); len(tracks) > len(best) {
+		entries := list(dir)
+		hasMarker := false
+		for _, e := range entries {
+			if e == cdMarker {
+				hasMarker = true
+			}
+		}
+		if !hasMarker {
+			continue
+		}
+		if tracks := macAudioTracks(entries); len(tracks) > len(best) {
 			bestDir, best = dir, tracks
 		}
 	}
@@ -96,10 +116,14 @@ func concatList(dir string, tracks map[int]string, from int) (string, error) {
 	sort.Ints(numbers)
 	var b strings.Builder
 	for _, n := range numbers {
-		fmt.Fprintf(&b, "file '%s/%s'\n", dir, tracks[n])
+		fmt.Fprintf(&b, "file '%s'\n", concatQuote(dir+"/"+tracks[n]))
 	}
 	return b.String(), nil
 }
+
+// concatQuote escapes a path for the inside of a single-quoted ffmpeg concat entry: a quote is closed, escaped and
+// reopened (`'\”`); everything else, backslashes included, is literal there.
+func concatQuote(path string) string { return strings.ReplaceAll(path, "'", `'\''`) }
 
 func validCDTarget(t IcecastTarget) error {
 	if !cdMountRe.MatchString(t.Mount) {

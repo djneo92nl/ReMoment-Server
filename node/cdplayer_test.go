@@ -26,27 +26,58 @@ func fakeVolumes(volumes map[string][]string) func(string) []string {
 	}
 }
 
-func TestFindMountedCDPicksTheVolumeWithTheMostAudioTracks(t *testing.T) {
+// The track files of a real disc (Muse, The Resistance, mounted on a Mac 2026-11-28): titles from the disc's data, with
+// a colon, brackets, an apostrophe and accented letters.
+var resistanceTracks = []string{
+	".TOC.plist", "1 Uprising.aiff", "2 Resistance.aiff", "8 I Belong To You (+ Mon Cœur S'Ouvre À Ta Voix).aiff",
+	"9 Exogenesis: Symphony Part 1 (Overture).aiff", "10 Exogenesis: Symphony Part 2 (Cross-Pollination).aiff",
+}
+
+func TestFindMountedCDRecognisesARealDiscByItsTOCAndTrackFiles(t *testing.T) {
 	list := fakeVolumes(map[string][]string{
-		"Macintosh HD": {"Users", "Applications"},
-		"USB stick":    {"1 Audio Track.aiff.bak", "notes.txt"},
-		"Audio CD":     {"1 Audio Track.aiff", "2 Audio Track.aiff", "10 Audio Track.aiff", ".DS_Store"},
+		"Macintosh HD":   {"Users", "Applications"},
+		"The Resistance": resistanceTracks,
 	})
 	dir, tracks, err := findMountedCD(list)
-	if err != nil || dir != "/Volumes/Audio CD" || len(tracks) != 3 || tracks[10] != "10 Audio Track.aiff" {
+	if err != nil || dir != "/Volumes/The Resistance" || len(tracks) != 5 {
 		t.Fatalf("%q %v %v", dir, tracks, err)
 	}
-	if _, _, err := findMountedCD(fakeVolumes(map[string][]string{"Macintosh HD": {"Users"}})); err != errNoDisc {
-		t.Fatalf("no audio CD mounted: %v", err)
+	if tracks[8] != "8 I Belong To You (+ Mon Cœur S'Ouvre À Ta Voix).aiff" || tracks[10] != "10 Exogenesis: Symphony Part 2 (Cross-Pollination).aiff" {
+		t.Fatalf("%v", tracks)
 	}
-	// A volume name with a quote or a backslash is never put in the concat list.
-	bad := fakeVolumes(map[string][]string{`Evil'CD`: {"1 Audio Track.aiff"}, `Back\slash`: {"1 Audio Track.aiff"}})
-	if _, _, err := findMountedCD(bad); err != errNoDisc {
-		t.Fatalf("unsafe volume names are skipped: %v", err)
+	// A disc the Mac knows nothing about has "Audio Track" names.
+	plain := fakeVolumes(map[string][]string{"Audio CD": {".TOC.plist", "1 Audio Track.aiff", "2 Audio Track.aiff"}})
+	if _, tr, err := findMountedCD(plain); err != nil || len(tr) != 2 {
+		t.Fatalf("%v %v", tr, err)
 	}
 }
 
-func TestConcatListPlaysFromTheTrackInNumericOrder(t *testing.T) {
+func TestFindMountedCDIgnoresVolumesThatAreNotAudioCDs(t *testing.T) {
+	// A folder of aiff files without the disc's TOC is not a CD, and no volume at all is no disc.
+	notCD := fakeVolumes(map[string][]string{"Samples": {"1 Kick.aiff", "2 Snare.aiff"}, "Macintosh HD": {"Users"}})
+	if _, _, err := findMountedCD(notCD); err != errNoDisc {
+		t.Fatalf("a folder of aiff files: %v", err)
+	}
+	if _, _, err := findMountedCD(fakeVolumes(map[string][]string{})); err != errNoDisc {
+		t.Fatalf("no volumes: %v", err)
+	}
+	// With two discs the one with the most tracks wins; a name with a control character is skipped.
+	two := fakeVolumes(map[string][]string{
+		"One": {".TOC.plist", "1 A.aiff"},
+		"Two": {".TOC.plist", "1 A.aiff", "2 B.aiff", "3 bad\nname.aiff"},
+	})
+	dir, tracks, err := findMountedCD(two)
+	if err != nil || dir != "/Volumes/Two" || len(tracks) != 2 {
+		t.Fatalf("%q %v %v", dir, tracks, err)
+	}
+	// A volume with an apostrophe in its name is a normal volume ("Don't Look Back").
+	apostrophe := fakeVolumes(map[string][]string{"Don't Look Back": {".TOC.plist", "1 A.aiff"}})
+	if dir, _, err := findMountedCD(apostrophe); err != nil || dir != "/Volumes/Don't Look Back" {
+		t.Fatalf("%q %v", dir, err)
+	}
+}
+
+func TestConcatListPlaysFromTheTrackInNumericOrderAndEscapesQuotes(t *testing.T) {
 	tracks := map[int]string{1: "1 Audio Track.aiff", 2: "2 Audio Track.aiff", 3: "3 Audio Track.aiff", 10: "10 Audio Track.aiff"}
 	got, err := concatList("/Volumes/Audio CD", tracks, 2)
 	if err != nil {
@@ -56,14 +87,24 @@ func TestConcatListPlaysFromTheTrackInNumericOrder(t *testing.T) {
 	if got != want {
 		t.Fatalf("%q", got)
 	}
+	// ffmpeg's concat script closes the quote, escapes the apostrophe and reopens: S'Ouvre becomes S'\''Ouvre.
+	real := map[int]string{8: "8 I Belong To You (+ Mon Cœur S'Ouvre À Ta Voix).aiff"}
+	got, err = concatList("/Volumes/The Resistance", real, 1)
+	if err != nil || got != "file '/Volumes/The Resistance/8 I Belong To You (+ Mon Cœur S'\\''Ouvre À Ta Voix).aiff'\n" {
+		t.Fatalf("%q %v", got, err)
+	}
+	got, _ = concatList("/Volumes/Don't Look Back", map[int]string{1: "1 A.aiff"}, 1)
+	if got != "file '/Volumes/Don'\\''t Look Back/1 A.aiff'\n" {
+		t.Fatalf("an apostrophe in the volume name: %q", got)
+	}
 	if _, err := concatList("/Volumes/Audio CD", tracks, 11); err == nil {
 		t.Fatal("no track from 11")
 	}
 	if _, err := concatList("/tmp/evil", tracks, 1); err == nil {
 		t.Fatal("only /Volumes")
 	}
-	if _, err := concatList("/Volumes/a'b", tracks, 1); err == nil {
-		t.Fatal("a quote in the path")
+	if _, err := concatList("/Volumes/a\nb", tracks, 1); err == nil {
+		t.Fatal("a newline in the path")
 	}
 }
 
@@ -281,7 +322,7 @@ func TestCDStartJobOnMacWritesTheConcatListIntoTheStateDirectory(t *testing.T) {
 	old, oldList := cdOS, cdListDir
 	defer func() { cdOS, cdListDir = old, oldList }()
 	cdOS = "darwin"
-	cdListDir = fakeVolumes(map[string][]string{"Audio CD": {"1 Audio Track.aiff", "2 Audio Track.aiff", "3 Audio Track.aiff"}})
+	cdListDir = fakeVolumes(map[string][]string{"Audio CD": {".TOC.plist", "1 Audio Track.aiff", "2 Audio Track.aiff", "3 Audio Track.aiff"}})
 	f := &fakeCD{end: make(chan struct{})}
 	n := cdNode(t, testTOC, f)
 

@@ -93,15 +93,38 @@ The ripper role is being ported so the ReMomentBar app (a node on a Mac, see [un
 
 ## CD player
 
-Built 2026-11-24, **never run against a drive**. The disc in a node's drive as a stream source, next to the line-in
+Built 2026-11-24, first run against a real drive 2026-11-28 (see "Checked on a real drive" below). The disc in a node's drive as a stream source, next to the line-in
 ([line-in.md](line-in.md)): the node plays the disc with ffmpeg from a track to the end and pushes MP3 to the server's
 Icecast mount `cd-{node id}.mp3`; a speaker with `stream_url` plays that URL (a few seconds of delay). It belongs to the
 `ripper` role (one drive): a node that can play says so in `capabilities.ripper.playback`, and playing and ripping exclude
 each other on the node (`busy`).
 
 - **Server:** `App\Domain\CdPlayer\CdPlayers` (nodes, mount, describe, `ensureLive`, `stop`, idle `sweep` every minute while something is wanted, `CD_PLAYER_IDLE_SECONDS` 300, `CD_PLAYER_LIVE_WAIT_SECONDS` 25, `CD_PLAYER_SWITCH_WAIT_SECONDS` 3; `config/cd_player.php`), jobs `cd.start { mount, track? }` and `cd.stop` (role `ripper`; the Icecast port and password are added at delivery, never stored), `GET /api/cd-players`, `POST /api/devices/{id}/cd-player { node_id?, track? }` ([openapi.yaml](../api/openapi.yaml)). The disc's tracks and lengths come from the TOC of the last disc check (`ripper.status`, now with `toc` in its disc object): "Check the disc" in the panel.
-- **Node** (`node/cdplayer.go`): `cd.start` validates the params (mount `cd-N.mp3`, port, password), refuses while a rip runs (`busy`), finds the disc (`resolveDrive`, so `device: "auto"` works), refuses no disc, a data disc and a track outside the disc, then plays. **macOS** reads the audio CD where macOS mounted it (`/Volumes/<name>/<n> Audio Track.aiff`, the volume with the most such files) through an ffmpeg concat list from the track on (written to `<state_dir>/cd/`, mode 0600) with `-re`; the disc stays mounted (ripping is what unmounts it). **Linux** pipes `cdparanoia -q -w -d <device> <track>- -` into ffmpeg. A play that fails is reported (the heartbeat's ripper role is `error` with the reason), a disc that plays to its end is `idle`; there is no automatic restart. `ripper.rip` answers `busy` while a disc plays.
+- **Node** (`node/cdplayer.go`): `cd.start` validates the params (mount `cd-N.mp3`, port, password), refuses while a rip runs (`busy`), finds the disc (`resolveDrive`, so `device: "auto"` works), refuses no disc, a data disc and a track outside the disc, then plays. **macOS** reads the audio CD where macOS mounted it (`/Volumes/<name>/<n> <title>.aiff`, the volume that has the disc's `.TOC.plist`; with none of the disc's data the title is `Audio Track`) through an ffmpeg concat list from the track on (written to `<state_dir>/cd/`, mode 0600) with `-re`; the disc stays mounted (ripping is what unmounts it). **Linux** pipes `cdparanoia -q -w -d <device> <track>- -` into ffmpeg. A play that fails is reported (the heartbeat's ripper role is `error` with the reason), a disc that plays to its end is `idle`; there is no automatic restart. `ripper.rip` answers `busy` while a disc plays.
 - **UI:** the node panel on the device page has a CD player section: disc state, the track list with lengths, a device picker with Play per track, "Check the disc" and "Stop CD" (admin).
 - **ReMomentBar** declares `capabilities.ripper.playback` and gives the node its ffmpeg path, so the CD player appears when the "CD ripper" switch is on and the admin has switched the role on.
 
-**Unverified:** everything with a real disc. The macOS file names and mount point of an audio CD (`<n> Audio Track.aiff` under `/Volumes`), the concat demuxer reading them seamlessly, `-re` pacing into Icecast, cdparanoia's stdout WAV on Linux, which track is playing after the first (the stream is one continuous source, so the UI shows only where it started), and the lag when switching tracks. Checked without a disc: the node refuses cleanly (`no_disc`) and the server reports it (`502 cd_not_live`).
+**Unverified:** the push to Icecast with `-re` pacing and a speaker playing it (the dev Icecast is not reachable from the Mac), cdparanoia on Linux, `-re` pacing into Icecast, cdparanoia's stdout WAV on Linux, which track is playing after the first (the stream is one continuous source, so the UI shows only where it started), and the lag when switching tracks. Checked without a disc: the node refuses cleanly (`no_disc`) and the server reports it (`502 cd_not_live`).
+
+## Checked on a real drive (2026-11-28)
+
+An HL-DT-ST DVDRAM GSA-E40N on USB, with an audio CD of 11 tracks (Muse, The Resistance) that macOS mounted at `/Volumes/The Resistance`.
+
+**Works:**
+
+- **Reading the TOC** (`DKIOCCDREADTOC`). The device node (`/dev/rdisk14`) is owned by the logged-in user, so no privileges are needed. The result matches the `.TOC.plist` macOS wrote on the disc: first 1, last 11, lead-out 244525, start blocks 150, 22862, 48864, 66568, 92654 … (the plist's "Start Block" is already the MusicBrainz offset, pregap included). The request number (`0xC0186464`) and the 24-byte struct were checked against Apple's header with a small C program.
+- **`device: "auto"`** found the drive, and `ripper.status` through the server's job path answered `present: true`, `audio: true`, 11 tracks, disc id `0fVdp_V8fTg6G7YbFPk9pnroTK0-`, drive `/dev/rdisk14`.
+- **The CD player's playlist:** the node found the mounted disc, built the concat playlist from a track, and ffmpeg encoded 40 s of 192 kbit/s MP3 from it, also across the boundary into a track whose title has an apostrophe, a colon and accented letters. Opt-in test: `CD_HARDWARE=1 go test -run RealDisc -v` in `node/` (`cdplayer_hardware_test.go`).
+
+**What the real disc corrected** (all fixed, with tests):
+
+- The ioctl struct had 4 stray bytes of padding in Go, so the buffer pointer landed at offset 24 instead of 16 and the call answered `EINVAL`.
+- The track files are `<n> <title>.aiff` (the title from the disc's data, e.g. `8 I Belong To You (+ Mon Cœur S'Ouvre À Ta Voix).aiff`), not `<n> Audio Track.aiff`.
+- A disc is recognised by the `.TOC.plist` in its root (a folder of aiff files is not a CD), and an apostrophe in a title or volume name is escaped in the concat list (`'\''`), not refused.
+
+**Not checked yet:**
+
+- **The MusicBrainz match of the disc id.** The server's lookup for this disc failed once with "The MusicBrainz web server is currently busy", so whether MusicBrainz knows this pressing (and so whether the disc id algorithm matches a real release) is open. The algorithm itself matches independent test vectors.
+- **A rip**: `cyanrip` is not installed (no Homebrew formula).
+- **`prepareDrive`** (`diskutil unmountDisk`): not run, because it unmounts the disc the CD player reads.
+- **The CD player's push to Icecast and a speaker playing it**: Icecast in the dev stack has no published port, so a node on the Mac cannot reach it.
