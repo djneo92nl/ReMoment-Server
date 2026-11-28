@@ -5317,6 +5317,132 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { description: "no_rip_job: the node has no running rip" }
         "422": { description: "invalid: not audio, or unreadable" }
+  /admin/import/dlna/plan:
+    post:
+      tags: [Library]
+      summary: Pre-flight of an import from a DLNA server (counts, bytes, free space, skips); moves nothing
+      description: See docs/api/import.md. Standard and Full profiles.
+      operationId: planDlnaImport
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportRequest" }
+      responses:
+        "200":
+          description: The plan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: object, additionalProperties: true }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { description: Unknown folder or invalid body }
+  /admin/import/dlna:
+    post:
+      tags: [Library]
+      summary: Start an import from a DLNA server; one queued download per track
+      description: Refuses with `cannot_import` (422) when the planned bytes do not fit or there is no library storage location. See docs/api/import.md.
+      operationId: startDlnaImport
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportRequest" }
+      responses:
+        "202":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      batch: { type: string, description: ULID of the batch }
+                      queued: { type: integer }
+                      skipped: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { description: "Cannot import (space, no library location) or unknown folder" }
+  /admin/import/batches:
+    get:
+      tags: [Library]
+      summary: The newest import batches with their counts per status
+      operationId: listImportBatches
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        batch: { type: string }
+                        started_at: { type: string }
+                        total: { type: integer }
+                        counts: { type: object, additionalProperties: { type: integer } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/import/batches/{batch}:
+    parameters:
+      - { name: batch, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Library]
+      summary: One import batch with its items (status, reason, track)
+      operationId: getImportBatch
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      batch: { type: string }
+                      total: { type: integer }
+                      counts: { type: object, additionalProperties: { type: integer } }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            title: { type: string, nullable: true }
+                            status: { type: string, enum: [queued, running, done, skipped, failed, cancelled] }
+                            reason: { type: string, nullable: true }
+                            track_id: { type: integer, nullable: true }
+                            bytes: { type: integer, nullable: true }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: Unknown batch }
+    delete:
+      tags: [Library]
+      summary: Cancel what is still queued in a batch (a running download finishes)
+      operationId: cancelImportBatch
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  cancelled: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
   /admin/rips:
     get:
       tags: [Clients]
@@ -7833,6 +7959,15 @@ components:
               playlist: { type: string }
 
   schemas:
+    ImportRequest:
+      type: object
+      required: [server_id]
+      properties:
+        server_id: { type: integer, description: A known DLNA server }
+        root: { type: string, nullable: true, description: "A folder to start in: title, object id or a path like Muziek/Albums" }
+        album: { type: string, nullable: true, description: Only tracks whose album name contains this text }
+        limit: { type: integer, nullable: true }
+        allow_transcodes: { type: boolean, nullable: true, description: Overrides the import_allow_transcodes setting }
     PodcastArtwork:
       type: object
       nullable: true

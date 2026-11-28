@@ -1,0 +1,38 @@
+# Library import from a DLNA server
+
+Copies the tracks of a DLNA server into the local library (own files): the file, its tags and cover, indexed and laid out like any upload. Admin token only (`Route::middleware('admin.token')`), Standard and Full profiles (`file_storage`; Control answers `422 not_available_in_profile`). Design and the later parts (another ReMoment server, ReMoment as DLNA server): [../architecture/import-and-dlna-server.md](../architecture/import-and-dlna-server.md). MCP tool: `import_library`. Artisan: `library:import-dlna`.
+
+Decisions (2026-11-28): the DLNA source **stays linked** after the import (setting `import_unlink_source` drops it, "move"); a track the server **only offers as its own transcode is accepted** (setting `import_allow_transcodes`, env `IMPORT_ALLOW_TRANSCODES`, default on); play history, favorites and wants are not part of a DLNA import.
+
+## Flow
+
+1. `POST /api/admin/import/dlna/plan` — pre-flight, moves nothing.
+2. `POST /api/admin/import/dlna` — same body; writes the plan into `import_items` and queues one `AcquireFile` job per track on the `heavy` queue (`202`). Refuses (`422 cannot_import`) when the planned bytes plus `IMPORT_MIN_FREE_MB` (1024) do not fit on the library location, or when there is no library location.
+3. `GET /api/admin/import/batches/{batch}` — counts per status and the items. `GET /api/admin/import/batches` — the newest 50 batches.
+4. `DELETE /api/admin/import/batches/{batch}` — cancels what is still `queued`; a running download finishes.
+
+Body of plan and start: `server_id` (required, a known DLNA server), `root` (a folder to start in: title, object id or a path like `Muziek/Albums`; unknown folder → `422 unknown_folder`), `album` (only tracks whose album name contains the text), `limit`, `allow_transcodes` (overrides the setting).
+
+## Plan
+
+```json
+{ "data": { "server": "NAS", "total": 120, "importable": 112, "bytes": 3817865216, "free_bytes": 91234234368,
+  "min_free_bytes": 1073741824, "enough_space": true, "skipped": { "already_local": 6, "no_resource": 2 },
+  "skips": [{ "title": "…", "reason": "already_local" }], "sample": [{ "title": "…", "filename": "Coldplay - 05 Yellow.flac", "bytes": 47500000, "transcoded": false }] } }
+```
+
+`free_bytes` is `null` for an S3 location (never blocks). Skip reasons: `no_resource` (no `res` at all), `transcode_only` (only when transcodes are switched off), `not_audio`, `already_local` (the scan's track already plays from a file of ours), `over_limit`.
+
+## Which `res` is imported
+
+A DIDL item can carry several `res`: the original and the server's own transcodes (`DLNA.ORG_CI=1` in the fourth `protocolInfo` field). The original wins; among originals the largest `size`, then the highest `bitrate`, then a lossless MIME over a lossy one (`DlnaResourcePicker`). When only transcodes remain the best of them is used and the plan marks it `transcoded`. Downloads send `getcontentFeatures.dlna.org: 1` and `transferMode.dlna.org: Streaming`; a server without `Range` support still works (a failed file starts over).
+
+## The job and the report
+
+`AcquireFile` pipes the HTTP body into `LibraryFiles::stageUpload` (no temp file), writes the DIDL tags into a file that has **no tags at all** (`ImportTagFallback`, ffmpeg copy, never a file that already has tags), then indexes and places it (`indexStaged`, `placeInLibrary`). The track merges with the one the scan made (`LibraryIdentity`) and plays from the file; enrichment and analysis are queued as for an upload. Bytes the library already holds are not stored twice. At most `IMPORT_CONCURRENCY` (2) downloads per server run at once.
+
+`import_items` (one row per source track, unique on kind + server + DLNA object id) is the report and the resume point: `status` `queued`, `running`, `done`, `skipped`, `failed`, `cancelled`, plus `reason` (`already_local`, `transcode_only`, `no_resource`, `http_404`, `not_audio`, `unreadable`, `error`, `cancelled`), `track_id`, `bytes`. Starting again skips items that are `queued`, `running` or `done` and retries the others. A 4xx from the server fails the item (no retry); a connection error or 5xx is retried with backoff (30 s, 2 min, 10 min), then the item is `failed`.
+
+## Not built yet
+
+The web UI (`/settings/dlna` button and pre-flight dialog, "Copy to local library" on album and artist pages), the `import.failed` alert, progress in `StorageTasks`, and the `res` list stored by the scanner (`dlna_res`): the importer browses the server itself. Everything is unverified on real hardware (MiniDLNA, Synology Media Server).

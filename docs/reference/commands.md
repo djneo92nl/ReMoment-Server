@@ -59,6 +59,7 @@ php artisan mlgw:probe {ip} [--user=admin] [--seconds=120] [--no-http|--no-api|-
 
 # Scan DLNA servers' libraries (triggered via UI or manually)
 php artisan library:scan [--server=192.168.1.20] [--root=Muziek]   # --root: start in a folder (title, object id or Muziek/Albums) so a server with films and series isn't crawled first
+php artisan library:import-dlna [server] [--root=] [--album=] [--limit=] [--allow-transcodes] [--dry-run] [--yes]   # copy a DLNA server's tracks into the local library (plan first; the DLNA source stays linked); docs/api/import.md
 
 # Queue MusicBrainz/lyrics/Spotify/Last.fm/TheAudioDB/Discogs enrichment for tracks, artists and albums still missing a source, plus Spotify photos for artists without one (scheduled daily; artists with a Spotify id are fetched 50 per request, others looked up by exact name). --only=metadata|artist-images runs one part
 php artisan library:enrich [--only=metadata --only=artist-images] [--limit=200] [--dry-run]

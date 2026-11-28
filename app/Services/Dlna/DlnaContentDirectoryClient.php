@@ -129,6 +129,7 @@ class DlnaContentDirectoryClient
                 'album_artist' => $this->albumArtist($upnp),
                 'released_at' => ReleaseDate::parse((string) $dc->date),
                 'audio' => $this->audioProperties($resAttributes),
+                'resources' => $this->resources($item),
             ];
         }
 
@@ -142,6 +143,38 @@ class DlnaContentDirectoryClient
         }
 
         return compact('items', 'containers', 'total');
+    }
+
+    /**
+     * Every `<res>` of an item (the original and the server's own transcodes), for the importer to choose from.
+     *
+     * @return list<array{url: string, mime: ?string, size: ?int, bitrate: ?int, sample_rate: ?int, transcoded: bool}>
+     */
+    private function resources(\SimpleXMLElement $item): array
+    {
+        $resources = [];
+        foreach ($item->res ?? [] as $res) {
+            $url = trim((string) $res);
+            if ($url === '') {
+                continue;
+            }
+
+            $attributes = $res->attributes();
+            $protocol = explode(':', (string) $attributes->protocolInfo);
+            $mime = strtolower($protocol[2] ?? '');
+
+            $resources[] = [
+                'url' => $url,
+                'mime' => str_contains($mime, '/') ? $mime : null,
+                'size' => ((int) $attributes->size) ?: null,
+                'bitrate' => ((int) $attributes->bitrate) ?: null,
+                'sample_rate' => ((int) $attributes->sampleFrequency) ?: null,
+                // The fourth protocolInfo field carries the DLNA flags; DLNA.ORG_CI=1 marks a converted (transcoded) copy.
+                'transcoded' => (bool) preg_match('/DLNA\.ORG_CI=1/i', $protocol[3] ?? ''),
+            ];
+        }
+
+        return $resources;
     }
 
     /** @return list<string> distinct genres, in order */

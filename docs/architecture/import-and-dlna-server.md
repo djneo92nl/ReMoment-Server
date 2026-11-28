@@ -1,6 +1,6 @@
 # Library import (DLNA, other ReMoment server) and ReMoment as a DLNA server: plan
 
-Status (2026-11-23): **plan, nothing built.** Three features that share one idea: the **local library (own files) is the single source of truth**, and files and knowledge can flow into it from elsewhere, or out of it to any DLNA client.
+Status (2026-11-28): **part A built** (plan, `AcquireFile` job, `library:import-dlna`, REST, MCP, tests; no web UI yet; see [../api/import.md](../api/import.md)); B and C are plans, nothing built. Owner decisions of 2026-11-28 are recorded in [v2-roadmap.md](v2-roadmap.md#decisions-of-2026-11-28). Three features that share one idea: the **local library (own files) is the single source of truth**, and files and knowledge can flow into it from elsewhere, or out of it to any DLNA client.
 
 | Part | What | Size | Depends on |
 |---|---|---|---|

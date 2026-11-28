@@ -446,6 +446,13 @@ Route::middleware('admin.token')->group(function () {
     Route::get('/library/exports/{id}', [ExportController::class, 'show']);
     Route::delete('/library/exports/{id}', [ExportController::class, 'destroy']);
 
+    // Library import from a DLNA server: plan, start, follow, cancel (docs/api/import.md)
+    Route::post('/admin/import/dlna/plan', [\App\Http\Controllers\Api\ImportController::class, 'plan']);
+    Route::post('/admin/import/dlna', [\App\Http\Controllers\Api\ImportController::class, 'store']);
+    Route::get('/admin/import/batches', [\App\Http\Controllers\Api\ImportController::class, 'index']);
+    Route::get('/admin/import/batches/{batch}', [\App\Http\Controllers\Api\ImportController::class, 'show'])->whereUlid('batch');
+    Route::delete('/admin/import/batches/{batch}', [\App\Http\Controllers\Api\ImportController::class, 'destroy'])->whereUlid('batch');
+
     // Storage locations and the library's files (docs/architecture/file-storage.md)
     Route::get('/admin/storage/locations', [StorageController::class, 'locations']);
     Route::post('/admin/storage/locations', [StorageController::class, 'storeLocation']);
