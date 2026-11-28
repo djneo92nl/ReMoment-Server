@@ -563,9 +563,10 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 	}
 	var tail string
 	var runErr error
+	var engineWarnings []string
 	if engine == engineFFmpeg {
 		r.logf("ripper: ffmpeg engine, from the mounted disc")
-		tail, runErr = r.ripFFmpeg(ctx, cfg, p, work, onLine)
+		tail, runErr = r.ripFFmpeg(ctx, cfg, p, work, onLine, &engineWarnings)
 	} else {
 		r.logf("ripper: %s", strings.Join(argv, " "))
 		tail, runErr = r.run(ctx, argv, work, onLine)
@@ -604,7 +605,8 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 	}
 
 	if engine == engineFFmpeg {
-		warnings = append(warnings, "ripped with ffmpeg from the disc as macOS mounted it: read errors are not detected or corrected and there is no AccurateRip check (cyanrip does both)")
+		warnings = append(warnings, engineWarnings...)
+		warnings = append(warnings, "ripped with ffmpeg from the disc as macOS mounted it: every track was read until two reads were identical, but there is no error correction and no AccurateRip check (cyanrip does both)")
 	}
 
 	rp.update(func(q *ripProgress) { q.Phase, q.Track, q.Percent = "uploading", 0, 0 })
