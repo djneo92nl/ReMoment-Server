@@ -141,6 +141,8 @@ php artisan library:verify-files
 
 # Queue missing artwork for playlist covers and the last N played albums (scheduled daily)
 php artisan artwork:prerender [--limit=500] [--max-jobs=100]
+php artisan artwork:mapping-export [--out=file] [--with-artists]   # text to paste into an LLM to extend the scene table of generated playlist covers (vocabulary only); docs/architecture/playlist-covers.md
+php artisan artwork:mapping-import <file> [--merge] | --reset     # import the LLM's answer (validated against a fixed schema) or go back to the shipped table
 
 # Record the pixel size and hash of covers processed before the cover health report existed (daily, 200 per run; `config/artwork.php` holds the report's thresholds); see docs/architecture/library-health.md
 php artisan artwork:measure-covers [--limit=200]

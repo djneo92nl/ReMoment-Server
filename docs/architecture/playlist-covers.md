@@ -1,6 +1,6 @@
 # Generated playlist covers
 
-Workstream 5 of [v2-roadmap.md](v2-roadmap.md) (design and experiments are in that file). Today a playlist cover is the 2×2 mosaic of its albums' covers (`PlaylistArtwork`). This adds an optional generated cover. **Phases 1 and 2 are built (prompt builder, scene table, procedural renderer, `cover_style`); the node role and the model are not.**
+Workstream 5 of [v2-roadmap.md](v2-roadmap.md) (design and experiments are in that file). Today a playlist cover is the 2×2 mosaic of its albums' covers (`PlaylistArtwork`). This adds an optional generated cover. **Phases 1, 2 and 4 are built (prompt builder, scene table, procedural renderer, `cover_style`, mapping export and import); the node role and the model are not.**
 
 ## Phase 1: signature, scene table, prompt (built)
 
@@ -23,6 +23,12 @@ Family choice: analysis genre tags first, then the free-form genres (file tags a
 | `ProcessArtwork` | Handles the generated URL like the mosaic (baseline JPEG proxies, backgrounds, colours, `ArtworkCache`); a URL without its matching parameters is skipped. |
 | Choosing | Web: a "Cover" select (and "Another variant") on the playlist page; REST `PUT /api/library/playlists/{id}/cover { style, new_seed }` (open like playlist editing, OpenAPI `setPlaylistCover`); MCP `manage_playlist` action `set_cover`. `PlaylistEditor::setCoverStyle()` is the one implementation. |
 
+## Phase 4: mapping export and import (built)
+
+The owner extends the table without an API key on the server. `php artisan artwork:mapping-export [--out=file] [--with-artists]` writes a text file: the instructions, the exact JSON schema to answer with, the rules (concrete scene, no instruments, no people or text) and **only the vocabulary**: mood and genre tags with the number of analysed files, the free-form genres with their track counts. No track titles, no album names, no history; artist names only with `--with-artists`. The owner pastes it into a hosted LLM and saves the answer; `php artisan artwork:mapping-import <file> [--merge]` validates and stores it (`--reset` goes back to the shipped table).
+
+`CoverMappingExchange::import()` is the only door and treats the answer as data for an image prompt, never as an instruction: it takes the JSON object (a code fence or a sentence around it is fine), keeps only the schema (mood keys of the closed vocabulary with `light`, `colors`, `energy`, three `#rrggbb` palette colours; at most 60 families with a lowercase slug key, `scene`, `style`, a `shape` from a fixed list, up to 30 genre aliases), strips markup and control characters, caps every text at 160 characters, drops everything else and lists what it dropped. A new family needs a scene; an existing key may change single fields. It overrides the shipped default per key (`CoverScenes::table()`), replacing an earlier import unless `--merge`. There is no web button or REST route yet.
+
 ## Not built yet
 
-Phase 3 the `artwork` node role and job; phase 4 mapping export/import with its validator; phase 5 Spotify playlists; phase 6 OpenAPI and MCP. See the phases in [v2-roadmap.md](v2-roadmap.md#phases-proposed).
+Phase 3 the `artwork` node role and job; phase 5 Spotify playlists; phase 6 OpenAPI and MCP. See the phases in [v2-roadmap.md](v2-roadmap.md#phases-proposed).
