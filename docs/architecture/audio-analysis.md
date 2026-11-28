@@ -98,7 +98,7 @@ So "supported without ML models" does **not** hold on arm64 either: the light bu
 
 What follows:
 
-- `docker/analysis/Dockerfile` **stops at once on a non-x86-64 machine** with a message that points here (instead of failing minutes into `pip install`). `ansible/group_vars/all.yml` says to set `analysis_enabled: false` on an arm64 host; today `profile: full` turns it on without checking the architecture.
+- `docker/analysis/Dockerfile` **stops at once on a non-x86-64 machine** with a message that points here (instead of failing minutes into `pip install`). `ansible/group_vars/all.yml` says to set `analysis_enabled: false` on an arm64 host; `ansible/deploy.yml` now stops early with that advice when `profile: full` would start it on an arm64 host.
 - **Tier 0 is unaffected** and runs everywhere (ffmpeg, Chromaprint/AcoustID, quality, waveform, loudness): leave `ANALYSIS_ESSENTIA_URL` unset and the Essentia stage is simply not run. BPM, key, danceability, mood, similar tracks (the embedding) and "mixes well with" need the sidecar.
 - A 64-bit ARM server can still use it by pointing `ANALYSIS_ESSENTIA_URL` at a sidecar on an x86-64 machine on the LAN (the app posts a mono WAV to it; it needs no access to the music).
 - **Not done** (workstream 12.10): building Essentia from source for aarch64 in the image (a long, cacheable multi-arch CI build; unverified that the 2.1b6.dev234 archive or upstream's current source builds in a slim image), or another BPM/key extractor on arm64.

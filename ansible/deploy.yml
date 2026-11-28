@@ -12,6 +12,15 @@
       - group_vars/vault.yml
 
   tasks:
+      # Essentia has no aarch64 build (docs/architecture/audio-analysis.md): the analysis image refuses to build there,
+      # minutes into the deploy. Stop before anything changes, with the way out.
+      - name: Refuse the analysis sidecar on an arm64 host
+        ansible.builtin.assert:
+            that: not (profile | default('standard') == 'full' and (analysis_enabled | default(false) | bool) and ansible_architecture in ['aarch64', 'arm64'])
+            fail_msg: >-
+                profile full would start the Essentia analysis sidecar, which does not exist for {{ ansible_architecture }}.
+                Set analysis_enabled: false in group_vars/all.yml (or use profile: standard) and deploy again.
+
       # Backup first, from the app that is still running the OLD code and schema (before the git update, the build and
       # the migrations), so the archive can be restored with the version it came from. A first deploy has no running app,
       # so nothing happens. A failing backup stops the play: nothing has been changed yet. Switch off with
