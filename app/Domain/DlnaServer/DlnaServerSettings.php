@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Domain\DlnaServer;
+
+use App\Models\Setting;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+
+/**
+ * Settings of ReMoment as a DLNA MediaServer (docs/architecture/import-and-dlna-server.md, part C): on/off, the
+ * name clients show, the stable UDN, and the SystemUpdateID clients use to notice a changed library.
+ */
+final class DlnaServerSettings
+{
+    public const ENABLED = 'dlna_server_enabled';
+
+    public const NAME = 'dlna_server_name';
+
+    public const UDN = 'dlna_server_udn';
+
+    private const UPDATE_ID = 'dlna_server:update_id';
+
+    /** Off until the owner switches it on: the server is reachable by anything on the network once it runs. */
+    public static function enabled(): bool
+    {
+        return filter_var(Setting::get(self::ENABLED, false), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public static function friendlyName(): string
+    {
+        return trim((string) Setting::get(self::NAME, '')) ?: 'ReMoment';
+    }
+
+    /** `uuid:...`, generated once and kept: a client recognises the server again after a restart or an address change. */
+    public static function udn(): string
+    {
+        $udn = Setting::get(self::UDN);
+        if (!$udn) {
+            $udn = 'uuid:'.Str::uuid();
+            Setting::set(self::UDN, $udn);
+        }
+
+        return $udn;
+    }
+
+    public static function updateId(): int
+    {
+        return (int) Cache::get(self::UPDATE_ID, 1);
+    }
+
+    /** Called when the library changes; clients that cache a browse re-read when the number differs. */
+    public static function bumpUpdateId(): void
+    {
+        Cache::forever(self::UPDATE_ID, self::updateId() + 1);
+    }
+}

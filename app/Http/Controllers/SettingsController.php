@@ -292,6 +292,17 @@ class SettingsController extends Controller
         return back()->with('success', "Indexed {$count} tracks from {$server->friendly_name}.");
     }
 
+    /** The DLNA server switch and the name its clients show (docs/architecture/import-and-dlna-server.md, part C). */
+    public function dlnaServerSave(Request $request)
+    {
+        $validated = $request->validate(['name' => ['nullable', 'string', 'max:60']]);
+
+        \App\Models\Setting::set(\App\Domain\DlnaServer\DlnaServerSettings::ENABLED, $request->boolean('enabled') ? '1' : '0');
+        \App\Models\Setting::set(\App\Domain\DlnaServer\DlnaServerSettings::NAME, trim((string) ($validated['name'] ?? '')));
+
+        return back()->with('success', 'DLNA server settings saved.');
+    }
+
     public function clients()
     {
         $clientCount = Client::count();

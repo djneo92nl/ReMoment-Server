@@ -27,6 +27,33 @@
             <code class="font-mono">php artisan library:import-dlna</code>.
         </x-alert>
 
+        @if(\App\Domain\Profile\Profile::allows('library'))
+            <x-card class="p-5 sm:p-6" data-test="dlna-server-card">
+                <h2 class="text-sm font-medium uppercase tracking-wider text-gray-400 dark:text-gray-600">ReMoment as a DLNA server</h2>
+                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                    Lets any DLNA client (a TV, a hi-fi streamer, VLC, BubbleUPnP) browse and play the files in the local library without the app.
+                    Only your own files are shown, never Spotify, and only devices on your private network are answered.
+                </p>
+
+                <form method="POST" action="{{ route('settings.dlna.server') }}" class="mt-4 space-y-4">
+                    @csrf
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="checkbox" name="enabled" value="1" @checked(\App\Domain\DlnaServer\DlnaServerSettings::enabled()) class="mt-1 rounded text-gray-900 dark:text-stone-500 focus:ring-gray-400" data-test="dlna-server-enabled">
+                        <span>
+                            <span class="block text-sm font-medium text-gray-900 dark:text-gray-100">Share the library over DLNA</span>
+                            <span class="block text-xs text-gray-500">Anything on your network can then see and play the local library. Off by default.</span>
+                        </span>
+                    </label>
+                    <div>
+                        <x-input-label for="dlna-server-name" value="Name clients show" />
+                        <x-text-input id="dlna-server-name" name="name" value="{{ \App\Domain\DlnaServer\DlnaServerSettings::friendlyName() }}" class="w-full sm:max-w-sm" maxlength="60" />
+                    </div>
+                    <p class="text-xs text-gray-500">Device description: <code class="font-mono">{{ \App\Domain\Storage\StreamUrl::base() }}/upnp/description.xml</code> (type it in a client that does not find the server by itself).</p>
+                    <x-primary-button size="md" type="submit">Save</x-primary-button>
+                </form>
+            </x-card>
+        @endif
+
         <x-card flush>
 
             @if($servers->isEmpty())

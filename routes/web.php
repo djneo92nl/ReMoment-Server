@@ -47,6 +47,23 @@ foreach ([
     ]);
 }
 
+// ReMoment as a DLNA MediaServer (docs/architecture/import-and-dlna-server.md, part C): fetched and called by DLNA clients, so no
+// session, cookies or CSRF. The controller answers 404 while the setting is off and 403 for a public address.
+Route::prefix('upnp')->withoutMiddleware([
+    \Illuminate\Cookie\Middleware\EncryptCookies::class,
+    \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \App\Http\Middleware\RedirectToSetupWizard::class,
+])->group(function () {
+    Route::get('/description.xml', [\App\Http\Controllers\DlnaServerController::class, 'description'])->name('upnp.description');
+    Route::get('/ContentDirectory.xml', [\App\Http\Controllers\DlnaServerController::class, 'contentDirectoryDescription']);
+    Route::get('/ConnectionManager.xml', [\App\Http\Controllers\DlnaServerController::class, 'connectionManagerDescription']);
+    Route::post('/ContentDirectory/control', [\App\Http\Controllers\DlnaServerController::class, 'contentDirectory']);
+    Route::post('/ConnectionManager/control', [\App\Http\Controllers\DlnaServerController::class, 'connectionManager']);
+});
+
 // The same with a file extension (/stream/12.flac): renderers such as TVs decide the format from it.
 Route::get('/stream/{track}.{extension}', [StreamController::class, 'show'])->where(['track' => '[0-9]+', 'extension' => '[A-Za-z0-9]+'])->name('stream.file')->withoutMiddleware([
     \Illuminate\Cookie\Middleware\EncryptCookies::class,
@@ -187,6 +204,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/settings/dlna', [SettingsController::class, 'dlna'])->name('settings.dlna');
     Route::post('/settings/dlna/discover', [SettingsController::class, 'dlnaDiscover'])->name('settings.dlna.discover');
+    Route::post('/settings/dlna/server', [SettingsController::class, 'dlnaServerSave'])->name('settings.dlna.server');
     Route::post('/settings/dlna/{server}/scan', [SettingsController::class, 'dlnaScan'])->name('settings.dlna.scan');
 
     Route::get('/settings/storage', fn () => view('settings.storage'))->name('settings.storage');

@@ -110,7 +110,7 @@ return [
         'library' => [
             'library', 'library/*', 'artists', 'artists/*', 'albums', 'albums/*', 'genres', 'genres/*', 'playlists', 'playlists/*',
             'tracks/*', 'external/*', 'spotify/tracks/*', 'settings/library', 'settings/library/*', 'settings/clients/artwork-export', 'settings/clients/artwork-export/*',
-            'api/library/*', 'api/devices/*/library/*', 'party/*', 'api/admin/library/*',
+            'api/library/*', 'api/devices/*/library/*', 'party/*', 'api/admin/library/*', 'upnp/*',
         ],
     ],
 
