@@ -17,6 +17,8 @@ class Playlist extends Model
         'external_id',
         'description',
         'images',
+        'cover_style',
+        'cover_seed',
         'last_played_at',
         'rules',
         'refreshed_at',

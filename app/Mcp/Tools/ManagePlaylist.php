@@ -14,13 +14,13 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Create and edit playlists made on this server (Spotify playlists are read-only). actions: create (name, smart=true for a rule-based playlist), rename (id, name), delete (id, confirm=true), add_tracks / remove_tracks (id, track_ids), move_track (id, track_id, direction -1 up / +1 down), set_rules (id, rules = {match: all|any, rules: [{field, operator, value}], sort, limit}; smart playlists only, re-selects the tracks). Read playlists with browse_library kind=playlist; sorts are: random, recently_added, most_played, least_played, last_played, newest, …')]
+#[Description('Create and edit playlists made on this server (Spotify playlists are read-only). actions: create (name, smart=true for a rule-based playlist), rename (id, name), delete (id, confirm=true), add_tracks / remove_tracks (id, track_ids), move_track (id, track_id, direction -1 up / +1 down), set_cover (id, cover_style = mosaic|generated|own, new_seed=true for another generated variant; docs/architecture/playlist-covers.md), set_rules (id, rules = {match: all|any, rules: [{field, operator, value}], sort, limit}; smart playlists only, re-selects the tracks). Read playlists with browse_library kind=playlist; sorts are: random, recently_added, most_played, least_played, last_played, newest, …')]
 class ManagePlaylist extends Tool
 {
     public function schema(JsonSchema $schema): array
     {
         return [
-            'action' => $schema->string()->enum(['create', 'rename', 'delete', 'add_tracks', 'remove_tracks', 'move_track', 'set_rules'])->required(),
+            'action' => $schema->string()->enum(['create', 'rename', 'delete', 'add_tracks', 'remove_tracks', 'move_track', 'set_rules', 'set_cover'])->required(),
             'id' => $schema->integer()->description('Playlist id (all actions but create)'),
             'name' => $schema->string()->max(255),
             'smart' => $schema->boolean()->description('create: a rule-based playlist'),
@@ -31,6 +31,8 @@ class ManagePlaylist extends Tool
             'direction' => $schema->integer()->description('move_track: -1 or 1')->min(-1)->max(1),
             'rules' => $schema->object()->description('set_rules: the smart playlist definition'),
             'confirm' => $schema->boolean()->description('delete: must be true'),
+            'cover_style' => $schema->string()->enum(['mosaic', 'generated', 'own'])->description('set_cover'),
+            'new_seed' => $schema->boolean()->description('set_cover: draw another generated variant'),
         ];
     }
 
@@ -51,12 +53,13 @@ class ManagePlaylist extends Tool
         $request->merge($raw);
 
         $data = $request->validate([
-            'action' => 'required|in:create,rename,delete,add_tracks,remove_tracks,move_track,set_rules',
+            'action' => 'required|in:create,rename,delete,add_tracks,remove_tracks,move_track,set_rules,set_cover',
             'id' => 'nullable|integer', 'name' => 'nullable|string|max:255', 'smart' => 'nullable|boolean',
             'track_ids' => 'nullable|array', 'track_ids.*' => 'integer|exists:tracks,id',
             'album_id' => 'nullable|integer|exists:albums,id', 'source' => 'nullable|in:files,dlna,spotify',
             'track_id' => 'nullable|integer', 'direction' => 'nullable|integer|in:-1,1',
             'rules' => 'nullable|array', 'confirm' => 'nullable|boolean',
+            'cover_style' => 'nullable|in:mosaic,generated,own', 'new_seed' => 'nullable|boolean',
         ]);
 
         if ($data['action'] === 'create') {
@@ -112,6 +115,11 @@ class ManagePlaylist extends Tool
                     return Response::error('invalid (422): move_track needs track_id and direction on a normal playlist.');
                 }
                 $editor->moveTrack($playlist, $data['track_id'], $data['direction']);
+                break;
+            case 'set_cover':
+                if (empty($data['cover_style']) || !$editor->setCoverStyle($playlist, $data['cover_style'], (bool) ($data['new_seed'] ?? false))) {
+                    return Response::error('invalid (422): set_cover needs cover_style: mosaic, generated, or own when the playlist has an image of its own.');
+                }
                 break;
             case 'set_rules':
                 if (!$playlist->isSmart()) {

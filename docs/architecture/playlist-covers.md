@@ -1,6 +1,6 @@
 # Generated playlist covers
 
-Workstream 5 of [v2-roadmap.md](v2-roadmap.md) (design and experiments are in that file). Today a playlist cover is the 2×2 mosaic of its albums' covers (`PlaylistArtwork`). This adds an optional generated cover. **Phase 1 is built (prompt builder and scene table); nothing draws an image yet.**
+Workstream 5 of [v2-roadmap.md](v2-roadmap.md) (design and experiments are in that file). Today a playlist cover is the 2×2 mosaic of its albums' covers (`PlaylistArtwork`). This adds an optional generated cover. **Phases 1 and 2 are built (prompt builder, scene table, procedural renderer, `cover_style`); the node role and the model are not.**
 
 ## Phase 1: signature, scene table, prompt (built)
 
@@ -13,6 +13,16 @@ Workstream 5 of [v2-roadmap.md](v2-roadmap.md) (design and experiments are in th
 
 Family choice: analysis genre tags first, then the free-form genres (file tags and Spotify's); the family with the most share wins. A Spotify playlist has no analysis, so it relies on artist genres; **unverified** whether the server keeps genres for Spotify artists (phase 5 starts there).
 
+## Phase 2: procedural cover and cover_style (built)
+
+| Piece | What |
+|---|---|
+| `playlists.cover_style` (`mosaic` default, `generated`, `own`) and `cover_seed` | Migration `add_cover_style_to_playlists`. `PlaylistArtwork::choose()` answers the generated cover for `generated` (`from: "generated"`), the playlist's own image for `own`, the mosaic otherwise; a partial select without the columns stays the mosaic. The mosaic is unchanged, so `PlaylistArtwork::VERSION` is not bumped. |
+| `GeneratedCover` | The pseudo URL `remoment:playlist-gen/v{n}/{md5 of the parameters}` (mood, family, era, bpm, arousal, valence, seed) and the one JSON string ProcessArtwork carries as `sources`; `matches()` recomputes it. The signature is bucketed, so the cover is redrawn when the playlist's character changes, not per added track (`cover-params:{id}:{seed}` is cached for 10 minutes). |
+| `ProceduralCoverRenderer` | No model, no network, no font: a seeded gradient in the mood's palette and a few soft shapes of the family's kind (`horizon`, `rings`, `beams`, `stripes`, `peaks`, `grid`, `blobs`, from `resources/data/cover-scenes.json`), drawn at 256 px with GD and scaled to 1024, so it is soft. Deterministic. **No title is drawn**: who draws it is still an open decision. This is a first sketch and, as the first experiment said, looks clean but generic. |
+| `ProcessArtwork` | Handles the generated URL like the mosaic (baseline JPEG proxies, backgrounds, colours, `ArtworkCache`); a URL without its matching parameters is skipped. |
+| Choosing | Web: a "Cover" select (and "Another variant") on the playlist page; REST `PUT /api/library/playlists/{id}/cover { style, new_seed }` (open like playlist editing, OpenAPI `setPlaylistCover`); MCP `manage_playlist` action `set_cover`. `PlaylistEditor::setCoverStyle()` is the one implementation. |
+
 ## Not built yet
 
-Phase 2 procedural renderer, `cover_style` on playlists, the pseudo-URL and cache keys, the web UI choice; phase 3 the `artwork` node role and job; phase 4 mapping export/import with its validator; phase 5 Spotify playlists; phase 6 OpenAPI and MCP. See the phases in [v2-roadmap.md](v2-roadmap.md#phases-proposed).
+Phase 3 the `artwork` node role and job; phase 4 mapping export/import with its validator; phase 5 Spotify playlists; phase 6 OpenAPI and MCP. See the phases in [v2-roadmap.md](v2-roadmap.md#phases-proposed).

@@ -17,10 +17,13 @@ class PlaylistManager extends Component
 
     public bool $renaming = false;
 
+    public string $coverStyle = 'mosaic';
+
     public function mount(Playlist $playlist): void
     {
         $this->playlist = $playlist;
         $this->editName = $playlist->name;
+        $this->coverStyle = $playlist->cover_style ?: 'mosaic';
     }
 
     public function render()
@@ -46,6 +49,23 @@ class PlaylistManager extends Component
         if ($editor->rename($this->playlist, $this->editName)) {
             $this->renaming = false;
         }
+    }
+
+    /** The cover choice of the select (mosaic, generated, own). */
+    public function updatedCoverStyle(PlaylistEditor $editor): void
+    {
+        if (!$editor->setCoverStyle($this->playlist, $this->coverStyle)) {
+            $this->coverStyle = $this->playlist->cover_style ?: 'mosaic';
+        }
+        $this->playlist->refresh();
+    }
+
+    /** Another variant of the generated cover. */
+    public function newCover(PlaylistEditor $editor): void
+    {
+        $editor->setCoverStyle($this->playlist, 'generated', true);
+        $this->coverStyle = 'generated';
+        $this->playlist->refresh();
     }
 
     public function addTrack(int $trackId, PlaylistEditor $editor): void

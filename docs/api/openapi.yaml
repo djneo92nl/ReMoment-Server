@@ -2794,6 +2794,37 @@ paths:
                         name: { type: string }
                         track_count: { type: integer }
                         track_source: { type: string, nullable: true, enum: [files, dlna, spotify], description: "The one library the playlist's tracks come from; null while empty. A playlist never mixes libraries." }
+  /library/playlists/{playlist}/cover:
+    put:
+      tags: [Library]
+      summary: How a playlist's cover is made (mosaic of its albums, generated from its sound, or its own image)
+      description: "`new_seed` draws another generated variant. `own` needs an image of the playlist's own (else 422 `unsupported`). See docs/architecture/playlist-covers.md."
+      operationId: setPlaylistCover
+      parameters:
+        - { name: playlist, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [style]
+              properties:
+                style: { type: string, enum: [mosaic, generated, own] }
+                new_seed: { type: boolean }
+      responses:
+        "200":
+          description: The playlist's cover choice and its artwork object
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  cover_style: { type: string, enum: [mosaic, generated, own] }
+                  cover_seed: { type: integer }
+                  artwork: { type: object, nullable: true, additionalProperties: true }
+        "422": { description: "Own image requested but the playlist has none, or an unknown style" }
   /library/playlists/{playlist}/tracks:
     parameters:
       - name: playlist

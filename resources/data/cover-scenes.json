@@ -1,44 +1,454 @@
 {
   "version": 1,
   "moods": {
-    "party":      { "light": "warm neon light at night", "colors": "magenta, orange and electric blue", "energy": "lively and bright" },
-    "aggressive": { "light": "harsh high-contrast light, deep shadows", "colors": "black, rust red and steel grey", "energy": "tense and heavy" },
-    "relaxed":    { "light": "soft low golden light", "colors": "muted teal, sand and soft peach", "energy": "calm and slow" },
-    "electronic": { "light": "cool glowing light, clean reflections", "colors": "cyan, violet and deep navy", "energy": "precise and futuristic" },
-    "acoustic":   { "light": "natural daylight, a little haze", "colors": "warm brown, cream and moss green", "energy": "intimate and organic" },
-    "sad":        { "light": "overcast grey light, rain on glass", "colors": "faded blue, slate and dim amber", "energy": "quiet and wistful" },
-    "happy":      { "light": "bright sunny light", "colors": "yellow, sky blue and coral", "energy": "open and cheerful" }
+    "party": {
+      "light": "warm neon light at night",
+      "colors": "magenta, orange and electric blue",
+      "energy": "lively and bright",
+      "palette": [
+        "#ff2d95",
+        "#ff8a2b",
+        "#2b3dff"
+      ]
+    },
+    "aggressive": {
+      "light": "harsh high-contrast light, deep shadows",
+      "colors": "black, rust red and steel grey",
+      "energy": "tense and heavy",
+      "palette": [
+        "#1a1a1c",
+        "#8a2b1c",
+        "#4a5560"
+      ]
+    },
+    "relaxed": {
+      "light": "soft low golden light",
+      "colors": "muted teal, sand and soft peach",
+      "energy": "calm and slow",
+      "palette": [
+        "#2f7f86",
+        "#e8c9a0",
+        "#f3b49a"
+      ]
+    },
+    "electronic": {
+      "light": "cool glowing light, clean reflections",
+      "colors": "cyan, violet and deep navy",
+      "energy": "precise and futuristic",
+      "palette": [
+        "#13c4d9",
+        "#6a2cf0",
+        "#0a1030"
+      ]
+    },
+    "acoustic": {
+      "light": "natural daylight, a little haze",
+      "colors": "warm brown, cream and moss green",
+      "energy": "intimate and organic",
+      "palette": [
+        "#7a5a3a",
+        "#efe2c8",
+        "#6f8a4a"
+      ]
+    },
+    "sad": {
+      "light": "overcast grey light, rain on glass",
+      "colors": "faded blue, slate and dim amber",
+      "energy": "quiet and wistful",
+      "palette": [
+        "#5a7396",
+        "#3a4350",
+        "#c08a45"
+      ]
+    },
+    "happy": {
+      "light": "bright sunny light",
+      "colors": "yellow, sky blue and coral",
+      "energy": "open and cheerful",
+      "palette": [
+        "#ffd23a",
+        "#59b8f2",
+        "#ff7a63"
+      ]
+    }
   },
   "families": {
-    "rock":            { "scene": "an empty highway running toward a stormy horizon", "style": "grainy film photograph", "genres": ["rock", "classic rock", "hard rock", "southern rock", "garage"] },
-    "alternative":     { "scene": "a lone figure far away in a wide misty field", "style": "muted analogue photograph", "genres": ["alternative", "indie", "britpop", "grunge", "post-rock"] },
-    "punk":            { "scene": "a torn paper collage on a brick wall under a flickering street lamp", "style": "photocopied zine collage", "genres": ["punk", "hardcore", "ska", "emo", "pop punk"] },
-    "metal":           { "scene": "a jagged mountain ridge under a dark storm sky", "style": "dramatic dark illustration", "genres": ["metal", "doom", "thrash", "death metal", "black metal", "metalcore"] },
-    "pop":             { "scene": "a sunlit city rooftop with a bright sky behind it", "style": "clean glossy photograph", "genres": ["pop", "synthpop", "electropop", "teen pop", "europop"] },
-    "dance":           { "scene": "a long tunnel of light with reflections on wet ground", "style": "sleek digital render", "genres": ["dance", "edm", "trance", "eurodance", "club", "dubstep", "drum and bass", "breakbeat"] },
-    "house-techno":    { "scene": "a dark warehouse with a single beam of light cutting through haze", "style": "high contrast long exposure photograph", "genres": ["house", "techno", "minimal", "deep house", "electro", "tech house"] },
-    "ambient":         { "scene": "a still lake at dawn with fog drifting over the water", "style": "soft minimal photograph", "genres": ["ambient", "drone", "new age", "chillout", "downtempo", "idm"] },
-    "hip-hop":         { "scene": "a quiet city street at night with steam rising from a grate", "style": "moody street photograph", "genres": ["hip hop", "hip-hop", "rap", "trap", "boom bap", "grime"] },
-    "rnb-soul":        { "scene": "a velvet curtain lit by a warm lamp in an empty room", "style": "warm cinematic photograph", "genres": ["r&b", "rnb", "soul", "neo soul", "motown", "quiet storm"] },
-    "funk-disco":      { "scene": "a mirrored ball throwing spots of light across a dance floor", "style": "vintage seventies print", "genres": ["funk", "disco", "boogie", "nu-disco", "groove"] },
-    "jazz":            { "scene": "a rainy window of a late night cafe with a single lit table", "style": "film noir photograph", "genres": ["jazz", "bebop", "swing", "bossa nova", "fusion", "cool jazz", "vocal jazz"] },
-    "blues":           { "scene": "a dusty road past a wooden porch at dusk", "style": "weathered vintage photograph", "genres": ["blues", "delta blues", "blues rock", "rhythm and blues"] },
-    "classical":       { "scene": "an empty concert hall with light falling on the stage", "style": "quiet architectural photograph", "genres": ["classical", "baroque", "romantic", "opera", "chamber", "symphony", "orchestral", "piano"] },
-    "folk":            { "scene": "a winding path through autumn woods with fallen leaves", "style": "soft watercolour", "genres": ["folk", "singer-songwriter", "americana", "bluegrass", "celtic", "acoustic"] },
-    "country":         { "scene": "a wide open field with a wooden fence and a big sky", "style": "warm sunlit photograph", "genres": ["country", "honky tonk", "outlaw country", "alt-country"] },
-    "reggae":          { "scene": "a sunlit beach with palm shadows and a calm sea", "style": "saturated postcard photograph", "genres": ["reggae", "dub", "dancehall", "roots", "ska reggae"] },
-    "latin":           { "scene": "a colourful wall in a sunny plaza with long shadows", "style": "vivid street photograph", "genres": ["latin", "salsa", "samba", "reggaeton", "tango", "bachata", "flamenco", "cumbia"] },
-    "world":           { "scene": "a market street at golden hour with hanging lanterns", "style": "rich documentary photograph", "genres": ["world", "afrobeat", "african", "indian", "arabic", "balkan", "asian", "klezmer"] },
-    "soundtrack":      { "scene": "a cinema screen glowing in a dark empty theatre", "style": "cinematic still", "genres": ["soundtrack", "score", "film", "video game", "musical", "stage"] },
-    "trip-hop":        { "scene": "a foggy bridge over a river at night with distant lights", "style": "desaturated grainy photograph", "genres": ["trip hop", "trip-hop", "lo-fi", "lofi", "chill", "bristol"] },
-    "dream-pop":       { "scene": "light leaks and soft blur over a pale pastel sky", "style": "blurred dreamy photograph", "genres": ["dream pop", "shoegaze", "ethereal", "chillwave", "synth-pop dream"] },
-    "new-wave":        { "scene": "a neon grid horizon above a dark road", "style": "retro eighties illustration", "genres": ["new wave", "synth", "post-punk", "darkwave", "goth", "industrial", "ebm", "coldwave"] },
-    "prog":            { "scene": "an impossible staircase leading into clouds", "style": "surreal painted illustration", "genres": ["prog", "progressive", "art rock", "psychedelic", "krautrock", "space rock"] },
-    "gospel":          { "scene": "sunbeams falling through a tall stained glass window", "style": "luminous photograph", "genres": ["gospel", "spiritual", "christian", "worship", "choral"] },
-    "lounge":          { "scene": "a quiet poolside at sunset with long reflections", "style": "retro lounge print", "genres": ["lounge", "easy listening", "exotica", "bossa", "smooth jazz", "adult contemporary"] },
-    "holiday":         { "scene": "a snowy window with warm lights glowing outside", "style": "cosy illustration", "genres": ["christmas", "holiday", "winter"] },
-    "experimental":    { "scene": "abstract layered shapes and torn textures on a plain ground", "style": "abstract mixed media", "genres": ["experimental", "noise", "avant-garde", "electroacoustic", "musique concrete", "free improvisation"] },
-    "kids":            { "scene": "a bright playroom with soft toys on a sunny floor", "style": "friendly flat illustration", "genres": ["children", "kids", "nursery", "family"] }
+    "rock": {
+      "scene": "an empty highway running toward a stormy horizon",
+      "style": "grainy film photograph",
+      "genres": [
+        "rock",
+        "classic rock",
+        "hard rock",
+        "southern rock",
+        "garage"
+      ],
+      "shape": "horizon"
+    },
+    "alternative": {
+      "scene": "a lone figure far away in a wide misty field",
+      "style": "muted analogue photograph",
+      "genres": [
+        "alternative",
+        "indie",
+        "britpop",
+        "grunge",
+        "post-rock"
+      ],
+      "shape": "horizon"
+    },
+    "punk": {
+      "scene": "a torn paper collage on a brick wall under a flickering street lamp",
+      "style": "photocopied zine collage",
+      "genres": [
+        "punk",
+        "hardcore",
+        "ska",
+        "emo",
+        "pop punk"
+      ],
+      "shape": "stripes"
+    },
+    "metal": {
+      "scene": "a jagged mountain ridge under a dark storm sky",
+      "style": "dramatic dark illustration",
+      "genres": [
+        "metal",
+        "doom",
+        "thrash",
+        "death metal",
+        "black metal",
+        "metalcore"
+      ],
+      "shape": "peaks"
+    },
+    "pop": {
+      "scene": "a sunlit city rooftop with a bright sky behind it",
+      "style": "clean glossy photograph",
+      "genres": [
+        "pop",
+        "synthpop",
+        "electropop",
+        "teen pop",
+        "europop"
+      ],
+      "shape": "blobs"
+    },
+    "dance": {
+      "scene": "a long tunnel of light with reflections on wet ground",
+      "style": "sleek digital render",
+      "genres": [
+        "dance",
+        "edm",
+        "trance",
+        "eurodance",
+        "club",
+        "dubstep",
+        "drum and bass",
+        "breakbeat"
+      ],
+      "shape": "rings"
+    },
+    "house-techno": {
+      "scene": "a dark warehouse with a single beam of light cutting through haze",
+      "style": "high contrast long exposure photograph",
+      "genres": [
+        "house",
+        "techno",
+        "minimal",
+        "deep house",
+        "electro",
+        "tech house"
+      ],
+      "shape": "beams"
+    },
+    "ambient": {
+      "scene": "a still lake at dawn with fog drifting over the water",
+      "style": "soft minimal photograph",
+      "genres": [
+        "ambient",
+        "drone",
+        "new age",
+        "chillout",
+        "downtempo",
+        "idm"
+      ],
+      "shape": "horizon"
+    },
+    "hip-hop": {
+      "scene": "a quiet city street at night with steam rising from a grate",
+      "style": "moody street photograph",
+      "genres": [
+        "hip hop",
+        "hip-hop",
+        "rap",
+        "trap",
+        "boom bap",
+        "grime"
+      ],
+      "shape": "blobs"
+    },
+    "rnb-soul": {
+      "scene": "a velvet curtain lit by a warm lamp in an empty room",
+      "style": "warm cinematic photograph",
+      "genres": [
+        "r&b",
+        "rnb",
+        "soul",
+        "neo soul",
+        "motown",
+        "quiet storm"
+      ],
+      "shape": "blobs"
+    },
+    "funk-disco": {
+      "scene": "a mirrored ball throwing spots of light across a dance floor",
+      "style": "vintage seventies print",
+      "genres": [
+        "funk",
+        "disco",
+        "boogie",
+        "nu-disco",
+        "groove"
+      ],
+      "shape": "rings"
+    },
+    "jazz": {
+      "scene": "a rainy window of a late night cafe with a single lit table",
+      "style": "film noir photograph",
+      "genres": [
+        "jazz",
+        "bebop",
+        "swing",
+        "bossa nova",
+        "fusion",
+        "cool jazz",
+        "vocal jazz"
+      ],
+      "shape": "blobs"
+    },
+    "blues": {
+      "scene": "a dusty road past a wooden porch at dusk",
+      "style": "weathered vintage photograph",
+      "genres": [
+        "blues",
+        "delta blues",
+        "blues rock",
+        "rhythm and blues"
+      ],
+      "shape": "horizon"
+    },
+    "classical": {
+      "scene": "an empty concert hall with light falling on the stage",
+      "style": "quiet architectural photograph",
+      "genres": [
+        "classical",
+        "baroque",
+        "romantic",
+        "opera",
+        "chamber",
+        "symphony",
+        "orchestral",
+        "piano"
+      ],
+      "shape": "rings"
+    },
+    "folk": {
+      "scene": "a winding path through autumn woods with fallen leaves",
+      "style": "soft watercolour",
+      "genres": [
+        "folk",
+        "singer-songwriter",
+        "americana",
+        "bluegrass",
+        "celtic",
+        "acoustic"
+      ],
+      "shape": "horizon"
+    },
+    "country": {
+      "scene": "a wide open field with a wooden fence and a big sky",
+      "style": "warm sunlit photograph",
+      "genres": [
+        "country",
+        "honky tonk",
+        "outlaw country",
+        "alt-country"
+      ],
+      "shape": "horizon"
+    },
+    "reggae": {
+      "scene": "a sunlit beach with palm shadows and a calm sea",
+      "style": "saturated postcard photograph",
+      "genres": [
+        "reggae",
+        "dub",
+        "dancehall",
+        "roots",
+        "ska reggae"
+      ],
+      "shape": "horizon"
+    },
+    "latin": {
+      "scene": "a colourful wall in a sunny plaza with long shadows",
+      "style": "vivid street photograph",
+      "genres": [
+        "latin",
+        "salsa",
+        "samba",
+        "reggaeton",
+        "tango",
+        "bachata",
+        "flamenco",
+        "cumbia"
+      ],
+      "shape": "stripes"
+    },
+    "world": {
+      "scene": "a market street at golden hour with hanging lanterns",
+      "style": "rich documentary photograph",
+      "genres": [
+        "world",
+        "afrobeat",
+        "african",
+        "indian",
+        "arabic",
+        "balkan",
+        "asian",
+        "klezmer"
+      ],
+      "shape": "blobs"
+    },
+    "soundtrack": {
+      "scene": "a cinema screen glowing in a dark empty theatre",
+      "style": "cinematic still",
+      "genres": [
+        "soundtrack",
+        "score",
+        "film",
+        "video game",
+        "musical",
+        "stage"
+      ],
+      "shape": "beams"
+    },
+    "trip-hop": {
+      "scene": "a foggy bridge over a river at night with distant lights",
+      "style": "desaturated grainy photograph",
+      "genres": [
+        "trip hop",
+        "trip-hop",
+        "lo-fi",
+        "lofi",
+        "chill",
+        "bristol"
+      ],
+      "shape": "horizon"
+    },
+    "dream-pop": {
+      "scene": "light leaks and soft blur over a pale pastel sky",
+      "style": "blurred dreamy photograph",
+      "genres": [
+        "dream pop",
+        "shoegaze",
+        "ethereal",
+        "chillwave",
+        "synth-pop dream"
+      ],
+      "shape": "blobs"
+    },
+    "new-wave": {
+      "scene": "a neon grid horizon above a dark road",
+      "style": "retro eighties illustration",
+      "genres": [
+        "new wave",
+        "synth",
+        "post-punk",
+        "darkwave",
+        "goth",
+        "industrial",
+        "ebm",
+        "coldwave"
+      ],
+      "shape": "grid"
+    },
+    "prog": {
+      "scene": "an impossible staircase leading into clouds",
+      "style": "surreal painted illustration",
+      "genres": [
+        "prog",
+        "progressive",
+        "art rock",
+        "psychedelic",
+        "krautrock",
+        "space rock"
+      ],
+      "shape": "rings"
+    },
+    "gospel": {
+      "scene": "sunbeams falling through a tall stained glass window",
+      "style": "luminous photograph",
+      "genres": [
+        "gospel",
+        "spiritual",
+        "christian",
+        "worship",
+        "choral"
+      ],
+      "shape": "beams"
+    },
+    "lounge": {
+      "scene": "a quiet poolside at sunset with long reflections",
+      "style": "retro lounge print",
+      "genres": [
+        "lounge",
+        "easy listening",
+        "exotica",
+        "bossa",
+        "smooth jazz",
+        "adult contemporary"
+      ],
+      "shape": "horizon"
+    },
+    "holiday": {
+      "scene": "a snowy window with warm lights glowing outside",
+      "style": "cosy illustration",
+      "genres": [
+        "christmas",
+        "holiday",
+        "winter"
+      ],
+      "shape": "blobs"
+    },
+    "experimental": {
+      "scene": "abstract layered shapes and torn textures on a plain ground",
+      "style": "abstract mixed media",
+      "genres": [
+        "experimental",
+        "noise",
+        "avant-garde",
+        "electroacoustic",
+        "musique concrete",
+        "free improvisation"
+      ],
+      "shape": "stripes"
+    },
+    "kids": {
+      "scene": "a bright playroom with soft toys on a sunny floor",
+      "style": "friendly flat illustration",
+      "genres": [
+        "children",
+        "kids",
+        "nursery",
+        "family"
+      ],
+      "shape": "blobs"
+    }
   },
-  "fallback_family": "alternative"
+  "fallback_family": "alternative",
+  "neutral_palette": [
+    "#4a4f5a",
+    "#8a8f9a",
+    "#c9ccd2"
+  ]
 }

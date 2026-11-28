@@ -2,6 +2,7 @@
 
 namespace App\Domain\Library;
 
+use App\Domain\Artwork\PlaylistArtwork;
 use App\Domain\Library\SmartPlaylist\SmartPlaylistBuilder;
 use App\Models\Media\Playlist;
 use App\Models\Media\Track;
@@ -33,6 +34,21 @@ class PlaylistEditor
         }
 
         $playlist->update(['name' => $name]);
+
+        return true;
+    }
+
+    /**
+     * How the cover is made: `mosaic` (its albums), `generated` (docs/architecture/playlist-covers.md) or `own` (the playlist's
+     * own image, only when it has one). `$newSeed` draws another generated variant. False for an unknown style or `own` without an image.
+     */
+    public function setCoverStyle(Playlist $playlist, string $style, bool $newSeed = false): bool
+    {
+        if (!in_array($style, PlaylistArtwork::STYLES, true) || ($style === PlaylistArtwork::OWN && empty($playlist->images))) {
+            return false;
+        }
+
+        $playlist->update(['cover_style' => $style, 'cover_seed' => $newSeed ? ((int) $playlist->cover_seed + 1) % 65000 : (int) $playlist->cover_seed]);
 
         return true;
     }

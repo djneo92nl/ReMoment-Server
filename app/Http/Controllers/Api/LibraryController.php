@@ -1054,6 +1054,21 @@ class LibraryController extends Controller
     }
 
     /**
+     * How a playlist's cover is made: `style` mosaic, generated or own (docs/architecture/playlist-covers.md); `new_seed` draws another
+     * generated variant. Open like the rest of playlist editing. The answer is the playlist's artwork object.
+     */
+    public function setPlaylistCover(Request $request, Playlist $playlist, PlaylistEditor $editor): JsonResponse
+    {
+        $data = $request->validate(['style' => ['required', Rule::in(PlaylistArtwork::STYLES)], 'new_seed' => ['nullable', 'boolean']]);
+
+        if (!$editor->setCoverStyle($playlist, $data['style'], (bool) ($data['new_seed'] ?? false))) {
+            return response()->json(['error' => 'unsupported', 'message' => 'This playlist has no image of its own.'], 422);
+        }
+
+        return response()->json(['id' => $playlist->id, 'cover_style' => $playlist->cover_style, 'cover_seed' => (int) $playlist->cover_seed, 'artwork' => PlaylistArtwork::itemFor($playlist->fresh())]);
+    }
+
+    /**
      * Adds a track (`track_id`) or an album's tracks (`album_id`, optionally limited to a `source`) to a playlist
      * made here, in album order, skipping what is already in it.
      */

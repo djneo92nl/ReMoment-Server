@@ -15,6 +15,18 @@
         @endif
     </div>
 
+    <div class="flex flex-wrap items-center gap-3 px-6 py-3 border-b border-gray-100 dark:border-stone-800" data-test="cover-style">
+        <x-input-label for="cover-style-{{ $playlist->id }}" value="Cover" class="!mb-0" />
+        <x-select id="cover-style-{{ $playlist->id }}" wire:model.live="coverStyle" class="w-48">
+            <option value="mosaic">Mosaic of its albums</option>
+            <option value="generated">Generated from its sound</option>
+            @if(!empty($playlist->images))<option value="own">Its own image</option>@endif
+        </x-select>
+        @if($coverStyle === 'generated')
+            <x-secondary-button size="sm" wire:click="newCover" data-test="cover-new"><i class="fa-solid fa-shuffle"></i>Another variant</x-secondary-button>
+        @endif
+    </div>
+
     @if($tracks->isEmpty())
         <x-empty-state bare icon="music" text="No tracks in this playlist yet — search below to add some." />
     @else

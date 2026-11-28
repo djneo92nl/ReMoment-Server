@@ -254,6 +254,7 @@ Route::get('/library/playlists', [LibraryController::class, 'playlists']);
 Route::get('/library/editable-playlists', [LibraryController::class, 'editablePlaylists']);
 Route::post('/library/playlists', [LibraryController::class, 'createPlaylist']);
 Route::post('/library/playlists/{playlist}/tracks', [LibraryController::class, 'addPlaylistTracks']);
+Route::put('/library/playlists/{playlist}/cover', [LibraryController::class, 'setPlaylistCover']);
 Route::get('/library/playlists/{playlist}', [LibraryController::class, 'playlist']);
 Route::get('/library/recent', [LibraryController::class, 'recent']);
 Route::get('/library/favorites', [LibraryController::class, 'favorites']);

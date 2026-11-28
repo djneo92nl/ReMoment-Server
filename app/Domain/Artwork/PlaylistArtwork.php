@@ -2,9 +2,12 @@
 
 namespace App\Domain\Artwork;
 
+use App\Domain\Artwork\Cover\CoverSignature;
+use App\Domain\Artwork\Cover\GeneratedCover;
 use App\Models\Media\Album;
 use App\Models\Media\Playlist;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -36,6 +39,15 @@ final class PlaylistArtwork
     public const FROM_ALBUM = 'album';
 
     public const FROM_PLAYLIST = 'playlist';
+
+    /** `playlists.cover_style`: the mosaic of its albums (default), the generated cover, or the playlist's own image. */
+    public const MOSAIC = 'mosaic';
+
+    public const GENERATED = 'generated';
+
+    public const OWN = 'own';
+
+    public const STYLES = [self::MOSAIC, self::GENERATED, self::OWN];
 
     private const URL_PREFIX = 'remoment:playlist/';
 
@@ -72,7 +84,7 @@ final class PlaylistArtwork
      */
     public static function all(): Collection
     {
-        return collect(self::choose(Playlist::query()->withTracksByRecency()->get(['id', 'images'])))
+        return collect(self::choose(Playlist::query()->withTracksByRecency()->get(['id', 'images', 'cover_style', 'cover_seed'])))
             ->filter()
             ->unique('url')
             ->values();
@@ -109,10 +121,31 @@ final class PlaylistArtwork
 
         $choices = [];
         foreach ($playlists as $playlist) {
-            $choices[$playlist->id] = self::chooseFrom($rows->get($playlist->id, collect()), $covers, $playlist);
+            // A partial select (`id`, `images`) has no style: it stays the mosaic.
+            $style = $playlist->getAttributes()['cover_style'] ?? self::MOSAIC;
+            $choices[$playlist->id] = ($style === self::GENERATED ? self::generated($playlist) : null)
+                ?? self::chooseFrom($rows->get($playlist->id, collect()), $covers, $playlist);
         }
 
         return $choices;
+    }
+
+    /**
+     * The generated cover of a playlist (cover_style `generated`): its pseudo URL and the one string of parameters the renderer
+     * needs. Null for a playlist without tracks, which keeps the mosaic's answer (none or its own image).
+     *
+     * @return array{url: string, sources: list<string>, from: string}|null
+     */
+    private static function generated(Playlist $playlist): ?array
+    {
+        $seed = (int) ($playlist->getAttributes()['cover_seed'] ?? 0);
+        $params = Cache::remember("cover-params:{$playlist->id}:{$seed}", 600, function () use ($playlist, $seed) {
+            $signature = CoverSignature::forPlaylist($playlist);
+
+            return $signature->facts['tracks'] === 0 ? null : GeneratedCover::params($signature, $seed);
+        });
+
+        return $params === null ? null : ['url' => GeneratedCover::url($params), 'sources' => [GeneratedCover::encode($params)], 'from' => GeneratedCover::FROM];
     }
 
     /** @return array{url: string, sources: list<string>, from: string}|null */
@@ -125,6 +158,10 @@ final class PlaylistArtwork
             ->map(fn ($row) => $covers[$row->album_id])
             ->unique()
             ->values();
+
+        if (($playlist->getAttributes()['cover_style'] ?? self::MOSAIC) === self::OWN && ($own = LibraryArtwork::coverUrl($playlist->images)) !== null) {
+            return ['url' => $own, 'sources' => [], 'from' => self::FROM_PLAYLIST];
+        }
 
         if ($urls->count() >= self::TILES) {
             $sources = $urls->take(self::TILES)->all();

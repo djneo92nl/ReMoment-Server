@@ -4,6 +4,8 @@ namespace App\Jobs;
 
 use App\Domain\Artwork\ArtworkBackgrounds;
 use App\Domain\Artwork\ArtworkCache;
+use App\Domain\Artwork\Cover\GeneratedCover;
+use App\Domain\Artwork\Cover\ProceduralCoverRenderer;
 use App\Domain\Artwork\CoverFacts;
 use App\Domain\Artwork\LocalCover;
 use App\Domain\Artwork\LogoRenderer;
@@ -71,6 +73,12 @@ class ProcessArtwork implements ShouldQueue
     {
         if (PlaylistArtwork::isCompositeUrl($this->originalUrl) && !PlaylistArtwork::matches($this->originalUrl, $this->sources)) {
             Log::warning("ProcessArtwork: skipped playlist composite {$this->originalUrl} without its matching covers.");
+
+            return;
+        }
+
+        if (GeneratedCover::isUrl($this->originalUrl) && !GeneratedCover::matches($this->originalUrl, $this->sources)) {
+            Log::warning("ProcessArtwork: skipped generated cover {$this->originalUrl} without its matching parameters.");
 
             return;
         }
@@ -195,6 +203,10 @@ class ProcessArtwork implements ShouldQueue
             return PlaylistCompositeRenderer::render($this->sources);
         }
 
+        if (GeneratedCover::isUrl($this->originalUrl)) {
+            return ProceduralCoverRenderer::render(json_decode((string) $this->sources[0], true));
+        }
+
         if (LocalCover::isUrl($this->originalUrl)) {
             return LocalCover::read($this->originalUrl) ?? throw new \RuntimeException("The embedded cover {$this->originalUrl} is no longer stored.");
         }
@@ -233,7 +245,7 @@ class ProcessArtwork implements ShouldQueue
     /** @return \Illuminate\Support\Collection<int, Album> */
     private function albumsUsingThisCover(): \Illuminate\Support\Collection
     {
-        if (SourceLogo::isLogoUrl($this->originalUrl) || PlaylistArtwork::isCompositeUrl($this->originalUrl)) {
+        if (SourceLogo::isLogoUrl($this->originalUrl) || PlaylistArtwork::isCompositeUrl($this->originalUrl) || GeneratedCover::isUrl($this->originalUrl)) {
             return collect();
         }
 
