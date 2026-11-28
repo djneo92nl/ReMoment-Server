@@ -5379,6 +5379,53 @@ paths:
                 type: object
                 properties:
                   data: { allOf: [{ $ref: "#/components/schemas/Owner" }], nullable: true }
+  /library/tracks/{track}/owners:
+    get:
+      tags: [Library]
+      summary: Who has this track in their library
+      operationId: listTrackOwners
+      parameters:
+        - { name: track, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Owner" } }
+        "404": { description: Unknown track }
+  /library/tracks/{track}/ownership:
+    parameters:
+      - { name: track, in: path, required: true, schema: { type: integer } }
+      - { name: X-Owner, in: header, required: false, schema: { type: string }, description: The acting owner (or send an owner token as the bearer) }
+    post:
+      tags: [Library]
+      summary: Add the track to my library (a link; no bytes move)
+      description: Needs an owner; a guest gets 401 `owner_required`. See docs/api/owners.md.
+      operationId: addTrackToLibrary
+      responses:
+        "200": { description: It was in the library already }
+        "201": { description: Added }
+        "401": { description: "No owner (`owner_required`)" }
+    delete:
+      tags: [Library]
+      summary: Remove the track from my library; its files go when no other owner has it
+      description: Drops the link only. The track and its files are deleted when this was the last owner's link (never for a track nobody ever owned). 404 `not_in_library` when it was not in this owner's library.
+      operationId: removeTrackFromLibrary
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  deleted: { type: boolean, description: The track and its files were deleted }
+        "401": { description: "No owner (`owner_required`)" }
+        "404": { description: Not in this owner's library }
   /owners/{slug}/login:
     post:
       tags: [Library]

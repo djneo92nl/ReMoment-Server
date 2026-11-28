@@ -59,7 +59,7 @@ class LibraryUploadController extends Controller
         }
 
         LibraryUploads::update($id, ['state' => LibraryUploads::PARSING, 'message' => 'Waiting for the queue']);
-        ProcessLibraryUpload::dispatch($id, $location->id, $path);
+        ProcessLibraryUpload::dispatch($id, $location->id, $path, app(\App\Domain\Owner\CurrentOwner::class)->get()?->id);
 
         return response()->json(['id' => $id], 202);
     }

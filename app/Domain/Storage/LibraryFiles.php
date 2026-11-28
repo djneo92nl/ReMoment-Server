@@ -28,11 +28,18 @@ class LibraryFiles
      *
      * @param  resource  $stream
      */
-    public function upload(string $filename, $stream): File
+    public function upload(string $filename, $stream, ?\App\Models\LibraryOwner $owner = null): File
     {
         [$location, $path] = $this->stageUpload($filename, $stream);
 
-        return $this->placeInLibrary($this->indexStaged($location, $path));
+        $file = $this->placeInLibrary($this->indexStaged($location, $path));
+
+        // A duplicate (same bytes) already had its file: it only gains the owner's link (docs/architecture/multi-user.md).
+        if ($owner !== null) {
+            app(\App\Domain\Owner\Ownerships::class)->claimFile($file, $owner);
+        }
+
+        return $file;
     }
 
     /**

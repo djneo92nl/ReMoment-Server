@@ -34,6 +34,11 @@ Route::get('/info', InfoController::class);
 Route::get('/alerts', [AlertController::class, 'index']);
 // Library owners (docs/api/owners.md): who a request is, the PIN login of an app. Open; managing them is admin only (below).
 Route::get('/owners', [\App\Http\Controllers\Api\OwnerController::class, 'index']);
+Route::get('/library/tracks/{track}/owners', [\App\Http\Controllers\Api\OwnershipController::class, 'owners'])->whereNumber('track');
+Route::middleware('owner.required')->group(function () {
+    Route::post('/library/tracks/{track}/ownership', [\App\Http\Controllers\Api\OwnershipController::class, 'add'])->whereNumber('track');
+    Route::delete('/library/tracks/{track}/ownership', [\App\Http\Controllers\Api\OwnershipController::class, 'remove'])->whereNumber('track');
+});
 Route::get('/owner', [\App\Http\Controllers\Api\OwnerController::class, 'current']);
 Route::post('/owners/{slug}/login', [\App\Http\Controllers\Api\OwnerController::class, 'login'])->middleware('throttle:20,1');
 // The approval handshake of two ReMoment servers (docs/api/peer-requests.md): the importer asks and polls, open and rate limited; the admin decides below.

@@ -60,6 +60,7 @@ php artisan mlgw:probe {ip} [--user=admin] [--seconds=120] [--no-http|--no-api|-
 # Scan DLNA servers' libraries (triggered via UI or manually)
 php artisan library:scan [--server=192.168.1.20] [--root=Muziek]   # --root: start in a folder (title, object id or Muziek/Albums) so a server with films and series isn't crawled first
 php artisan library:import-dlna [server] [--root=] [--album=] [--limit=] [--allow-transcodes] [--dry-run] [--yes]   # copy a DLNA server's tracks into the local library (plan first; the DLNA source stays linked); docs/api/import.md
+php artisan owners:adopt <name> [--undo]   # the first profile inherits the library that existed before profiles (every local track nobody owns); --undo takes the links out again; docs/api/owners.md
 php artisan peer:add <url> [--wait=SECONDS]   # ask another ReMoment server for access (its admin approves under Settings > Admin & Apps); docs/api/peer-requests.md
 php artisan peer:refresh [peer]               # collect the token of an approved request
 php artisan peer:remove <peer>                # forget a peer (sign "Import peer" out on that server too)

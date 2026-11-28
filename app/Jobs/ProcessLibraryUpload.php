@@ -5,8 +5,10 @@ namespace App\Jobs;
 use App\Domain\Analysis\AudioAnalysis;
 use App\Domain\Health\Queues;
 use App\Domain\Library\Enrichment;
+use App\Domain\Owner\Ownerships;
 use App\Domain\Storage\LibraryFiles;
 use App\Domain\Storage\LibraryUploads;
+use App\Models\LibraryOwner;
 use App\Models\StorageLocation;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -30,6 +32,7 @@ class ProcessLibraryUpload implements ShouldQueue
         public readonly string $uploadId,
         public readonly int $locationId,
         public readonly string $path,
+        public readonly ?int $ownerId = null,
     ) {
         $this->onQueue(Queues::HEAVY);
     }
@@ -40,9 +43,17 @@ class ProcessLibraryUpload implements ShouldQueue
 
         LibraryUploads::update($this->uploadId, ['state' => LibraryUploads::PARSING]);
         $file = $files->indexStaged($location, $this->path);
+        // The same bytes were in the library already: no second copy, the owner only gets the link.
+        $duplicate = !str_starts_with($file->path, '_uploads/');
 
         LibraryUploads::update($this->uploadId, ['state' => LibraryUploads::COPYING]);
         $file = $files->placeInLibrary($file);
+
+        $owner = $this->ownerId ? LibraryOwner::find($this->ownerId) : null;
+        if ($owner !== null) {
+            app(Ownerships::class)->claimFile($file, $owner);
+            LibraryUploads::update($this->uploadId, ['duplicate' => $duplicate, 'owner' => $owner->name]);
+        }
 
         $track = $file->tracks()->with('artist', 'album')->first();
 

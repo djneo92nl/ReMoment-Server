@@ -59,6 +59,8 @@ class Owners
             return false;
         }
 
+        // The library of a deleted profile goes to House: nothing is lost (decided 2026-11-28).
+        app(Ownerships::class)->handOverToHouse($owner);
         $owner->delete();
 
         return true;

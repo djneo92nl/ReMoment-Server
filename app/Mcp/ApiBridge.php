@@ -25,6 +25,11 @@ class ApiBridge
             $server['HTTP_AUTHORIZATION'] = 'Bearer '.$token;
         }
 
+        // Who is acting (docs/api/owners.md): an MCP client sets X-Owner on its connection like any other client.
+        if ($owner = $original->header('X-Owner')) {
+            $server['HTTP_X_OWNER'] = $owner;
+        }
+
         $request = $method === 'GET'
             ? Request::create('/api/'.ltrim($path, '/'), 'GET', $params, [], [], $server)
             : Request::create('/api/'.ltrim($path, '/'), $method, [], [], [], $server, json_encode($params, JSON_UNESCAPED_UNICODE));
