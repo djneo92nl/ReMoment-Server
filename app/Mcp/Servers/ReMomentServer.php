@@ -61,6 +61,7 @@ class ReMomentServer extends Server
         Tools\Physical::class,
         Tools\Rips::class,
         Tools\ImportLibrary::class,
+        Tools\Owners::class,
         Tools\Tags::class,
         Tools\Scenes::class,
         Tools\Announce::class,

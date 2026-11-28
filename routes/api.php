@@ -32,6 +32,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/info', InfoController::class);
 Route::get('/alerts', [AlertController::class, 'index']);
+// Library owners (docs/api/owners.md): who a request is, the PIN login of an app. Open; managing them is admin only (below).
+Route::get('/owners', [\App\Http\Controllers\Api\OwnerController::class, 'index']);
+Route::get('/owner', [\App\Http\Controllers\Api\OwnerController::class, 'current']);
+Route::post('/owners/{slug}/login', [\App\Http\Controllers\Api\OwnerController::class, 'login'])->middleware('throttle:20,1');
 // The approval handshake of two ReMoment servers (docs/api/peer-requests.md): the importer asks and polls, open and rate limited; the admin decides below.
 Route::middleware('throttle:10,1')->group(function () {
     Route::post('/peer-requests', [\App\Http\Controllers\Api\PeerRequestController::class, 'store']);
@@ -451,6 +455,11 @@ Route::middleware('admin.token')->group(function () {
     Route::get('/library/exports', [ExportController::class, 'index']);
     Route::get('/library/exports/{id}', [ExportController::class, 'show']);
     Route::delete('/library/exports/{id}', [ExportController::class, 'destroy']);
+
+    // Library owners: create, change, delete (docs/api/owners.md)
+    Route::post('/admin/owners', [\App\Http\Controllers\Api\OwnerController::class, 'store']);
+    Route::put('/admin/owners/{owner}', [\App\Http\Controllers\Api\OwnerController::class, 'update'])->whereNumber('owner');
+    Route::delete('/admin/owners/{owner}', [\App\Http\Controllers\Api\OwnerController::class, 'destroy'])->whereNumber('owner');
 
     // Requests of other ReMoment servers for access to import from this one (docs/api/peer-requests.md)
     Route::get('/admin/peer-requests', [\App\Http\Controllers\Api\PeerRequestController::class, 'index']);

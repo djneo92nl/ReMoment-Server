@@ -144,6 +144,11 @@
         </x-settings-group>
 
         <x-settings-group title="Access">
+            @if(\App\Domain\Profile\Profile::allows('library'))
+                <x-settings-row href="{{ route('settings.owners') }}" icon="fa-solid fa-user-group" label="Profiles">
+                    {{ \App\Models\LibraryOwner::where('is_house', false)->count() }} {{ \Illuminate\Support\Str::plural('profile', \App\Models\LibraryOwner::where('is_house', false)->count()) }} with a library
+                </x-settings-row>
+            @endif
             <x-settings-row href="{{ route('settings.users') }}" icon="fa-solid fa-key"
                              label="Admin & Apps">
                 {{ $appTokenCount }} {{ $appTokenCount === 1 ? 'app' : 'apps' }} signed in

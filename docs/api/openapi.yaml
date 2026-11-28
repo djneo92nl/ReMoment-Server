@@ -5348,6 +5348,136 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { description: "no_rip_job: the node has no running rip" }
         "422": { description: "invalid: not audio, or unreadable" }
+  /owners:
+    get:
+      tags: [Library]
+      summary: The library owners (profiles) of this server; open
+      description: An owner says whose library, playlists and history these are. Not an account, never admin rights. See docs/api/owners.md. Standard and Full profiles.
+      operationId: listOwners
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Owner" } }
+  /owner:
+    get:
+      tags: [Library]
+      summary: Who this request is (owner token, X-Owner header or the web cookie); data is null for a guest
+      operationId: getCurrentOwner
+      parameters:
+        - { name: X-Owner, in: header, required: false, schema: { type: string }, description: The slug of an owner without a PIN }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { allOf: [{ $ref: "#/components/schemas/Owner" }], nullable: true }
+  /owners/{slug}/login:
+    post:
+      tags: [Library]
+      summary: Exchange the PIN of an owner for an owner token (Authorization Bearer rmo_...), rate limited
+      operationId: loginOwner
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pin: { type: string, maxLength: 20 }
+                device_name: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: The token, shown once
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  token_id: { type: integer }
+                  owner: { $ref: "#/components/schemas/Owner" }
+        "401": { description: The PIN is incorrect }
+        "404": { description: Unknown owner }
+        "429": { description: Too many attempts }
+  /admin/owners:
+    post:
+      tags: [Library]
+      summary: Add a library owner (admin)
+      operationId: createOwner
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 60 }
+                pin: { type: string, nullable: true, description: 4 to 8 digits }
+                color: { type: string, nullable: true, description: "#rrggbb" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Owner" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { description: "The name is empty or taken, or the PIN is not 4 to 8 digits" }
+  /admin/owners/{owner}:
+    parameters:
+      - { name: owner, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Library]
+      summary: Rename an owner, change or remove its PIN, switch exposure to other servers (admin)
+      description: A new or removed PIN signs the apps out of that owner. The slug never changes.
+      operationId: updateOwner
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 60 }
+                pin: { type: string, nullable: true }
+                clear_pin: { type: boolean }
+                color: { type: string, nullable: true }
+                exposed: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Owner" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { description: Invalid name or PIN }
+    delete:
+      tags: [Library]
+      summary: Delete an owner (admin); the House owner cannot be deleted
+      operationId: deleteOwner
+      security: [{ adminToken: [] }]
+      responses:
+        "200": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { description: The House owner }
   /peer-requests:
     post:
       tags: [Library]
@@ -8135,6 +8265,16 @@ components:
               playlist: { type: string }
 
   schemas:
+    Owner:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        color: { type: string, nullable: true }
+        protected: { type: boolean, description: Has a PIN }
+        house: { type: boolean, description: The shared owner of what nobody owns }
+        exposed: { type: boolean, description: Visible to other servers }
     ImportRequest:
       type: object
       required: [server_id]

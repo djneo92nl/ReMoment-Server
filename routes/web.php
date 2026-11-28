@@ -158,6 +158,10 @@ Route::get('/external/{provider}/playlists/{id}', fn (string $provider, string $
     ->where(['provider' => '[a-z]+', 'id' => '[A-Za-z0-9]{10,40}'])->name('external.playlist');
 Route::get('/external/{provider}/artists/{id}', fn (string $provider, string $id) => view('external.artist', compact('provider', 'id')))
     ->where(['provider' => '[a-z]+', 'id' => '[A-Za-z0-9]{10,40}'])->name('external.artist');
+// Whose library this browser uses: open to everyone, a cookie (docs/architecture/multi-user.md)
+Route::get('/owners', [\App\Http\Controllers\OwnerController::class, 'index'])->name('owners.index');
+Route::post('/owners', [\App\Http\Controllers\OwnerController::class, 'select'])->name('owners.select');
+Route::delete('/owners', [\App\Http\Controllers\OwnerController::class, 'clear'])->name('owners.clear');
 Route::get('/playlists', [PlaylistController::class, 'index'])->name('playlists.index');
 Route::post('/playlists', [PlaylistController::class, 'store'])->name('playlists.store');
 Route::get('/playlists/{playlist}', [PlaylistController::class, 'show'])->name('playlists.show');
@@ -202,6 +206,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/settings/library-health/{report}', [LibraryHealthController::class, 'show'])->name('settings.library-health.show');
 
     Route::get('/settings/devices', [SettingsController::class, 'devices'])->name('settings.devices');
+
+    Route::get('/settings/owners', [\App\Http\Controllers\OwnerSettingsController::class, 'index'])->name('settings.owners');
+    Route::post('/settings/owners', [\App\Http\Controllers\OwnerSettingsController::class, 'store'])->name('settings.owners.store');
+    Route::put('/settings/owners/{owner}', [\App\Http\Controllers\OwnerSettingsController::class, 'update'])->name('settings.owners.update');
+    Route::delete('/settings/owners/{owner}', [\App\Http\Controllers\OwnerSettingsController::class, 'destroy'])->name('settings.owners.destroy');
 
     Route::get('/settings/dlna', [SettingsController::class, 'dlna'])->name('settings.dlna');
     Route::post('/settings/dlna/discover', [SettingsController::class, 'dlnaDiscover'])->name('settings.dlna.discover');

@@ -49,6 +49,9 @@
         {{-- Its own tab: this browser plays the sound while the tab stays open --}}
         <li><x-nav-item :href="route('player')" icon="headphones" target="_blank" rel="noopener">Web player</x-nav-item></li>
         <li><x-nav-item :href="route('stats.index')" icon="chart-simple" :active="$on('stats.*')">Insights</x-nav-item></li>
+        @if($hasLibrary && \App\Models\LibraryOwner::where('is_house', false)->exists())
+            <li><x-nav-item :href="route('owners.index')" icon="user" :active="$on('owners.*')">{{ app(\App\Domain\Owner\CurrentOwner::class)->get()?->name ?? 'Guest' }}</x-nav-item></li>
+        @endif
         <li>
             <x-nav-item :href="route('settings.index')" icon="sliders" :active="$settingsActive">Settings</x-nav-item>
         </li>
