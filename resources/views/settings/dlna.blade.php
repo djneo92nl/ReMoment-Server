@@ -22,7 +22,9 @@
         <x-alert type="info">
             Click <strong>Discover servers</strong> to find DLNA/UPnP media servers on your network, then
             <strong>Scan</strong> each server to index its music into the library. Alternatively run
-            <code class="font-mono">php artisan library:scan</code> from the command line.
+            <code class="font-mono">php artisan library:scan</code> from the command line. <strong>Import to local library</strong>
+            copies the files themselves (the DLNA source stays linked); the command line has
+            <code class="font-mono">php artisan library:import-dlna</code>.
         </x-alert>
 
         <x-card flush>
@@ -65,6 +67,12 @@
                                 </x-secondary-button>
                             </form>
                         </div>
+
+                        @if(\App\Domain\Profile\Profile::allows('file_storage'))
+                            <div class="col-span-12">
+                                <livewire:dlna-import :server-id="$server->id" :key="'import-'.$server->id" />
+                            </div>
+                        @endif
                     </div>
                 @endforeach
             @endif

@@ -33,6 +33,10 @@ A DIDL item can carry several `res`: the original and the server's own transcode
 
 `import_items` (one row per source track, unique on kind + server + DLNA object id) is the report and the resume point: `status` `queued`, `running`, `done`, `skipped`, `failed`, `cancelled`, plus `reason` (`already_local`, `transcode_only`, `no_resource`, `http_404`, `not_audio`, `unreadable`, `error`, `cancelled`), `track_id`, `bytes`. Starting again skips items that are `queued`, `running` or `done` and retries the others. A 4xx from the server fails the item (no retry); a connection error or 5xx is retried with backoff (30 s, 2 min, 10 min), then the item is `failed`.
 
+## Web UI
+
+`/settings/dlna` (admin login): each server has **Import to local library** (Livewire `DlnaImport`): optional folder and album filter, "Check what would be imported" (the plan: tracks, size, free space, skips), "Start import", then a live count (imported, waiting, failed, skipped) and "Cancel what is still waiting". Same code as the REST API. Hidden in profiles without `file_storage`.
+
 ## Not built yet
 
-The web UI (`/settings/dlna` button and pre-flight dialog, "Copy to local library" on album and artist pages), the `import.failed` alert, progress in `StorageTasks`, and the `res` list stored by the scanner (`dlna_res`): the importer browses the server itself. Everything is unverified on real hardware (MiniDLNA, Synology Media Server).
+"Copy to local library" on album and artist pages, the `import.failed` alert, progress in `StorageTasks`, and the `res` list stored by the scanner (`dlna_res`): the importer browses the server itself. Everything is unverified on real hardware (MiniDLNA, Synology Media Server).
