@@ -36,6 +36,7 @@ export START_ANALYSIS_QUEUE="$(runs_in full)"
 export START_STEMS_QUEUE="$(runs_in full)"
 export START_SCENE_TRIGGERS="$(runs_in control standard full)"
 export START_HA_COMMANDS="$(runs_in control standard full)"
+export START_DLNA_SERVER="$(runs_in standard full)"
 
 # Run directly (not sourced): print the result.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

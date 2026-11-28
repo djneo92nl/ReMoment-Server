@@ -130,6 +130,8 @@ return [
         'scene-triggers' => ['features' => 'scenes', 'env' => 'START_SCENE_TRIGGERS'],
         // The MQTT subscriber of Home Assistant commands (`ha:listen`); idles until discovery and commands are switched on.
         'ha-commands' => ['features' => 'home_assistant', 'env' => 'START_HA_COMMANDS'],
+        // The SSDP announcer of ReMoment as a DLNA MediaServer (`dlna:serve`); idles while Settings > DLNA has it off.
+        'dlna-server' => ['features' => 'library', 'env' => 'START_DLNA_SERVER'],
     ],
 
     /*
