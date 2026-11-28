@@ -263,7 +263,7 @@ func (n *Node) capabilities() map[string]any {
 		caps["sync-target"] = map[string]any{"volume": n.cfg.Sync.VolumePath}
 	}
 	if n.cfg.Ripper.Device != "" {
-		caps["ripper"] = map[string]any{"drive": n.cfg.Ripper.Device, "engine": "cyanrip", "playback": true}
+		caps["ripper"] = map[string]any{"drive": n.cfg.Ripper.Device, "engine": ripEngine(n.cfg.Ripper), "playback": true}
 	}
 	return caps
 }

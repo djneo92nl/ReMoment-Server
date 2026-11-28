@@ -128,3 +128,18 @@ An HL-DT-ST DVDRAM GSA-E40N on USB, with an audio CD of 11 tracks (Muse, The Res
 - **A rip**: `cyanrip` is not installed (no Homebrew formula).
 - **`prepareDrive`** (`diskutil unmountDisk`): not run, because it unmounts the disc the CD player reads.
 - **The CD player's push to Icecast and a speaker playing it**: Icecast in the dev stack has no published port, so a node on the Mac cannot reach it.
+
+## ffmpeg engine (macOS without cyanrip)
+
+Built 2026-11-28. `cyanrip` has no Homebrew formula, so on a Mac without one the node rips with **ffmpeg from the disc as macOS mounted it**: `ripper.engine` is `cyanrip`, `ffmpeg`, or empty (cyanrip, except on a Mac where `cyanrip` is not found, which gets ffmpeg). `capabilities.ripper.engine` says which, and the ReMomentBar app declares the same.
+
+- **How:** `node/ripper_ffmpeg.go`. `findMountedCD` finds the mounted audio CD (the volume with `.TOC.plist`, see the CD player section), every track `<n> <title>.aiff` is converted to `NN - <title>.flac` (16 bit, compression 8) with the tags cyanrip is given: album, album artist, artist (per track when the release has one), title, track number and total, date, label, catalogue number, barcode, `MUSICBRAINZ_ALBUMID`, disc id. File names are made safe (no path separators, colons or control characters, 120 characters). Progress lines (`Ripping track N`, `track N 100%`) feed the same progress bar, a `ffmpeg-rip.log` is left like cyanrip's, and the files take the same way: tag check, upload with the node token, temp directory removed.
+- **The disc stays mounted:** this engine reads the mounted files, so `prepareDrive` (the unmount cyanrip needs) is not called.
+- **What it is not:** macOS reads the disc with no error detection or correction, and there is no AccurateRip check. The result always carries a warning saying so; use cyanrip where it exists for a verified rip.
+- **Tests:** `node/ripper_ffmpeg_test.go` (engine choice, file names, command and tags, a full rip through the real flow with a stub ffmpeg and a fake mounted disc: upload order, no unmount, the warning, clean temp directory, a disc that is not mounted or lacks a track).
+
+### First real rip (2026-11-28)
+
+Muse, The Resistance, 11 tracks, ripped with the ffmpeg engine from the mounted disc through the whole flow: the admin chose the release by id (MusicBrainz had no match for this disc by disc id or by TOC, so the card's "paste a release id" path was the one that worked; the release was one of the standard 2009 11-track editions, Warner Bros. Records, barcode 825646874347), the node converted the 11 tracks to FLAC (about 36 MB for the first), uploaded them with its token, and the server linked them to the library's existing album of the same name: every one of its 11 tracks has a file, the first streams as `audio/flac` with the size of the uploaded file. The job carried the warning that the rip is not error-checked or AccurateRip-verified.
+
+Open: whether the chosen edition is the one in the sleeve (the tags are the same across these editions), an AccurateRip check (needs cyanrip), and the Icecast push of the CD player.

@@ -41,6 +41,9 @@ type RipperConfig struct {
 	// Nice level of the ripper (default 15, 0 = no nice); NoIonice true leaves out the idle I/O class (`ionice -c 3`).
 	Nice     *int `json:"nice"`
 	NoIonice bool `json:"no_ionice"`
+	// Engine is "cyanrip" or "ffmpeg" (a Mac that has no cyanrip rips the mounted disc with ffmpeg, see ripper_ffmpeg.go);
+	// empty: cyanrip, or ffmpeg on a Mac without one.
+	Engine string `json:"engine"`
 	// FFmpeg and Cdparanoia are the programs of the CD player (defaults "ffmpeg" and "cdparanoia"); cdparanoia is Linux's.
 	FFmpeg     string `json:"ffmpeg"`
 	Cdparanoia string `json:"cdparanoia"`
@@ -513,17 +516,20 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 		return nil, fmt.Errorf("disc_changed")
 	}
 
-	if r.prepare != nil {
-		if err := r.prepare(device); err != nil {
-			return nil, fmt.Errorf("drive_error: %v", err)
-		}
-	}
 	cfg := r.cfg
 	cfg.Device = device // the node found by "auto", or the configured one
-	argv, err := ripArgs(cfg, p)
-	if err != nil {
-		return nil, err
-	}
+	engine := ripEngine(cfg)
+	var argv []string
+	if engine == engineCyanrip {
+		if r.prepare != nil {
+			if err := r.prepare(device); err != nil { // macOS: unmount the disc, cyanrip reads the drive itself
+				return nil, fmt.Errorf("drive_error: %v", err)
+			}
+		}
+		if argv, err = ripArgs(cfg, p); err != nil {
+			return nil, err
+		}
+	} // the ffmpeg engine reads the disc where macOS mounted it: it must stay mounted
 
 	r.cleanStale()
 	work := filepath.Join(r.cfg.TempDir, "rip-"+jobID)
@@ -541,8 +547,7 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 	r.set("busy", "ripping "+label)
 
 	// 1. rip
-	r.logf("ripper: %s", strings.Join(argv, " "))
-	tail, runErr := r.run(ctx, argv, work, func(line string) {
+	onLine := func(line string) {
 		tr, pct, hasTr, hasPct := parseRipLine(line)
 		rp.update(func(q *ripProgress) {
 			if hasTr && tr >= 1 && tr <= q.Tracks {
@@ -555,7 +560,16 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 				q.Percent = pct
 			}
 		})
-	})
+	}
+	var tail string
+	var runErr error
+	if engine == engineFFmpeg {
+		r.logf("ripper: ffmpeg engine, from the mounted disc")
+		tail, runErr = r.ripFFmpeg(ctx, cfg, p, work, onLine)
+	} else {
+		r.logf("ripper: %s", strings.Join(argv, " "))
+		tail, runErr = r.run(ctx, argv, work, onLine)
+	}
 	flacs, logs, _ := ripFiles(work)
 	logText := tailString([]byte(tail), logLimit)
 	if len(logs) > 0 {
@@ -587,6 +601,10 @@ func (r *ripper) rip(api *API, jobID string, p *ripParams) (map[string]any, erro
 		if !strings.EqualFold(tags["MUSICBRAINZ_ALBUMID"], p.ReleaseMBID) {
 			warnings = append(warnings, fmt.Sprintf("%s: no MUSICBRAINZ_ALBUMID tag; the server links the CD from the job instead", filepath.Base(f)))
 		}
+	}
+
+	if engine == engineFFmpeg {
+		warnings = append(warnings, "ripped with ffmpeg from the disc as macOS mounted it: read errors are not detected or corrected and there is no AccurateRip check (cyanrip does both)")
 	}
 
 	rp.update(func(q *ripProgress) { q.Phase, q.Track, q.Percent = "uploading", 0, 0 })
