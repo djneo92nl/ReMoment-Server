@@ -1,6 +1,6 @@
 # v2.0 scope and roadmap
 
-Status: **list started 2026-11-23, nothing built.** The v1.0 list is [v1-roadmap.md](v1-roadmap.md) and stays the map for 1.0 and 1.x; this is the separate list for 2.0. An item is added here when it is wanted but does not belong in 1.0 or 1.x. Detail lives in the per-system doc each row links to; this is only the map.
+Status: **list started 2026-11-23, nothing built; open decisions answered 2026-11-28 (see the end of this file).** The v1.0 list is [v1-roadmap.md](v1-roadmap.md) and stays the map for 1.0 and 1.x; this is the separate list for 2.0. An item is added here when it is wanted but does not belong in 1.0 or 1.x. Detail lives in the per-system doc each row links to; this is only the map.
 
 Effort: S = days, M = 1–2 weeks, L = several weeks. Priority is **proposed** until the owner confirms it (no Must/Should split yet: 2.0 has no release criteria written).
 
@@ -126,3 +126,32 @@ Open for workstream 5 (generated playlist covers):
 - **Does the mapping export include artist names?** Default off; the owner may tick it.
 - **When is a cover regenerated?** On a signature change only (bucketed), or also on demand; and does a changed playlist keep the old cover until the new one exists? Leaning yes.
 - **A local LLM on the node** (to write scenes from the same facts) as an upgrade over the table: not planned, not tried.
+
+## Decisions of 2026-11-28
+
+Answered by the owner; these replace the proposals above. First build: workstream 1.
+
+**Workstreams 1–3** (numbers from [import-and-dlna-server.md](import-and-dlna-server.md#open-decisions-need-the-owner)):
+
+1. DLNA source stays **linked** after import ("move" is an explicit option).
+2. **Transcode-only sources are accepted** (not skipped; reverses the proposal).
+3. Play history, favorites and wants import **off** by default.
+4. Older analysis version with the same model name: **apply and record the version**.
+5. Pairing is an **approval handshake** (the source's admin approves a client request), not a typed password. Needs an approval UI on the source; this also answers workstream 4 decision 3.
+6. `dlna:serve` is its **own supervisor program** on host network.
+7. **No** live-Spotify entry in the DLNA tree.
+
+**Workstream 4** ([multi-user.md](multi-user.md#open-decisions)):
+
+- **Direction confirmed:** profiles are library owners (no registration, roles or password; optional PIN; admin gate stays separate). CLAUDE.md's Auth Model and the no-accounts memory are rewritten when W4 starts.
+- A track owned by several profiles shows **once with an owner list**.
+- Deleting a profile hands its library to the shared **House** owner.
+- Guest playback **keeps history** (reverses the leaning "no"); where it is stored is not decided yet. Favorites and wants stay **fully private** per profile.
+- Unowned scan results go to an automatic **House** profile. Code term: **Owner** (`LibraryOwner`), to avoid the clash with the install `Profile`.
+
+**Workstream 5:**
+
+- Title drawing: **decide later** (needs more seeds and non-English names).
+- Artists are **not in the prompt**; the mapping export **excludes artist names** unless the owner ticks it.
+- Regenerate on a bucketed signature change **and on demand**; the old cover stays until the new one exists.
+- Default model **Z-Image Turbo**, compared with FLUX.2 / Qwen-Image later. The shipped scene table is LLM-written, hand-reviewed and versioned so owner imports survive an update.
