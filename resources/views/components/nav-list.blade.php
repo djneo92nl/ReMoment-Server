@@ -30,6 +30,7 @@
             @endif
         </li>
         @endif
+        <li><x-nav-item :href="route('rooms.index')" icon="door-open" :active="$on('rooms.*')">Rooms</x-nav-item></li>
         <li><x-nav-item :href="route('multiroom.index')" icon="layer-group" :active="$on('multiroom.*')">Multiroom</x-nav-item></li>
         <li><x-nav-item :href="route('scenes.index')" icon="wand-magic-sparkles" :active="$on('scenes.*')">Scenes</x-nav-item></li>
         {{-- Tools (App\Domain\Tools\Tools): a hub plus one sub-entry per tool the profile can run; hidden when there is none --}}

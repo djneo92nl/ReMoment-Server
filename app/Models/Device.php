@@ -7,6 +7,7 @@ use App\Domain\Library\LibraryPlayback;
 use App\Integrations\Contracts\MusicPlayerDriverInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
@@ -30,11 +31,14 @@ class Device extends Model
         'device_driver_name',
         'last_seen',
         'hidden',
+        'expected_offline',
+        'room_id',
     ];
 
     public $casts = [
         'last_seen' => 'datetime',
         'hidden' => 'boolean',
+        'expected_offline' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -124,6 +128,11 @@ class Device extends Model
         return DeviceCache::isListenerRunning($this->id)
             ? ($this->state ?? \App\Domain\Device\State::Unreachable)
             : \App\Domain\Device\State::Unreachable;
+    }
+
+    public function room(): BelongsTo
+    {
+        return $this->belongsTo(Room::class);
     }
 
     public function meta(): HasMany

@@ -38,6 +38,10 @@ class ListenerStatus
     {
         $current = self::get($deviceId) ?? [];
 
+        if (($current['state'] ?? null) !== $state) {
+            DeviceEvents::record($deviceId, 'listener', array_filter(['state' => $state, 'reason' => $reason, 'failures' => $extra['failures'] ?? null], fn ($v) => $v !== null));
+        }
+
         Cache::put(self::key($deviceId), array_merge([
             'pid' => null,
             'ip' => null,
@@ -57,6 +61,8 @@ class ListenerStatus
     {
         $message = $error instanceof \Throwable ? get_class($error).': '.$error->getMessage() : $error;
         $current = self::get((int) $deviceId) ?? ['state' => self::RUNNING, 'since' => time(), 'reason' => null];
+
+        DeviceEvents::record((int) $deviceId, 'listener_error', ['message' => mb_substr($message, 0, 300)], 600);
 
         Cache::put(self::key((int) $deviceId), array_merge($current, [
             'last_error' => mb_substr($message, 0, 500),
@@ -91,6 +97,8 @@ class ListenerStatus
         if ($from === $to) {
             return;
         }
+
+        DeviceEvents::record($deviceId, 'ip_change', ['from' => $from, 'to' => $to]);
 
         $history = self::ipChanges();
         array_unshift($history, ['device_id' => $deviceId, 'name' => $name, 'from' => $from, 'to' => $to, 'at' => time()]);

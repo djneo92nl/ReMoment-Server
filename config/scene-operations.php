@@ -44,6 +44,9 @@ return [
         'movePlayback' => ['label' => 'Move playback to another device', 'device_param' => 'device', 'enabled' => true],
         'announce' => ['label' => 'Play an announcement clip', 'device_param' => null, 'enabled' => true],
 
+        // Any feature of the catalogue (docs/api/device-features.md): a dangerous one needs the admin token, which a scene does not have, so it is refused
+        'invokeDeviceFeature' => ['label' => 'Run a device feature', 'device_param' => 'device', 'enabled' => true],
+
         // Queue
         'addToQueue' => ['label' => 'Add to the queue', 'device_param' => 'device', 'enabled' => true],
         'clearQueue' => ['label' => 'Clear the queue', 'device_param' => 'device', 'enabled' => true],

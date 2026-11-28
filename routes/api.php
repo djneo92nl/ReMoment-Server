@@ -47,7 +47,17 @@ Route::put('/players/{token}/state', [PlayerController::class, 'state']);
 Route::get('/players/{token}/commands', [PlayerController::class, 'commands']);
 
 Route::get('/devices', [DeviceController::class, 'index']);
+// Health and events (docs/api/devices-technical.md); `health` must come before the {device} route
+Route::get('/devices/health', [\App\Http\Controllers\Api\DeviceStatusController::class, 'health']);
 Route::get('/devices/{device}', [DeviceController::class, 'show']);
+Route::get('/devices/{device}/status', [\App\Http\Controllers\Api\DeviceStatusController::class, 'status']);
+Route::get('/devices/{device}/events', [\App\Http\Controllers\Api\DeviceStatusController::class, 'events']);
+// The feature catalogue: everything a device can do or tell, standard and native (docs/api/device-features.md)
+Route::get('/devices/{device}/features', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'index']);
+Route::get('/devices/{device}/features/{key}', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'show'])->where('key', '[A-Za-z0-9_.:-]+');
+Route::get('/devices/{device}/features/{key}/value', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'read'])->where('key', '[A-Za-z0-9_.:-]+');
+Route::post('/devices/{device}/features/{key}', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'invoke'])->where('key', '[A-Za-z0-9_.:-]+');
+Route::get('/devices/{device}/capabilities', [\App\Http\Controllers\Api\DeviceStatusController::class, 'capabilities']);
 
 Route::post('/devices/{device}/{action}', [DeviceController::class, 'action'])
     ->whereIn('action', ['play', 'pause', 'stop', 'next', 'previous']);
@@ -128,6 +138,15 @@ Route::get('/radio/relays', [\App\Http\Controllers\Api\RadioRelayController::cla
 Route::get('/devices/{device}/multiroom', [DeviceController::class, 'multiroom']);
 Route::post('/devices/{device}/multiroom/join', [DeviceController::class, 'multiroomJoin']);
 Route::delete('/devices/{device}/multiroom/leave', [DeviceController::class, 'multiroomLeave']);
+// Rooms: named places devices belong to, a volume maximum per room, pause/volume for the whole room (docs/api/rooms.md)
+Route::get('/rooms', [\App\Http\Controllers\Api\RoomController::class, 'index']);
+Route::post('/rooms', [\App\Http\Controllers\Api\RoomController::class, 'store']);
+Route::get('/rooms/{room}', [\App\Http\Controllers\Api\RoomController::class, 'show']);
+Route::put('/rooms/{room}', [\App\Http\Controllers\Api\RoomController::class, 'update']);
+Route::delete('/rooms/{room}', [\App\Http\Controllers\Api\RoomController::class, 'destroy']);
+Route::put('/rooms/{room}/volume', [\App\Http\Controllers\Api\RoomController::class, 'volume']);
+Route::post('/rooms/{room}/pause', [\App\Http\Controllers\Api\RoomController::class, 'pause']);
+
 // Multiroom presets: named groupings, the first device the host; open like multiroom itself (docs/api/multiroom-presets.md)
 Route::get('/multiroom/presets', [\App\Http\Controllers\Api\MultiroomPresetController::class, 'index']);
 Route::post('/multiroom/presets', [\App\Http\Controllers\Api\MultiroomPresetController::class, 'store']);
@@ -371,7 +390,21 @@ Route::middleware('admin.token')->group(function () {
     Route::get('/admin/device-models', [\App\Http\Controllers\Api\AdminDeviceController::class, 'models']);
     Route::get('/admin/devices', [\App\Http\Controllers\Api\AdminDeviceController::class, 'index']);
     Route::post('/admin/devices', [\App\Http\Controllers\Api\AdminDeviceController::class, 'store']);
+    Route::get('/admin/devices/export', [\App\Http\Controllers\Api\AdminDeviceController::class, 'export']);
     Route::get('/admin/devices/{device}', [\App\Http\Controllers\Api\AdminDeviceController::class, 'show']);
+    // Technical read model and actions (docs/api/devices-technical.md)
+    Route::get('/admin/devices/{device}/diagnostics', [\App\Http\Controllers\Api\DeviceStatusController::class, 'diagnostics']);
+    Route::post('/admin/devices/{device}/features/scan', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'scan']);
+    Route::post('/admin/devices/{device}/console', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'console']);
+    Route::post('/admin/devices/{device}/features/custom', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'makeCustom']);
+    Route::delete('/admin/devices/{device}/features/custom/{key}', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'deleteCustom'])->where('key', '[A-Za-z0-9_.:-]+');
+    Route::put('/admin/devices/{device}/features/override/{key}', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'override'])->where('key', '[A-Za-z0-9_.:-]+');
+    Route::get('/admin/devices/{device}/features/export', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'export']);
+    Route::post('/admin/devices/{device}/features/import', [\App\Http\Controllers\Api\DeviceFeatureController::class, 'import']);
+    Route::post('/admin/devices/{device}/diagnose', [\App\Http\Controllers\Api\DeviceStatusController::class, 'diagnose']);
+    Route::post('/admin/devices/{device}/listener/restart', [\App\Http\Controllers\Api\DeviceStatusController::class, 'restartListener']);
+    Route::post('/admin/devices/{device}/refresh', [\App\Http\Controllers\Api\DeviceStatusController::class, 'refresh']);
+    Route::post('/admin/devices/{device}/rediscover', [\App\Http\Controllers\Api\DeviceStatusController::class, 'rediscover']);
     Route::put('/admin/devices/{device}', [\App\Http\Controllers\Api\AdminDeviceController::class, 'update']);
     Route::delete('/admin/devices/{device}', [\App\Http\Controllers\Api\AdminDeviceController::class, 'destroy']);
     Route::get('/admin/discovery', [\App\Http\Controllers\Api\AdminDiscoveryController::class, 'index']);

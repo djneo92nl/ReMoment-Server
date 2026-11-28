@@ -40,6 +40,7 @@ tags:
   - name: Playback
   - name: Radio
   - name: Multiroom
+  - name: Rooms
   - name: Library
   - name: Library playback
   - name: Clients
@@ -6073,6 +6074,572 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { description: "`invalid`: fewer than 2 of the preset's devices still exist" }
         "502": { description: "`driver_error`: nobody could join (the body also has host, joined, failed)" }
+  /devices/health:
+    get:
+      tags: [Devices]
+      summary: The fleet at a glance (open)
+      description: Counts per state, one entry per problem and one `ok` flag. Hidden devices and devices marked `expected_offline` are left out of the problems.
+      operationId: getDevicesHealth
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/FleetHealth" }
+  /devices/{device}/status:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    get:
+      tags: [Devices]
+      summary: Health of one device (open)
+      description: State, listener, last event, uptime and drops from the event log, latency of recent calls and one `problem` (null when healthy). Derived on every read.
+      operationId: getDeviceStatus
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/DeviceStatus" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /devices/{device}/events:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    get:
+      tags: [Devices]
+      summary: The event log of a device, newest first (open)
+      description: State changes, listener changes and errors, address changes, stale detections, failed or slow commands and alerts. Written on transitions only, kept 30 days.
+      operationId: listDeviceEvents
+      parameters:
+        - { name: kinds, in: query, schema: { type: string }, description: "Comma separated: state, listener, listener_error, ip_change, stale, command, alert" }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: cursor, in: query, schema: { type: integer }, description: "`next_cursor` of the previous page" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/DeviceEvent" } }
+                  next_cursor: { type: integer, nullable: true }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /devices/{device}/capabilities:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    get:
+      tags: [Devices]
+      summary: Every capability with whether the device has it and why (open)
+      operationId: getDeviceCapabilities
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        supported: { type: boolean }
+                        reason: { type: string }
+                        contract: { type: string, nullable: true }
+                        verified: { type: boolean, nullable: true, description: "Null until a household marked it; nothing claims hardware verification" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /devices/{device}/features:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    get:
+      tags: [Devices]
+      summary: The feature catalogue of a device (open)
+      description: Standard operations of the driver contracts (`std.*`) and native features (introspected `ase.*` / `upnp.*`, manifest `wiim.*`, custom `custom.*`). `scanned` says whether the device was asked what it can do. The transport `spec` is shown with the admin token only.
+      operationId: listDeviceFeatures
+      parameters:
+        - { name: group, in: query, schema: { type: string } }
+        - { name: include_unsupported, in: query, description: "Also list what the device does not support, with the reason (default: only what it has).", schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/DeviceFeature" } }
+                  scanned: { type: boolean }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /devices/{device}/features/{key}:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+      - { name: key, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9_.:-]+$" } }
+    get:
+      tags: [Devices]
+      summary: One feature (open)
+      operationId: getDeviceFeature
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/DeviceFeature" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/DeviceError" }
+    post:
+      tags: [Devices]
+      summary: Run a feature
+      description: "A toggle, number, select or text feature takes `{\"params\": {\"value\": ...}}`, an action its own parameters. A feature with `risk: dangerous` needs the admin token (403 `forbidden` without). Parameters are checked against the descriptor (422 `invalid`)."
+      operationId: invokeDeviceFeature
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                params: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  key: { type: string }
+                  value: { description: "What the device answered, when it answers" }
+        "403": { description: "forbidden: a dangerous feature without the admin token" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/DeviceError" }
+        "502": { $ref: "#/components/responses/DeviceError" }
+  /devices/{device}/features/{key}/value:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+      - { name: key, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9_.:-]+$" } }
+    get:
+      tags: [Devices]
+      summary: Read the current value of a feature from the device now
+      operationId: readDeviceFeature
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  key: { type: string }
+                  value: { description: "Any JSON value" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/DeviceError" }
+        "502": { $ref: "#/components/responses/DeviceError" }
+  /admin/devices/export:
+    get:
+      tags: [Admin]
+      summary: The device setup as one JSON (devices, meta, links, rooms)
+      description: To move to another server. Meta keys that look like secrets are replaced by `[redacted]`.
+      operationId: exportAdminDevices
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, additionalProperties: true } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/devices/{device}/diagnostics:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    get:
+      tags: [Admin]
+      summary: Everything the technical page shows
+      description: Device, status, meta, cached values, address history, call timings, driver lint and capabilities with reasons.
+      operationId: getDeviceDiagnostics
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, additionalProperties: true } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /admin/devices/{device}/diagnose:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    post:
+      tags: [Admin]
+      summary: Run the reachability ladder ("why is it offline?")
+      description: "Address answers, device answers the driver, listener running, events flowing, last command worked. Stops at the first failing rung; the rest are `ok: null`. Read-only. Can take about ten seconds on a dead address."
+      operationId: diagnoseDevice
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      ok: { type: boolean }
+                      verdict: { type: string }
+                      rungs:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string, enum: [network, driver, listener, events, command] }
+                            label: { type: string }
+                            ok: { type: boolean, nullable: true }
+                            ms: { type: integer, nullable: true }
+                            detail: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/devices/{device}/listener/restart:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    post:
+      tags: [Admin]
+      summary: Ask the listener manager to restart this device's listener
+      operationId: restartDeviceListener
+      security: [{ adminToken: [] }]
+      responses:
+        "202": { description: Requested }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/devices/{device}/refresh:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    post:
+      tags: [Admin]
+      summary: Re-read the sources and clear the cached values
+      operationId: refreshDevice
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  sources: { type: integer, nullable: true }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "502": { $ref: "#/components/responses/DeviceError" }
+  /admin/devices/{device}/rediscover:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    post:
+      tags: [Admin]
+      summary: Find the device again on the network and update its address
+      operationId: rediscoverDevice
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      found: { type: boolean }
+                      ip_address: { type: string, nullable: true }
+                      changed: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/devices/{device}/features/scan:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    post:
+      tags: [Admin]
+      summary: Read what the device says about itself (GET only) and keep it in the catalogue
+      description: ASE hypermedia and UPnP service descriptions. Can take up to a minute on a large device.
+      operationId: scanDeviceFeatures
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      count: { type: integer }
+                      sources: { type: array, items: { type: string, enum: [ase, upnp] } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "502": { $ref: "#/components/responses/DeviceError" }
+  /admin/devices/{device}/console:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    post:
+      tags: [Admin]
+      summary: One GET to the device's own address (the request console)
+      description: GET only, the host is always the device, the port one of its known ports (or 80, 443), secrets in a JSON answer are replaced.
+      operationId: deviceConsoleGet
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string, description: "Starts with /" }
+                port: { type: integer }
+                https: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, additionalProperties: true } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /admin/devices/{device}/features/custom:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    post:
+      tags: [Admin]
+      summary: Make a feature (from the request console)
+      description: "For this device or, with `scope: model`, every device of its model. A feature that sends something starts as `changes_state` and `untested`; the deny-list can make it `dangerous`."
+      operationId: createCustomDeviceFeature
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, kind]
+              properties:
+                label: { type: string, maxLength: 120 }
+                kind: { type: string, enum: [button, toggle, number, select, text, readonly, action] }
+                group: { type: string, maxLength: 60 }
+                key: { type: string }
+                read: { type: object, description: "{path, pointer?, port?, scheme?}", additionalProperties: true }
+                request: { type: object, description: "{method, path, query?, body?} with {param} placeholders", additionalProperties: true }
+                params: { type: object, additionalProperties: true }
+                scope: { type: string, enum: [device, model] }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: "#/components/schemas/DeviceFeature" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /admin/devices/{device}/features/custom/{key}:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [Admin]
+      summary: Delete a custom feature
+      operationId: deleteCustomDeviceFeature
+      security: [{ adminToken: [] }]
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /admin/devices/{device}/features/override/{key}:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Admin]
+      summary: Hide, relabel, regroup, re-risk or pin a feature, or mark it as worked on this hardware
+      description: A risk is only ever raised by the deny-list, never lowered by it; `household_verified` only changes the label shown, never what the feature may do.
+      operationId: overrideDeviceFeature
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hidden: { type: boolean }
+                pinned: { type: boolean }
+                label: { type: string, nullable: true }
+                group: { type: string, nullable: true }
+                risk: { type: string, nullable: true, enum: [safe, changes_state, dangerous] }
+                household_verified: { type: boolean }
+                scope: { type: string, enum: [device, model] }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /admin/devices/{device}/features/export:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    get:
+      tags: [Admin]
+      summary: The custom features that apply to this device, as JSON to share
+      operationId: exportDeviceFeatures
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object, additionalProperties: true } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/devices/{device}/features/import:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+    post:
+      tags: [Admin]
+      summary: Import custom features from an export, for this device's model
+      description: Each feature is made again through the same rules as the console and the deny-list, so an import cannot add what the console could not.
+      operationId: importDeviceFeatures
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [features]
+              properties:
+                features: { type: array, maxItems: 200, items: { type: object, additionalProperties: true } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string }, imported: { type: integer } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /rooms:
+    get:
+      tags: [Rooms]
+      summary: Rooms with their devices (open, no admin token)
+      operationId: listRooms
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Room" } }
+    post:
+      tags: [Rooms]
+      summary: Create a room
+      operationId: createRoom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoomInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomEnvelope" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /rooms/{room}:
+    parameters:
+      - { name: room, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Rooms]
+      summary: One room
+      operationId: getRoom
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomEnvelope" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Rooms]
+      summary: Rename a room, change its maximum volume or replace its devices
+      description: "`device_ids` replaces the room's devices; a device that was in another room moves. `max_volume: null` removes the maximum."
+      operationId: updateRoom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoomInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomEnvelope" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Rooms]
+      summary: Delete a room (its devices stay, without a room)
+      operationId: deleteRoom
+      responses:
+        "200": { description: "{ status: ok }" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /rooms/{room}/volume:
+    parameters:
+      - { name: room, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Rooms]
+      summary: Set every device of the room to one volume, each held to its limits
+      operationId: setRoomVolume
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [volume]
+              properties:
+                volume: { type: integer, minimum: 0, maximum: 100 }
+      responses:
+        "200":
+          description: "`ok`, or `partial` when some devices failed (listed in `failed`); `set` holds the level each device got"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomAction" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "502": { description: "`driver_error`: no device of the room answered (the body also has set, failed)" }
+  /rooms/{room}/pause:
+    parameters:
+      - { name: room, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Rooms]
+      summary: Pause every device of the room
+      operationId: pauseRoom
+      responses:
+        "200":
+          description: "`ok`, or `partial` when some devices failed (listed in `failed`)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomAction" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { description: "`driver_error`: no device of the room answered" }
   /admin/radio-stations:
     get:
       tags: [Admin]
@@ -6300,6 +6867,7 @@ paths:
                 device_name: { type: string, maxLength: 255 }
                 ip_address: { type: string, nullable: true }
                 hidden: { type: boolean, description: "Out of the pickers; the device stays stored and listened to" }
+                expected_offline: { type: boolean, description: "Meant to be off: left out of the fleet health, uptime and the offline alerts" }
                 device_brand_name: { type: string, description: "Together with device_product_type: picks the driver again" }
                 device_product_type: { type: string }
       responses:
@@ -8671,6 +9239,7 @@ components:
         capabilities:
           type: array
           items: { $ref: "#/components/schemas/Capability" }
+        room: { type: object, nullable: true, description: "The room the device is in (null: none); see /rooms", properties: { id: { type: integer }, name: { type: string } } }
         volume_limit: { type: integer, nullable: true, description: "The volume limit that applies now (null: none); a volume above it is lowered to it" }
         battery: { $ref: "#/components/schemas/Battery" }
         multiroom: { $ref: "#/components/schemas/MultiRoom" }
@@ -9682,6 +10251,156 @@ components:
             properties:
               id: { type: integer }
               name: { type: string }
+    FleetHealth:
+      type: object
+      properties:
+        ok: { type: boolean }
+        total: { type: integer }
+        counts:
+          type: object
+          properties:
+            playing: { type: integer }
+            paused: { type: integer }
+            standby: { type: integer }
+            unreachable: { type: integer }
+            expected_offline: { type: integer }
+            problems: { type: integer }
+        problems:
+          type: array
+          items:
+            type: object
+            properties:
+              device_id: { type: integer }
+              name: { type: string }
+              code: { type: string, enum: [unreachable, listener_retrying, listener_down, listener_error, flapping, battery_low] }
+              message: { type: string }
+    DeviceStatus:
+      type: object
+      properties:
+        device_id: { type: integer }
+        state: { type: string, nullable: true, enum: [playing, paused, standby, unreachable] }
+        expected_offline: { type: boolean }
+        last_seen: { type: string, format: date-time, nullable: true }
+        listener:
+          type: object
+          properties:
+            running: { type: boolean }
+            state: { type: string, nullable: true, enum: [running, retrying, stopped] }
+            since: { type: integer, nullable: true, description: "Unix time" }
+            failures: { type: integer }
+            retry_at: { type: integer, nullable: true }
+            last_error: { type: string, nullable: true }
+            last_error_at: { type: integer, nullable: true }
+        last_event_at: { type: string, format: date-time, nullable: true }
+        uptime:
+          type: object
+          properties:
+            h24: { type: number, nullable: true, description: "Percent, null when the log cannot say" }
+            d7: { type: number, nullable: true }
+        flaps_24h: { type: integer }
+        latency_ms:
+          type: object
+          nullable: true
+          properties:
+            p50: { type: integer }
+            p95: { type: integer }
+            samples: { type: integer }
+        battery: { type: object, nullable: true, properties: { level: { type: integer }, charging: { type: boolean } } }
+        problem:
+          type: object
+          nullable: true
+          properties:
+            code: { type: string }
+            message: { type: string }
+    DeviceEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        device_id: { type: integer }
+        kind: { type: string, enum: [state, listener, listener_error, ip_change, stale, command, alert] }
+        data: { type: object, additionalProperties: true }
+        at: { type: string, format: date-time }
+    DeviceFeature:
+      type: object
+      properties:
+        key: { type: string, example: std.volume }
+        label: { type: string }
+        group: { type: string }
+        kind: { type: string, enum: [button, toggle, number, select, text, readonly, action] }
+        layer: { type: string, enum: [standard, native] }
+        source: { type: string, enum: [contract, php, manifest, custom, introspected] }
+        readable: { type: boolean }
+        writable: { type: boolean }
+        risk: { type: string, enum: [safe, changes_state, dangerous] }
+        verified: { type: string, enum: [hardware, household, docs, untested] }
+        help: { type: string, nullable: true }
+        pinned: { type: boolean }
+        supported: { type: boolean }
+        reason: { type: string, nullable: true, description: "Why the device does not support it" }
+        params:
+          type: object
+          description: "name => {type: string|integer|number|boolean|enum, label?, min?, max?, step?, options?, required?, default?, hidden?}"
+          additionalProperties: true
+        transport: { type: string, nullable: true, description: "Admin token only" }
+        spec: { type: object, additionalProperties: true, description: "Admin token only" }
+    Room:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        icon: { type: string, nullable: true, description: "A lowercase icon key chosen by the client" }
+        sort_order: { type: integer }
+        max_volume: { type: integer, nullable: true, description: "No device in the room goes above it" }
+        device_ids: { type: array, items: { type: integer } }
+        devices:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+    RoomInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 100, description: "Required on create" }
+        icon: { type: string, nullable: true, maxLength: 40, pattern: "^[a-z0-9-]+$" }
+        max_volume: { type: integer, nullable: true, minimum: 0, maximum: 100 }
+        sort_order: { type: integer, minimum: 0 }
+        device_ids: { type: array, items: { type: integer }, description: "Distinct, existing devices; replaces the room's devices" }
+    RoomEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Room" }
+    RoomAction:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, partial] }
+        volume: { type: integer, description: "setRoomVolume: the level asked for" }
+        set:
+          type: array
+          description: "setRoomVolume"
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              volume: { type: integer }
+        paused:
+          type: array
+          description: "pauseRoom"
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+        failed:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              message: { type: string }
     MultiroomPresetEnvelope:
       type: object
       properties:

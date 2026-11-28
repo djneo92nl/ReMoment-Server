@@ -6,6 +6,7 @@ use App\Domain\Device\Cache\Volume;
 use App\Integrations\Contracts\VolumeControlInterface;
 use App\Models\Device;
 use App\Models\DeviceMeta;
+use App\Models\Room;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -70,6 +71,10 @@ final class VolumeLimits
         if ($limits['max'] !== null) {
             $caps[] = $limits['max'];
         }
+        // The room's maximum (docs/architecture/rooms.md) applies to every device in it, next to the device's own.
+        if ($device->room_id !== null && ($roomMax = Room::whereKey($device->room_id)->value('max_volume')) !== null) {
+            $caps[] = (int) $roomMax;
+        }
         if ($limits['quiet_max'] !== null && self::inQuietHours($limits, $now ?? now())) {
             $caps[] = $limits['quiet_max'];
         }
@@ -122,7 +127,9 @@ final class VolumeLimits
     public static function enforceDue(): int
     {
         $lowered = 0;
-        $ids = DeviceMeta::where('key', self::META_KEY)->pluck('device_id');
+        $ids = DeviceMeta::where('key', self::META_KEY)->pluck('device_id')
+            ->merge(Device::whereIn('room_id', Room::whereNotNull('max_volume')->select('id'))->pluck('id'))
+            ->unique();
 
         foreach (Device::whereIn('id', $ids)->get() as $device) {
             $volume = Volume::getVolume($device->id);

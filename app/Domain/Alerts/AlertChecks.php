@@ -206,7 +206,7 @@ final class AlertChecks
 
         // A deleted device's alerts end with it.
         $ids = Device::pluck('id')->map(fn ($id) => (string) $id)->all();
-        foreach (Alerts::active()->whereIn('kind', ['device.offline', 'listener.down'])->whereNotIn('key', $ids) as $orphan) {
+        foreach (Alerts::active()->whereIn('kind', ['device.offline', 'listener.down', 'device.flapping', 'device.battery_low'])->whereNotIn('key', $ids) as $orphan) {
             Alerts::resolve($orphan->kind, $orphan->key);
         }
     }
@@ -258,6 +258,17 @@ final class AlertChecks
         $key = (string) $device->id;
         $name = $device->device_name;
 
+        // A device that is meant to be off raises nothing, and what it raised before ends.
+        if ($device->expected_offline) {
+            foreach (['device.offline', 'listener.down', 'device.flapping', 'device.battery_low'] as $kind) {
+                Alerts::resolve($kind, $key);
+            }
+
+            return;
+        }
+
+        $this->flapping($device, $key, $name);
+
         $offline = DeviceCache::getState($device->id) === State::Unreachable;
         $this->sustained('device.offline', $key, $offline, $raiseOffline,
             fn () => Alerts::raise('device.offline', $key, 'warning', "{$name} is offline", "{$name} has been unreachable for over {$raiseOffline} minutes.", $device->id),
@@ -268,6 +279,24 @@ final class AlertChecks
         $this->sustained('listener.down', $key, $down, $raiseListener,
             fn () => Alerts::raise('listener.down', $key, 'warning', "{$name}'s listener is down", "No listener has reported for {$name} for over {$raiseListener} minutes, so its state and now playing are not updated.", $device->id),
         );
+    }
+
+    /** device.flapping: unreachable FLAP_LIMIT times in 24 hours. device.battery_low: at or under BATTERY_LOW and not charging. */
+    private function flapping(Device $device, string $key, string $name): void
+    {
+        $flaps = \App\Domain\Device\DeviceStatus::flaps($device->id, now()->subDay());
+        if ($flaps >= \App\Domain\Device\DeviceStatus::FLAP_LIMIT) {
+            Alerts::raise('device.flapping', $key, 'warning', "{$name} keeps dropping", "{$name} became unreachable {$flaps} times in the last 24 hours: check its Wi-Fi or power.", $device->id);
+        } else {
+            Alerts::resolve('device.flapping', $key);
+        }
+
+        $battery = \App\Domain\Device\Cache\Battery::get($device->id);
+        if ($battery && $battery->level <= \App\Domain\Device\DeviceStatus::BATTERY_LOW && !$battery->charging) {
+            Alerts::raise('device.battery_low', $key, 'info', "{$name} is low on battery", "{$name} has {$battery->level}% battery left.", $device->id);
+        } else {
+            Alerts::resolve('device.battery_low', $key);
+        }
     }
 
     /** Raises once `$bad` has held for `$minutes` in a row; resolves once it has been gone for resolve_after_minutes. */

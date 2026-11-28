@@ -82,11 +82,15 @@ Route::get('/', function () {
 });
 
 Route::redirect('/devices/discover', '/settings/devices')->name('devices.discover');
+// Fleet pages before the resource: /devices/events and /devices/matrix are not device ids
+Route::view('/devices/events', 'devices.events')->name('devices.events');
+Route::view('/devices/matrix', 'devices.matrix')->name('devices.matrix');
 Route::resource('devices', DeviceController::class);
 Route::post('/devices/{device}/standby', [DeviceController::class, 'standby'])->name('devices.standby');
 Route::post('/devices/{device}/hidden', [DeviceController::class, 'toggleHidden'])->name('devices.toggle-hidden');
 Route::get('/history', [HistoryController::class, 'index'])->name('history.index');
 Route::get('/stats', [StatsController::class, 'index'])->name('stats.index');
+Route::get('/rooms', fn () => view('rooms.index'))->name('rooms.index');
 Route::get('/multiroom', fn () => view('multiroom.index'))->name('multiroom.index');
 Route::get('/tools', \App\Http\Controllers\ToolsController::class)->name('tools.index'); // the tools hub (docs/frontend/tools-menu.md)
 Route::view('/tools/export', 'tools.export')->name('tools.export'); // music export: the list of exports, Standard and Full (docs/frontend/tools-menu.md)
@@ -151,6 +155,7 @@ Route::delete('/player', [PlayerController::class, 'clear'])->name('player.clear
 Route::get('/party/{token}', \App\Http\Controllers\PartyController::class)->name('party');
 // Tap to play: the page behind a tag's QR code plays its target (docs/api/tags.md)
 Route::get('/t/{uid}', \App\Http\Controllers\TagPageController::class)->name('tags.play');
+Route::get('/devices/{device}/technical', fn (\App\Models\Device $device) => view('devices.technical', ['device' => $device]))->name('devices.technical');
 Route::get('/devices/{device}/settings', fn (\App\Models\Device $device) => view('devices.settings', ['device' => $device]))->name('devices.settings');
 
 Route::get('/dashboard', function () {

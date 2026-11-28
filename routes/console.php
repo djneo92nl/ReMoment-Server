@@ -33,6 +33,9 @@ Schedule::command('playlists:refresh-smart')->daily()->when(fn () => Profile::al
 // Players that stopped reporting (reinstalls, unsigned builds) are hidden, never deleted (docs/api/players.md)
 Schedule::command('players:hide-stale')->dailyAt('04:10')->when(fn () => Profile::allows('devices'));
 Schedule::command('history:prune')->dailyAt('04:20')->when(fn () => Profile::allows('history'));
+// The device event log (docs/architecture/devices-pages.md): a state key that expired without a word is marked unreachable, old rows go.
+Schedule::call(fn () => \App\Domain\Device\DeviceEvents::detectStale())->everyFiveMinutes()->name('device-stale-check');
+Schedule::call(fn () => \App\Domain\Device\DeviceEvents::prune())->dailyAt('04:30')->name('device-events-prune');
 Schedule::command('radio:refresh')->weekly();
 Schedule::command('radio:fix-artwork')->weekly();
 Schedule::call(fn () => \App\Domain\Radio\RadioPlayLog::prune())->daily()->name('radio-plays-prune');

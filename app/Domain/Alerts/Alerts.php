@@ -51,6 +51,9 @@ final class Alerts
 
             $alert->update(['resolved_at' => now(), 'active_key' => null]);
             self::publish($alert);
+            if ($alert->device_id) {
+                \App\Domain\Device\DeviceEvents::record($alert->device_id, 'alert', ['kind' => $kind, 'resolved' => true]);
+            }
 
             return true;
         } catch (\Throwable $e) {
@@ -145,6 +148,9 @@ final class Alerts
 
         self::publish($alert);
         \App\Domain\Push\Push::alert($alert);
+        if ($deviceId) {
+            \App\Domain\Device\DeviceEvents::record($deviceId, 'alert', ['kind' => $kind, 'resolved' => false, 'severity' => $severity]);
+        }
 
         return $alert;
     }

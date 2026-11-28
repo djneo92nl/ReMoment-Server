@@ -121,6 +121,7 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(MultiRoomUpdated::class, UpdateDeviceCache::class);
         Event::listen(MultiRoomUpdated::class, PublishMultiRoomToMqtt::class);
+        Event::listen(DeviceStateChanged::class, \App\Listeners\Device\RecordDeviceEvent::class);
         Event::listen(DeviceStateChanged::class, PublishStateToMqtt::class);
         Event::listen(DeviceStateChanged::class, SyncNowPlayingDataWithState::class);
         Event::listen(DeviceStateChanged::class, SwitchToDefaultSource::class);

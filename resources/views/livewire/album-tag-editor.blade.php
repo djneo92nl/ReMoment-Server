@@ -37,9 +37,9 @@
                 <p class="mt-0.5 text-xs text-gray-500">From MusicBrainz and the Cover Art Archive. Picking one fills the fields above and the cover; nothing is written until you press Save.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <x-text-input size="sm" type="text" wire:model="cueArtist" wire:keydown.enter="lookup" placeholder="Artist" data-test="cue-artist" class="flex-1 min-w-40" />
-                <x-text-input size="sm" type="text" wire:model="cueAlbum" wire:keydown.enter="lookup" placeholder="Album" data-test="cue-album" class="flex-1 min-w-40" />
-                <x-secondary-button size="sm" wire:click="lookup" wire:loading.attr="disabled" wire:target="lookup" data-test="lookup"><i class="fa-solid fa-magnifying-glass mr-2"></i><span wire:loading.remove wire:target="lookup">Search</span><span wire:loading wire:target="lookup">Searching…</span></x-secondary-button>
+                <div class="flex-1 min-w-40"><label class="mb-1 block text-xs font-medium text-gray-500">Artist</label><x-text-input size="sm" type="text" wire:model="cueArtist" wire:keydown.enter="lookup" placeholder="Artist" data-test="cue-artist" class="w-full" /></div>
+                <div class="flex-1 min-w-40"><label class="mb-1 block text-xs font-medium text-gray-500">Album</label><x-text-input size="sm" type="text" wire:model="cueAlbum" wire:keydown.enter="lookup" placeholder="Album" data-test="cue-album" class="w-full" /></div>
+                <x-secondary-button size="sm" class="self-end" wire:click="lookup" wire:loading.attr="disabled" wire:target="lookup" data-test="lookup"><i class="fa-solid fa-magnifying-glass mr-2"></i>Search</x-secondary-button>
             </div>
             @if($suggestions['error'])<p class="text-xs text-red-500">{{ $suggestions['error'] }}</p>@endif
             @if($suggestions['releases'] !== [])
@@ -98,8 +98,7 @@
                 @endif
                 <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 px-4 py-2.5 text-sm text-gray-500 transition hover:border-gray-400 hover:text-gray-700 dark:border-stone-700 dark:hover:border-stone-500 dark:hover:text-gray-300">
                     <i class="fa-solid fa-arrow-up-from-bracket text-xs"></i>
-                    <span wire:loading.remove wire:target="cover">{{ $cover ? 'Pick another picture' : 'Pick a JPEG or PNG' }}</span>
-                    <span wire:loading wire:target="cover">Uploading…</span>
+                    <span>{{ $cover ? 'Pick another picture' : 'Pick a JPEG or PNG' }}</span>
                     <input type="file" wire:model="cover" accept="image/jpeg,image/png" class="sr-only" data-test="album-cover-input">
                 </label>
             </div>
@@ -107,7 +106,7 @@
 
             <div class="space-y-3 border-t border-gray-100 pt-3 dark:border-stone-800">
                 <x-secondary-button size="sm" wire:click="searchCovers" wire:loading.attr="disabled" wire:target="searchCovers" data-test="search-covers">
-                    <i class="fa-solid fa-magnifying-glass mr-2"></i><span wire:loading.remove wire:target="searchCovers">Search for artwork</span><span wire:loading wire:target="searchCovers">Searching…</span>
+                    <i class="fa-solid fa-magnifying-glass mr-2"></i>Search for artwork
                 </x-secondary-button>
                 <span class="ml-2 text-xs text-gray-500">Uses the album and album artist as typed above.</span>
                 @if($coverSearchError)<p class="text-xs text-red-500">{{ $coverSearchError }}</p>@endif

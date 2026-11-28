@@ -82,6 +82,19 @@ final class EntityCatalog
                 'icon' => 'mdi:import', 'expire_after' => self::EXPIRE_AFTER,
             ]);
         }
+        // Health of each device, from the retained status topic the event log publishes (docs/architecture/devices-pages.md).
+        foreach (Device::orderBy('id')->get(['id', 'device_name']) as $device) {
+            $status = ['state_topic' => "remoment/player/{$device->id}/status", 'entity_category' => 'diagnostic'];
+            $add('binary_sensor', "device_{$device->id}_connectivity", $status + [
+                'name' => "{$device->device_name} connected", 'value_template' => "{{ 'OFF' if value_json.state == 'unreachable' else 'ON' }}",
+                'payload_on' => 'ON', 'payload_off' => 'OFF', 'device_class' => 'connectivity',
+            ]);
+            $add('sensor', "device_{$device->id}_problem", $status + [
+                'name' => "{$device->device_name} problem", 'value_template' => "{{ value_json.problem.code if value_json.problem else 'none' }}",
+                'json_attributes_topic' => "remoment/player/{$device->id}/status", 'json_attributes_template' => '{{ {"message": (value_json.problem.message if value_json.problem else none), "uptime_h24": value_json.uptime_h24, "flaps_24h": value_json.flaps_24h, "listener": value_json.listener} | tojson }}',
+                'icon' => 'mdi:alert-circle-outline',
+            ]);
+        }
         // The opt-in command path: one button per scene (CommandHandler). Switched off, the buttons are not listed and so are removed.
         if (HomeAssistant::commandsActive()) {
             foreach (Scene::orderBy('id')->get(['id', 'name', 'icon']) as $scene) {

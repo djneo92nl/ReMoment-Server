@@ -32,6 +32,23 @@ final class DeviceCache
         }
     }
 
+    /** Whether a state is cached at all (getState() answers unreachable for an expired key too). */
+    public static function hasState(int $deviceId): bool
+    {
+        return Cache::has(self::stateKey($deviceId));
+    }
+
+    /** Unreachable without touching last_seen: for a device whose state key expired without a word. */
+    public static function markUnreachable(int $deviceId): void
+    {
+        $previous = Cache::get(self::stateKey($deviceId));
+        Cache::put(self::stateKey($deviceId), State::Unreachable->value, self::TTL);
+
+        if ($previous !== State::Unreachable->value) {
+            DeviceStateChanged::dispatch($deviceId, State::Unreachable, $previous ? State::tryFrom($previous) : null);
+        }
+    }
+
     public static function forgetNowPlaying(int $deviceId)
     {
         Cache::forget(self::nowPlayingKey($deviceId));

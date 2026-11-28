@@ -22,6 +22,24 @@ class AdminDeviceController extends Controller
         return response()->json(['data' => DeviceAdmin::models()]);
     }
 
+    /** The whole device setup as one JSON (devices, meta, links, rooms) to move to another server. No state, no secrets beyond what `device_meta` holds (a pairing key is replaced). */
+    public function export(): JsonResponse
+    {
+        $secret = fn (string $key) => (bool) preg_match('/pass|secret|token|psk|key/i', $key);
+
+        return response()->json(['data' => [
+            'exported_at' => now()->toIso8601String(),
+            'rooms' => \App\Models\Room::orderBy('id')->get(['id', 'name', 'icon', 'max_volume'])->toArray(),
+            'devices' => Device::with('meta')->orderBy('id')->get()->map(fn (Device $d) => [
+                'id' => $d->id, 'device_name' => $d->device_name, 'device_brand_name' => $d->device_brand_name, 'device_product_type' => $d->device_product_type,
+                'device_driver' => $d->device_driver, 'ip_address' => $d->ip_address, 'uuid' => $d->uuid, 'hidden' => (bool) $d->hidden,
+                'expected_offline' => (bool) $d->expected_offline, 'room_id' => $d->room_id,
+                'meta' => $d->meta->mapWithKeys(fn ($m) => [$m->key => $secret($m->key) ? '[redacted]' : $m->value])->all(),
+            ])->values(),
+            'links' => \App\Models\DeviceLink::all(['device_id', 'host_device_id', 'kind', 'via', 'meta'])->toArray(),
+        ]]);
+    }
+
     /** Every device, hidden ones too (`GET /api/devices` is the list for pickers). */
     public function index(): JsonResponse
     {
@@ -61,11 +79,12 @@ class AdminDeviceController extends Controller
             'device_name' => ['sometimes', 'string', 'max:255'],
             'ip_address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'hidden' => ['sometimes', 'boolean'],
+            'expected_offline' => ['sometimes', 'boolean'],
             'device_brand_name' => ['required_with:device_product_type', 'string', 'max:255'],
             'device_product_type' => ['required_with:device_brand_name', 'string', 'max:255'],
         ]);
 
-        $attributes = array_intersect_key($data, array_flip(['device_name', 'ip_address', 'hidden']));
+        $attributes = array_intersect_key($data, array_flip(['device_name', 'ip_address', 'hidden', 'expected_offline']));
 
         if (isset($data['device_brand_name'])) {
             $model = DeviceAdmin::attributesFor($data['device_brand_name'], $data['device_product_type']);
@@ -94,7 +113,7 @@ class AdminDeviceController extends Controller
     /** @return array<string, mixed> the list shape of `GET /api/devices` plus `hidden` */
     private function payload(Device $device): array
     {
-        return (new DeviceListResource($device))->resolve() + ['hidden' => (bool) $device->hidden];
+        return (new DeviceListResource($device))->resolve() + ['hidden' => (bool) $device->hidden, 'expected_offline' => (bool) $device->expected_offline];
     }
 
     private function unknownProduct(): JsonResponse

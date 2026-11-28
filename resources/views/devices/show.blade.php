@@ -16,6 +16,7 @@
                     @if(array_intersect(auth()->check() ? \App\Livewire\DeviceSettings::SECTIONS : array_diff(\App\Livewire\DeviceSettings::SECTIONS, \App\Livewire\DeviceSettings::ADMIN_SECTIONS), $capabilities))
                         <x-menu.item icon="gear" onclick="window.location='{{ route('devices.settings', $device) }}'">Settings</x-menu.item>
                     @endif
+                    <x-menu.item icon="microchip" onclick="window.location='{{ route('devices.technical', $device) }}'">Technical</x-menu.item>
                     <x-menu.item icon="pen-to-square" onclick="window.location='{{ route('devices.edit', $device) }}'">Edit</x-menu.item>
                     <form method="POST" action="{{ route('devices.toggle-hidden', $device) }}">
                         @csrf
@@ -126,6 +127,8 @@
                         <x-detail-row label="Last seen">{{ $device->last_seen ? $device->last_seen->diffForHumans() : 'Never' }}</x-detail-row>
                         <x-detail-row label="MQTT topic" mono>{{ $mqttTopic }}</x-detail-row>
                     </dl>
+
+                    <p class="mt-4"><a href="{{ route('devices.technical', $device) }}" class="text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">Technical page: health, timeline, API &rarr;</a></p>
 
                     <details class="mt-4 group">
                         <summary class="cursor-pointer select-none text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">More details</summary>

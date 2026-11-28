@@ -40,6 +40,9 @@ Device and library tools do not re-implement anything: `ApiBridge` dispatches an
 | `spotify_stream` | the Spotify stream's address and receiver name; with `device_id` start it on that device (`stream_url`) |
 | `multiroom` | get, join, leave |
 | `multiroom_presets` | multiroom presets (open): `list`, `create` (`name`, `device_ids` ≥ 2, the first is the host), `update`, `delete`, `activate` (who joined, who failed); see `docs/api/multiroom-presets.md` |
+| `rooms` | rooms (open): `list`, `create` (`name`, `icon`, `max_volume`, `device_ids`), `update` (also `no_max_volume`, `sort_order`; `device_ids` replaces the devices), `delete`, `volume` (`id`, `volume`), `pause` (`id`); see `docs/api/rooms.md` |
+| `device_diagnostics` | health and technical state (open): `health` (the fleet), `status`, `events` (`kinds`, `since`, `limit`, `cursor`), `capabilities` (each with the reason); with the admin token also `diagnostics`, `diagnose` (the reachability ladder), `restart_listener`, `refresh`, `rediscover`; see `docs/api/devices-technical.md` |
+| `device_features` | the feature catalogue (open): `list` (`group`), `read` (`key`), `invoke` (`key`, `params`); a `dangerous` feature and the admin actions `scan`, `console` (one GET to the device), `make_custom` need the admin token; see `docs/api/device-features.md` |
 | `manage_devices` | **ADMIN**: add, change and remove devices and the discovery inbox: `models`, `list`, `add`, `update`, `remove` (`confirm`), `found`, `scan` (queued, poll `found`), `add_found`, `add_all_found`, `ignore_found`, `restore_found`; see `docs/api/admin-devices.md` |
 | `admin_tokens` | **ADMIN**: the app sign-ins: `list` (never a hash), `revoke` (`confirm`), `revoke_all` (`confirm`, `keep_current`); see `docs/api/admin-tokens.md` |
 | `analysis_status` | **ADMIN**: audio analysis (full profile): `status`, `problems` (`stage`), `run`, `analyse` (`file_id`), `retry` (`file_id`, `stage`); see `docs/api/admin-analysis.md` |

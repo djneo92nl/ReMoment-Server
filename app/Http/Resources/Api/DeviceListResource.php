@@ -23,10 +23,13 @@ class DeviceListResource extends JsonResource
             'state' => $this->state?->value,
             'last_seen' => $this->last_seen,
             'capabilities' => DeviceCapabilities::for($this->resource),
+            'room' => $this->room ? ['id' => $this->room->id, 'name' => $this->room->name] : null,
             'volume_limit' => VolumeLimits::capFor($this->resource),
             'battery' => Battery::get($this->id)?->toArray(),
             'multiroom' => MultiRoom::get($this->id)?->resolve($this->resource),
             'mqtt_topic' => "remoment/player/{$this->id}",
+            // ?include=status adds the health of each device (docs/api/devices-technical.md); the default shape is unchanged
+            'status' => $this->when($request->query('include') === 'status', fn () => \App\Domain\Device\DeviceStatus::for($this->resource)),
         ];
     }
 }

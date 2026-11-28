@@ -73,6 +73,12 @@ final class Capabilities
         'stream_url' => PlayStreamUrlInterface::class,
     ];
 
+    /** Every capability that has a driver contract, in the canonical order. @return string[] */
+    public static function names(): array
+    {
+        return array_keys(self::MAP);
+    }
+
     /** The driver contract behind a capability, null for an unknown one (or a dynamic one like source_controls). */
     public static function contractFor(string $capability): ?string
     {

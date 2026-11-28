@@ -92,6 +92,41 @@ class AdminAreasMcpTest extends TestCase
         $this->assertSame(0, MultiroomPreset::count());
     }
 
+    public function test_rooms(): void
+    {
+        $a = Device::factory()->create(['device_name' => 'Hob']);
+
+        ReMomentServer::tool(Tools\Rooms::class, ['action' => 'create', 'name' => 'Kitchen', 'max_volume' => 40, 'device_ids' => [$a->id]])->assertOk()->assertSee('Kitchen');
+        $room = \App\Models\Room::firstOrFail();
+        $this->assertSame($room->id, $a->fresh()->room_id);
+        ReMomentServer::tool(Tools\Rooms::class, ['action' => 'list'])->assertOk()->assertSee('Hob');
+        ReMomentServer::tool(Tools\Rooms::class, ['action' => 'update', 'id' => $room->id, 'no_max_volume' => true])->assertOk();
+        $this->assertNull($room->fresh()->max_volume);
+        ReMomentServer::tool(Tools\Rooms::class, ['action' => 'pause', 'id' => $room->id])->assertOk()->assertSee('paused');
+        ReMomentServer::tool(Tools\Rooms::class, ['action' => 'delete'])->assertHasErrors(['needs id']);
+        ReMomentServer::tool(Tools\Rooms::class, ['action' => 'delete', 'id' => $room->id])->assertOk();
+        $this->assertNull($a->fresh()->room_id);
+    }
+
+    public function test_device_diagnostics_and_features(): void
+    {
+        $device = Device::factory()->inState(\App\Domain\Device\State::Playing)->create(['device_name' => 'Hob']);
+
+        // Open actions need no token.
+        ReMomentServer::tool(Tools\DeviceDiagnostics::class, ['action' => 'health'])->assertOk()->assertSee('counts');
+        ReMomentServer::tool(Tools\DeviceDiagnostics::class, ['action' => 'status', 'device_id' => $device->id])->assertOk()->assertSee('uptime');
+        ReMomentServer::tool(Tools\DeviceDiagnostics::class, ['action' => 'status'])->assertHasErrors(['needs device_id']);
+        ReMomentServer::tool(Tools\DeviceDiagnostics::class, ['action' => 'capabilities', 'device_id' => $device->id])->assertOk()->assertSee('media_controls');
+        ReMomentServer::tool(Tools\DeviceDiagnostics::class, ['action' => 'diagnose', 'device_id' => $device->id])->assertHasErrors(['unauthenticated']);
+        ReMomentServer::tool(Tools\DeviceFeatures::class, ['action' => 'list', 'device_id' => $device->id])->assertOk()->assertSee('std.volume');
+        ReMomentServer::tool(Tools\DeviceFeatures::class, ['action' => 'invoke', 'device_id' => $device->id])->assertHasErrors(['needs key']);
+        ReMomentServer::tool(Tools\DeviceFeatures::class, ['action' => 'invoke', 'device_id' => $device->id, 'key' => 'std.volume', 'params' => ['value' => 20]])->assertOk()->assertSee('ok');
+
+        $this->asAdmin();
+        ReMomentServer::tool(Tools\DeviceDiagnostics::class, ['action' => 'restart_listener', 'device_id' => $device->id])->assertOk();
+        ReMomentServer::tool(Tools\DeviceFeatures::class, ['action' => 'make_custom', 'device_id' => $device->id, 'label' => 'Probe', 'kind' => 'readonly', 'read' => ['path' => '/x']])->assertOk()->assertSee('custom.probe');
+    }
+
     public function test_radio_stations(): void
     {
         $this->asAdmin();
