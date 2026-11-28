@@ -1,0 +1,208 @@
+# BeoSound Moment: the tablet's API features in the ASE driver (plan)
+
+Status: **plan, nothing built (2026-11-29).** Goal: everything the Moment's own tablet app (the "Jukebox", `com.bang_olufsen.beomoment` 2.2.2.3900) does against the speaker, done by the ASE driver, so a Moment with a dead tablet is fully usable from ReMoment. Every new feature is **gated to the BeoSound Moment** first and opened per model only after it is tried on that model (Essence Mk2, M3, M5, V1, converter).
+
+Source of the gap list: the decompiled tablet app (`bnrc/` = its BeoNetRemote client) compared with `app/Integrations/BangOlufsen/Ase`, cross-checked with the Moment's `ase:map` (`storage/app/ase-maps/192.168.1.29-beosound-moment-soundheart.json`, fw 2.2.22636). Bodies below come from the app's request code; **none of the writes is verified on hardware** unless marked.
+
+## What the tablet does that the driver does not
+
+| # | Area | API (Moment) | Tablet code | Driver today |
+|---|---|---|---|---|
+| 1 | Jump to a queue item | `POST BeoZone/Zone/PlayQueue/PlayPointer` `{"playPointer":{"playQueueItemId":"…"}}` | `PlayPointerResource` | – |
+| 2 | Seek | same, `{"playPointer":{"playQueueItemId":"…","position":N}}` | `buildModifySeekPositionRequest` | – (docs say "no seek on ASE") |
+| 3 | Shuffle / repeat as a state | `PUT` on the queue's `/relation/modify`, `{"random":"off\|random"}`, `{"repeat":"off\|repeatCurrentItem\|repeatAll"}`; current values are in `GET PlayQueue` (`random`, `repeat`) | `PlayQueue.buildModify{Random,Repeat}Request` | toggles only (`List/Shuffle`, `List/Repeat`), and the Moment's `List` has **no** features |
+| 4 | Insert before/after an item, move | item links `/relation/insert`, `/relation/move` (`?movebeforeid={id}`, empty POST) | `PlayQueueItem` | own `?id=` insert/move (works, unverified on Moment) |
+| 5 | Deezer Flow like/dislike | item link `/relation/vote`, templated `voteaction=up\|down`, empty PUT | `buildVoteRequest` | – |
+| 6 | Browse the speaker's content | `BeoContent/music/{deezerProfile,dlnaProfile,moodWheelProfile}`, `BeoContent/radio/netRadioProfile/favoriteList`, paged (`offset`, `count`, `total`, `revision`), followed by `_links` relations (`/relation/album`, `/relation/track`, `/relation/playlist`, `/relation/genre`, `/relation/station/themed`, `/relation/moodwheelitem`, `/relation/subitems`, …) | `content/profiles/*` | – (only `playDeezerTrack/Playlist` by id, unused) |
+| 7 | Play any content item | `POST BeoZone/Zone/PlayQueue[?instantplay]` `{"playQueueItem":{…}}`; the queue's `_capabilities.supportedItems` lists what the Moment accepts: `track`/`album`/`artist`/`playList` (`dlna`, `deezer`), `station` (`deezer`, `tuneIn`), `favoriteList` (`netRadio`), `favoriteListStation`, `moodWheelItem` | `PlayQueueItem.from(content)` | track/playlist by id only |
+| 8 | Streaming accounts on the speaker | `BeoDevice/credentials/credential` create (`?sessionId=`), modify, delete; services on the Moment: `deezer`, `tuneIn`, `spotify`, `beoCloud` | `CredentialsProfile` | – (`ApiMapper` treats it as opaque) |
+| 9 | Encrypted secrets | `POST BeoSecurity/Sessions` `{"publicKey":"<PEM>"}` → `{sessionId, sessionKeyAndIv}` | `Certificate`, `Sessions` | – |
+| 10 | Join Wi-Fi with a passphrase | `wireless/networks` create needs a `BeoSecurity` session (see `ase-api-map.md`) | `NetworkSettingsProfile` | `joinWifi()` sends the passphrase in clear to `wireless`, unverified |
+| 11 | Default (start-up) volume | `PUT BeoZone/Zone/Sound/Volume/Speaker/DefaultLevel` | `VolumeDefaultLevelResource` | – (has `Range`) |
+| 12 | DLNA server the speaker uses | `BeoDevice/dlnaSettings` (server list, `selected`, `expertMode`, `browseForArtistImages`); `BeoDevice/harvestSettings` (`action: harvest\|none`) | `DlnaSettingsProfile`, `HarvestSettingsProfile` | – |
+| 13 | Regional | `BeoDevice/regionalSettings/{country,region,language,dateTimeMode}` (+ `dateTime`, `timeZone`, `daylightSaving` in the app) | `RegionalSettingsProfile` | – |
+| 14 | Power timeouts | `BeoDevice/powerManagement/{idleTimeout,playTimeout}` | `PowerManagementProfile` | standby, sleep timer only |
+| 15 | Line-in sensitivity | `BeoDevice/lineInSettings` (`high\|medium\|low\|disabled`) | `LineInSettingsProfile` | – |
+| 16 | Net radio buffer | `BeoZone/Zone/Sound/BufferSetup` (read) | `BufferSetupResource` | – |
+| 17 | Linked products | `PUT BeoZone/System/Products/{jid}` `{"products":{borrowSource, borrowPriority, irReroute, integrate}}`, `DELETE` | `SystemProduct` | read only (converter borrow is done by hand, see `ase-api-map.md`) |
+| 18 | Association (controller ↔ speaker) | `BeoDevice/association/weak` list/create `{"associated":…}`/delete | `AssociationProfile` | – |
+| 19 | Software update | `BeoDevice/softwareUpdate/{mode,state}` | `SoftwareUpdateProfile` | – |
+| 20 | Terms, logs, modules, factory reset | `termsAndConditions/acknowledgement`, `logReporting/*`, `modulesInformation`, `factoryReset/{configurationState,factoryReset}` | the matching profiles | – |
+| 21 | Notifications | `PLAY_QUEUE_CHANGED`, `CONTENT_*_CHANGED`, `CREDENTIAL_CHANGED`, `HARVEST_PROGRESS_INFORMATION`, `SOFTWARE_UPDATE_STATE`, `SYSTEM_PRODUCT_CHANGED`, `STREAMING_STATUS`, … | `BnrNotification` | listener handles `SOURCE`, `VOLUME`, `PROGRESS_INFORMATION`, `NOW_PLAYING_*` |
+
+Not on the Moment (absent from its map), so out of this plan's Moment scope but kept for the other-model phase: headphone volume (range `0/0`), `BeoZone/System/Settings` (network delay), `remoteControlPairing`, the video `CommandsApi` keys (`Cursor/*`, `Menu/*`, colour keys: those belong to `RemoteControlInterface`, see `tv-devices.md`).
+
+On the Moment but not used by the tablet, so not in scope: `BeoHome/trigger/{timerList,triggerSequenceList}`, `BeoZone/Zone/Light`.
+
+## Gating
+
+Every capability below is implemented in the shared ASE `MusicPlayerDriver` (one class for all ASE models), so without a gate it would show up on every ASE device. The gate reuses `HardwareFeatures`, which `DeviceCapabilities::for()` already applies.
+
+1. **Model list in `config/devices.php`:** a new key `ase_features`, a list of feature keys verified on that model.
+
+   ```php
+   'BeoSound Moment' => [
+       // ...
+       'ase_features' => ['queue_jump', 'seek', 'shuffle', 'repeat', 'vote', 'device_content',
+                          'streaming_accounts', 'default_volume', 'device_media_server', ...],
+   ],
+   ```
+
+2. **`HardwareFeatures`:** `REQUIRES` gets entries of a new form, `'seek' => ['ase_features', 'seek', 'contains']`, so `has()` checks list membership. The check applies only to ASE drivers (`is_a($device->device_driver, Ase\MusicPlayerDriver::class, true)` and the video driver). Otherwise Sonos and Spotify would lose `seek`, `shuffle` and `repeat`. A test covers that: Sonos and Spotify keep their capabilities.
+3. **Per-device override for testing other models**, so no config edit or deploy is needed. Add `php artisan ase:feature {device} {feature} --on|--off|--reset`, an admin command that writes `device_meta` key `ase_features_override` (JSON `{feature: bool}`). `HardwareFeatures` reads the override before the model list. The device page and `GET /api/devices/{id}` show `ase_features_override` so a test state is never invisible. Overrides are for the device lab. A feature goes into the model list only once it has been verified.
+4. **Driver-side guard as well:** each new connector method starts with `AseFeatureGate::assert($this->device, 'seek')`, which throws `UnsupportedOperationException` (and so the API answers `422 unsupported`). This covers paths that skip `DeviceCapabilities` (MCP, scenes, the feature engine's PHP features).
+
+Model names are matched on `device_product_type` as today (`BEOSOUND_MOMENT_SOUNDHEART` → "BeoSound Moment").
+
+## Design per area
+
+### A. Queue position, seek, shuffle, repeat, vote (#1–5)
+
+New connector `Connectors/PlayPointerControls` plus additions to `PlayQueueControls`:
+
+- `QueueJumpInterface::skipToQueuePosition(int $position)`: read the queue (`offset`/`count` as `getUpNext()` does), take the item at that position and `POST PlayQueue/PlayPointer {"playPointer":{"playQueueItemId": id}}`.
+- `SeekInterface::seek(int $seconds)`: `POST PlayPointer {"playPointer":{"playQueueItemId": <current playNowId>, "position": seconds}}`. The unit is assumed to be seconds (the app passes an `int` from its progress bar). Verify it: milliseconds is possible.
+- `ShuffleInterface` / `RepeatInterface`: `PUT` on the PlayQueue's `/relation/modify` with `{"random": …}` / `{"repeat": …}`. `RepeatMode::One` maps to `repeatCurrentItem` and `All` to `repeatAll`. Follow the link rather than hard-coding the path: the Moment's map only shows `/relation/playpointer` on the empty queue, so the modify link may appear only while something plays.
+- **Modes in the listener:** on `PLAY_QUEUE_CHANGED` (and once at connect) `GET PlayQueue?offset=0&count=1` and fire `PlaybackModesUpdated` with `shuffle = random !== 'off'` and `repeat` mapped back. This replaces "ASE has no known way to read the current state" in `device-drivers.md` (for gated models).
+- **Vote:** a new contract `VoteInterface { vote(VoteDirection $up): void; canVote(): bool }` with capability `vote`. It is not `LikeInterface`: a Deezer Flow vote steers the radio, it does not save to a library. The current queue item's `/relation/vote` link is used, so `canVote()` is false (and the API answers `422`) when the playing item has no vote link. The UI shows thumbs only while `now_playing` says the item is votable. The listener adds `now_playing.votable` from the current item's links.
+- Item insert and move: switch `playNext()` and `moveInQueue()` to the item's own `/relation/insert` and `/relation/move` links when present, and keep the `?id=` form as the fallback. No new capability.
+
+### B. Content on the speaker (#6, #7, #21 content notifications)
+
+The Moment holds its own catalogue: Deezer (with the account on the speaker), its harvested copy of a DLNA server, the mood wheel (Gracenote moods matched against that DLNA library) and net radio favourites. This is **device-hosted browsing**. It is not the server-side `BrowsesExternalCatalogue` (Spotify): results are only playable on this speaker, and nothing is imported into the library.
+
+- New contract `DeviceContentInterface`, capability `device_content`:
+
+  ```php
+  interface DeviceContentInterface
+  {
+      /** @return list<ContentNode> the root profiles: deezer, dlna, moodWheel, netRadio (only those the device lists) */
+      public function contentRoots(): array;
+
+      /** One page of a node's children, by an opaque node id (the device path relative to BeoContent/). */
+      public function contentChildren(string $nodeId, int $offset = 0, int $count = 50): ContentPage;
+
+      /** Play a node: instant replaces the queue, otherwise appends. */
+      public function playContent(string $nodeId, bool $instant = true): void;
+  }
+  ```
+
+  `ContentNode`: `id`, `kind` (`profile|list|artist|album|track|playlist|genre|station|mood|favoriteList`), `title`, `subtitle`, `image` (proxied, see CLAUDE.md artwork rule), `playable`, `browsable`, `service` (`deezer|dlna|moodWheel|netRadio|tuneIn`). `ContentPage`: `items`, `offset`, `total`, `revision`.
+- Implementation `Ase\Services\ContentBrowser`: walks `_links` relations generically. The node id is the device path, validated to stay under `BeoContent/` (no host, no `..`), like the feature engine's `http_json` rule. Playing builds the `playQueueItem` from the node's own JSON, using the shape the queue's `supportedItems` names. The app sends the content object it browsed (`PlayQueueItem.from(content)`), so the first thing to capture is one real `playQueueItem` per kind (see the probe list).
+- Paging: `offset`/`count` as the device gives them; `revision` is passed through so a client can drop a stale page. `CONTENT_*_CHANGED` notifications become a `DeviceContentChanged` event (MQTT `/content_changed`) and invalidate a short cache (60 s per node, Redis, `device:{id}:content:{hash}`).
+- Mood wheel: root `moodWheel` lists the moods (`ring`, `mood.name`, Gracenote id). Playing a mood is `playContent()` on the mood node (`moodWheelItem` is a supported queue item). Every mood is empty until a DLNA server is selected and harvested (#12), so section D is a prerequisite for the mood wheel to work.
+- REST (open like the other controls): `GET /api/devices/{id}/content`, `GET /api/devices/{id}/content/children?node=&offset=&count=`, `POST /api/devices/{id}/content/play {node, instant}`. MCP: extend the device tools with a `device_content` action. Web: a "On this speaker" browser on the device page (read `DESIGN.md` first).
+- Relation to `streaming-services.md`: once probe 2 there (a `deezer` queue item plays with an account) passes on the Moment, its `deezer_playback` capability can be listed for the Moment through the same `ase_features` gate. Browsing Deezer through the speaker needs no server-side Deezer client.
+
+### C. Streaming accounts and secure sessions (#8, #9, #10)
+
+- `Ase\Security\SecureSession`, a port of the app's `Certificate` + `Sessions`:
+  1. Generate an RSA-1024 keypair (as the app does; do not raise the key size before checking the device accepts it).
+  2. `POST BeoSecurity/Sessions {"publicKey": "-----BEGIN PUBLIC KEY-----\n<base64 DER>-----END PUBLIC KEY-----\n"}` returns `{sessionId, sessionKeyAndIv}`.
+  3. RSA-decrypt `base64(sessionKeyAndIv)` with OAEP (SHA-1, MGF1); bytes 0–15 are the AES-128 key and 16–31 the IV.
+  4. Encrypt the secret with AES-128-CBC + PKCS#5 and base64 it (the app uses Android `Base64.DEFAULT`, i.e. with line breaks: check whether the device accepts unwrapped base64).
+  5. One session per write; keys are never stored or logged. Use `phpseclib` or `openssl_*` (OAEP SHA-1 is OpenSSL's default `OPENSSL_PKCS1_OAEP_PADDING`).
+- New contract `StreamingAccountsInterface`, capability `streaming_accounts`, **admin token** (like the network endpoints: a wrong write locks the speaker out of its service):
+  - `streamingAccounts(): list<StreamingAccount>` gives `service`, `username`, `id`, `editable`; no secret is ever returned.
+  - `setStreamingAccount(string $service, string $username, string $password)`: create (`POST credential?sessionId=`) or modify (`PUT <account modify link>?sessionId=`) with `{"account":{"service", "username", "password": <encrypted>}}`. The field name for the encrypted value is to verify: the app's `Account` model names it; capture it before building.
+  - `removeStreamingAccount(string $service)`: `DELETE` on the account's delete link.
+  - The services offered are those the device lists under `credentials` (`deezer`, `tuneIn`, `spotify`, `beoCloud` on the Moment). `spotify` and `beoCloud` are listed but the tablet never sets them: leave them out until someone checks what they do.
+- `CREDENTIAL_CHANGED` refreshes the account list (event + MQTT).
+- Wi-Fi (#10): `joinWifi()` with a passphrase goes through `SecureSession` and the `wireless/networks` create link, as the app's `NetworkSettingsProfile` does; without a passphrase it stays as it is. This sits behind `ase_features` key `secure_wifi` and is not a new capability.
+- `ApiMapper` keeps treating `credentials` and `Sessions` as opaque. `config/features.php` already denies them in the feature engine.
+
+### D. The speaker's DLNA server (#12)
+
+Selecting ReMoment's own DLNA server (`dlna-server.md`) on the Moment makes the Moment harvest the ReMoment library, which in turn fills the mood wheel and the `dlnaProfile` browse lists.
+
+- Contract `DeviceMediaServerInterface`, capability `device_media_server` (admin token: selecting starts a full library harvest on the speaker and on the server):
+  - `mediaServers(): list<{id, name, available, selected}>`, plus `expertMode` and `browseForArtistImages`.
+  - `selectMediaServer(string $id, bool $selected)`: `PUT` the server entry's modify link `{"dlnaSettings":{"selected":…}}`.
+  - `harvest(string $service)`: `PUT harvestSettings {"harvestSettings":{"action":"harvest"}}` (body from the app; per service).
+- `HARVEST_PROGRESS_INFORMATION` becomes a progress event (task tray, see `frontend/` task tray) and MQTT.
+- Web: "Use ReMoment's library on this speaker" button that picks the server whose UDN matches ReMoment's own DLNA server.
+
+### E. Settings (#11, #13–#16)
+
+These are platform-neutral enough to be contracts, and fit `docs/api/device-settings.md`:
+
+| Capability | Contract | Moment endpoints |
+|---|---|---|
+| `default_volume` | `DefaultVolumeInterface { getDefaultVolume(): VolumeSetting; setDefaultVolume(int) }` (range from `Speaker/Range`; the Moment is 20–50) | `Volume/Speaker/DefaultLevel` |
+| `regional_settings` | `RegionalSettingsInterface` (country, region, language, time zone, date/time mode; `values` from `_capabilities`) | `regionalSettings/*` |
+| `power_timeouts` | `PowerTimeoutsInterface` (idle timeout, play timeout; ranges from the device) | `powerManagement/{idleTimeout,playTimeout}` |
+| `line_in_sensitivity` | `LineInSensitivityInterface` (`high\|medium\|low\|disabled`) | `lineInSettings` |
+
+Each write reads back, as the existing settings do. Readable-only `BufferSetup` goes in the feature catalogue (F), not a contract.
+
+### F. Device-specific extras through the feature catalogue (#16–#20)
+
+These are ASE-only and rarely used, so they get no contracts and no endpoints. The ASE driver implements `ExposesFeaturesInterface` (the "PHP" layer of `device-features.md`, its first user) for the ones that need logic, and leaves plain fields to `AseIntrospector`:
+
+| Feature key | Kind | Risk |
+|---|---|---|
+| `ase.linked_products` (borrow source + priority, IR reroute, integrate, remove) | action per product jid | `changes_state`; remove is `dangerous` |
+| `ase.association` (list, add, remove associated JIDs) | action | `dangerous` |
+| `ase.software_update` (mode; state = check/start) | select + action | `dangerous` |
+| `ase.terms_acknowledgement` | action | `changes_state` |
+| `ase.log_reporting` (automatic, debug, manual report) | toggles + action | `changes_state` |
+| `ase.modules_information` | read | – |
+| `ase.buffer_setup` | read | – |
+| `ase.factory_reset` (configurationState, factoryReset) | action | `dangerous`, admin + confirm |
+
+The `ExposesFeaturesInterface::features()` result is filtered through the same gate (`ase_features` keys `linked_products`, `association`, …), so the descriptors exist only on gated models.
+
+### G. Listener
+
+`Services/DeviceListener` adds the following, each ignored on an ungated model:
+
+| Notification | Becomes |
+|---|---|
+| `PLAY_QUEUE_CHANGED` | re-read queue modes (A), refresh up-next cache |
+| `CONTENT_DEEZER_CHANGED`, `CONTENT_DLNA_CHANGED`, `CONTENT_MOODWHEELITEM_CHANGED`, `CONTENT_NETRADIO_FAVORITELIST_CHANGED` | `DeviceContentChanged` |
+| `CREDENTIAL_CHANGED` | `StreamingAccountsChanged` |
+| `HARVEST_PROGRESS_INFORMATION` | `DeviceHarvestProgress` |
+| `SOFTWARE_UPDATE_STATE`, `SOFTWARE_UPDATE_MODE_CHANGED` | log + feature cache refresh |
+| `SYSTEM_PRODUCT_CHANGED`, `SOURCE_LIST_CHANGED` | refresh sources / linked products |
+| `STREAMING_STATUS` | log first; meaning unknown |
+
+Record a raw sample of each in this doc the first time it is seen (`curl -N http://{ip}:8080/BeoNotify/Notifications`).
+
+## Phases
+
+0. **Probe (read-only plus single deliberate writes, on the Moment).** Re-run `ase:map` while something plays, to see the PlayQueue item links (`/relation/modify`, `/relation/vote`, `/relation/move`, `/relation/insert`). Capture one `playQueueItem` per kind from a browse result. Test one PlayPointer jump and one seek (seconds or ms). Do one `random` and one `repeat` PUT. Do one `BeoSecurity/Sessions` POST (no credential write). Record the results here. Build nothing that depends on an unanswered item.
+1. **Gate infrastructure:** `ase_features`, the `contains` rule in `HardwareFeatures`, `ase:feature` override command, `AseFeatureGate`, and tests (Moment gets them, Essence does not, Sonos/Spotify unaffected, override wins, unknown key rejected).
+2. **A: queue jump, seek, shuffle/repeat (+ listener modes), vote, link-based insert/move.** These are the biggest everyday wins and need no new UI beyond enabling existing controls.
+3. **B: device content** (contract, browser, REST, MCP, web browser, notifications).
+4. **C: secure session and streaming accounts,** then secure Wi-Fi.
+5. **D: DLNA server selection and harvest** (and then re-test the mood wheel from B).
+6. **E: settings contracts.**
+7. **F: feature catalogue extras.**
+8. **Other models:** for each of Essence Mk2, M3 (`CA17`), M5 (`CA16`), V1 and the converter, `ase:feature {id} {key} --on` one feature at a time, run its test steps, then add it to that model's `ase_features` and record it in the matrix below.
+
+Each phase ships with its docs (`docs/api/device-settings.md` or a new `docs/api/device-content.md`, `openapi.yaml` capabilities enum and endpoints, `docs/api/mcp.md`, `device-drivers.md` ASE section, `ase-api-map.md`), Pint, and tests using a fake `HttpConnector` with bodies taken from the recorded maps. Nothing in the tests talks to a device.
+
+## Test matrix (fill in as verified)
+
+Expectations come from the recorded maps; "?" = not mapped or unknown.
+
+| Feature key | Moment | Essence Mk2 | M3 | M5 | V1 | Converter |
+|---|---|---|---|---|---|---|
+| `queue_jump`, `seek` | expected (PlayPointer in map) | ? (PlayQueue present) | ? | ? | no (`PlayQueue` 500) | no (501) |
+| `shuffle`, `repeat` | expected (`random`/`repeat` in PlayQueue) | ? (has `List` toggles) | ? | ? | no | no |
+| `vote` | Deezer Flow only | ? | ? | ? | no | no |
+| `device_content` | expected (deezer, dlna, moodWheel, netRadio) | ? deezer + netRadio | ? | ? (tuneIn) | dvb/stb only, out of scope | no |
+| `streaming_accounts` | deezer, tuneIn (+ spotify, beoCloud listed) | ? deezer | ? | tuneIn_account | no credentials | no |
+| `secure_wifi` | ? (wired-only Moment in the lab) | ? | ? | ? | no (read-only network) | ? |
+| `device_media_server` | expected | ? | ? | ? | no | no |
+| `default_volume` | expected | ? | ? | ? | no | no |
+| `regional_settings`, `power_timeouts`, `line_in_sensitivity` | expected | ? | ? | ? | regional read-only | ? |
+| F extras | expected | ? | ? | ? | partly | partly |
+
+## Open questions
+
+- Seek unit (s vs ms) and whether PlayPointer needs `playQueueItemId` on a seek or takes the current item.
+- The encrypted-password field name and base64 line wrapping in the credential body.
+- Whether `PlayQueue`'s `/relation/modify` exists on the Moment while playing (the map only saw an empty queue).
+- What `spotify` and `beoCloud` credentials do on the Moment, and whether the Moment still reaches Deezer's and TuneIn's back ends at all in 2026: browsing may fail at the service, not at the speaker.
+- The mood wheel depends on Gracenote matching on the device; whether that still works offline or needs a B&O cloud service.

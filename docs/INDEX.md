@@ -95,6 +95,7 @@ docs/
     upnp-renderer.md        Generic UPnP MediaRenderer fallback driver: server-managed queue, polling listener, discovery precedence, future research (native queues, radio, OpenHome)
     device-discovery.md     Discovery commands, listener startup, device_meta keys
     ase-api-map.md          What the B&O ASE REST API offers beyond the driver (Bluetooth, network, WiSA, sound), per model; the ase:map command
+    ase-moment-features.md  Plan: the BeoSound Moment tablet's API features (queue jump/seek/shuffle/repeat/vote, on-speaker content and mood wheel, streaming accounts via BeoSecurity sessions, DLNA server selection, settings) in the ASE driver, gated per model by `ase_features` with a per-device override; phases and test matrix
     sync-groups.md          Fake multiroom: a leader and members kept together by the server (state, track changes, drift seeks), what can be shared, precision (about ±2 s), where it runs
     masterlink-gateway.md   Master Link Gateway (MLGW/BLGW): IP protocol, bus log, the read-only mlgw:probe command; what is unverified
     proxmox-deployment.md   Ansible: LXC container on an existing Proxmox host, MiniDLNA server

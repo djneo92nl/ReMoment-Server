@@ -50,25 +50,26 @@ class GeneratedCoverTest extends TestCase
 
     public function test_the_renderer_is_deterministic_square_and_different_per_seed(): void
     {
-        $a = ProceduralCoverRenderer::render(self::PARAMS);
+        $a = ProceduralCoverRenderer::render(self::PARAMS, 128);
 
-        $this->assertSame($a, ProceduralCoverRenderer::render(self::PARAMS));
-        $this->assertNotSame($a, ProceduralCoverRenderer::render(['seed' => 3] + self::PARAMS));
-        [$w, $h, $type] = getimagesizefromstring($a);
-        $this->assertSame([1024, 1024, IMAGETYPE_PNG], [$w, $h, $type]);
+        $this->assertSame($a, ProceduralCoverRenderer::render(self::PARAMS, 128));
+        $this->assertNotSame($a, ProceduralCoverRenderer::render(['seed' => 3] + self::PARAMS, 128));
+        $this->assertSame([128, 128, IMAGETYPE_PNG], array_slice(getimagesizefromstring($a), 0, 3));
+        // The default is the size of the mosaic.
+        $this->assertSame(1024, getimagesizefromstring(ProceduralCoverRenderer::render(self::PARAMS))[0]);
     }
 
     public function test_every_family_and_mood_renders_and_unknown_ones_fall_back(): void
     {
         foreach (array_keys(CoverScenes::table()['families']) as $family) {
-            $png = ProceduralCoverRenderer::render(['family' => $family, 'mood' => 'party', 'arousal' => 0.8, 'valence' => 0.9]);
-            $this->assertSame(1024, getimagesizefromstring($png)[0], $family);
+            $png = ProceduralCoverRenderer::render(['family' => $family, 'mood' => 'party', 'arousal' => 0.8, 'valence' => 0.9], 128);
+            $this->assertSame(128, getimagesizefromstring($png)[0], $family);
         }
         foreach (CoverScenes::moodKeys() as $mood) {
-            $this->assertSame(1024, getimagesizefromstring(ProceduralCoverRenderer::render(['mood' => $mood, 'family' => 'jazz']))[0], $mood);
+            $this->assertSame(128, getimagesizefromstring(ProceduralCoverRenderer::render(['mood' => $mood, 'family' => 'jazz'], 128))[0], $mood);
         }
-        $this->assertSame(1024, getimagesizefromstring(ProceduralCoverRenderer::render(['mood' => 'nope', 'family' => 'nope']))[0]);
-        $this->assertSame(1024, getimagesizefromstring(ProceduralCoverRenderer::render([]))[0]);
+        $this->assertSame(128, getimagesizefromstring(ProceduralCoverRenderer::render(['mood' => 'nope', 'family' => 'nope'], 128))[0]);
+        $this->assertSame(128, getimagesizefromstring(ProceduralCoverRenderer::render([], 128))[0]);
     }
 
     public function test_a_generated_playlist_gets_the_generated_cover_and_the_default_stays_the_mosaic(): void

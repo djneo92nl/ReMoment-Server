@@ -10,14 +10,14 @@ namespace App\Domain\Artwork\Cover;
  */
 final class ProceduralCoverRenderer
 {
-    /** Side of the result, in pixels (the same as the mosaic). */
+    /** Default side of the result, in pixels (the same as the mosaic). */
     public const SIZE = 1024;
 
     /** Side it is drawn at before scaling up. */
     private const WORK = 256;
 
     /** @param  array{mood?: ?string, family?: ?string, era?: ?int, arousal?: ?float, valence?: ?float, seed?: int}  $params  @return string PNG bytes */
-    public static function render(array $params): string
+    public static function render(array $params, int $size = self::SIZE): string
     {
         $table = CoverScenes::table();
         $palette = array_map([self::class, 'rgb'], ($table['moods'][$params['mood'] ?? ''] ?? null)['palette'] ?? $table['neutral_palette']);
@@ -55,7 +55,7 @@ final class ProceduralCoverRenderer
 
         // A soft overall look, then the same size as the mosaic.
         imagefilter($image, IMG_FILTER_GAUSSIAN_BLUR);
-        $scaled = imagescale($image, self::SIZE, self::SIZE, IMG_BICUBIC);
+        $scaled = imagescale($image, $size, $size, IMG_BICUBIC);
         imagedestroy($image);
 
         ob_start();
