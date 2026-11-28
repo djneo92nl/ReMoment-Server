@@ -103,6 +103,10 @@ func ffmpegStub(calls *[]string, reads map[int][]string) runCmd {
 				dst = argv[i+2]
 			}
 		}
+		if dst == "" && strings.Contains(strings.Join(argv, " "), "-f null -") {
+			*calls = append(*calls, "flush") // a read of another track into nowhere, to empty the drive's cache
+			return "", nil
+		}
 		m := partRe.FindStringSubmatch(dst)
 		if m == nil {
 			return "", fmt.Errorf("the stub expects a .readN-NN.part file, got %q", dst)
@@ -173,8 +177,9 @@ func TestTheFFmpegEngineRipsTheMountedDiscWithoutUnmountingIt(t *testing.T) {
 	if prepared {
 		t.Fatal("the ffmpeg engine reads the mounted disc: it must not be unmounted")
 	}
-	// Track 1 read wrong the first time, so it was read three times; the others twice (two identical reads each).
-	if strings.Join(calls, ",") != "1:1,1:2,1:3,2:1,2:2,3:1,3:2" {
+	// The whole disc is read once and then again, so the second read of a track comes after the other tracks; track 1
+	// read wrong the first time and gets a third read in a third pass (no flush needed: track 3 was read just before).
+	if strings.Join(calls, ",") != "1:1,2:1,3:1,1:2,2:2,3:2,1:3" {
 		t.Fatalf("reads %v", calls)
 	}
 	if strings.Join(srv.uploads, ",") != "01 - Fiction.flac,02 - Focus Shift.flac,03 - Terminus.flac" {
@@ -242,7 +247,9 @@ func TestATrackThatNeverReadTwiceTheSameIsKeptAndWarnedAbout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(calls, ",") != "1:1,1:2,2:1,2:2,2:3,2:4,3:1,3:2" {
+	// Track 2 is read in every pass; when it is the only one left and was the track read last, another track is read
+	// into nowhere first (the flush), so its reads are never served from the drive's cache.
+	if strings.Join(calls, ",") != "1:1,2:1,3:1,1:2,2:2,3:2,2:3,flush,2:4" {
 		t.Fatalf("track 2 is read four times and then given up on: %v", calls)
 	}
 	if len(srv.uploads) != 3 {
@@ -254,5 +261,37 @@ func TestATrackThatNeverReadTwiceTheSameIsKeptAndWarnedAbout(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("the track that never read the same twice is named in the warnings: %v", res["warnings"])
+	}
+}
+
+func TestAFlushRunsOnlyBeforeAnImmediateRereadAndReadsAnotherTrack(t *testing.T) {
+	oldOS, oldLook, oldList := ripperOS, lookPath, cdListDir
+	defer func() { ripperOS, lookPath, cdListDir = oldOS, oldLook, oldList }()
+	ripperOS = "darwin"
+	lookPath = func(string) (string, error) { return "", fmt.Errorf("no cyanrip") }
+	cdListDir = fakeVolumes(map[string][]string{"Fiction": {".TOC.plist", "1 Fiction.aiff", "2 Focus Shift.aiff", "3 Terminus.aiff"}})
+
+	r, api, _, _ := newTestRipper(t, "ok", testTOC)
+	var argvs [][]string
+	var calls []string
+	stub := ffmpegStub(&calls, map[int][]string{3: {"a", "b", "c"}}) // track 3 is last, so it is also read right after itself
+	r.run = func(ctx context.Context, argv []string, dir string, onLine func(string)) (string, error) {
+		argvs = append(argvs, argv)
+		return stub(ctx, argv, dir, onLine)
+	}
+	if _, err := r.rip(api, testJob, okParams()); err != nil {
+		t.Fatal(err)
+	}
+	// Two passes read every track; track 3 disagrees (a, b), then it is the only one left and was read last, so every
+	// further read of it is preceded by a flush: c, then two identical reads (the stub repeats "same-3") end it.
+	if got := strings.Join(calls, ","); got != "1:1,2:1,3:1,1:2,2:2,3:2,flush,3:3,flush,3:4,flush,3:5" {
+		t.Fatalf("%v", calls)
+	}
+	for _, argv := range argvs {
+		if joined := strings.Join(argv, " "); strings.Contains(joined, "-f null -") {
+			if !strings.Contains(joined, "-t 30") || strings.Contains(joined, "3 Terminus") {
+				t.Fatalf("the flush reads 30 s of a track other than the one about to be read again: %s", joined)
+			}
+		}
 	}
 }

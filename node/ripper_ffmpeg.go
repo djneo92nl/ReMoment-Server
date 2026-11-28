@@ -110,9 +110,12 @@ func maxReads(c RipperConfig) int {
 }
 
 // verifiedRead is the choice among the reads of one track: the md5 of each in order. It returns the index of the read to
-// keep and whether two reads were identical. The macOS audio CD file system reads without any error correction, so a
-// marginal disc gives a slightly different result on every read; two identical reads are the practical proof that none of
-// them hit an error (errors do not repeat at the same sample). With no two alike (the only way to get here) the last read is kept.
+// keep and whether two reads were identical. The macOS audio CD file system reads without any error correction, so on a
+// marginal disc a read can differ slightly from the next. Two identical reads are the proof that neither hit an error,
+// *if* they are really two reads: a drive serves a spot it has just read from its own cache, so two reads of a track
+// right after each other can repeat the same wrong data (seen on a real disc). ripFFmpeg therefore reads the whole
+// disc once and then again, so the second read of a track comes after the other tracks. With no two alike (the only way
+// to get here) the last read is kept.
 func verifiedRead(md5s []string) (keep int, verified bool) {
 	count := map[string]int{}
 	for i, m := range md5s {
@@ -137,21 +140,36 @@ func verifiedRead(md5s []string) (keep int, verified bool) {
 	return keep, false
 }
 
-// ripFFmpeg is the engine's run: every track of the disc, in order, into `work`, with a log file the way cyanrip leaves
-// one. Each track is read until two reads are identical (verifiedRead); `warns` gets a line for every track that never was.
-// onLine gets "Ripping track N" and "track N 100%" lines (what parseRipLine reads) so the progress bar moves.
+// flushArgs reads a few seconds of another track into nowhere: it makes the drive drop what it cached of the track
+// that is about to be read again.
+func flushArgs(c RipperConfig, src string) []string {
+	prog := c.FFmpeg
+	if prog == "" {
+		prog = "ffmpeg"
+	}
+	return []string{prog, "-nostdin", "-hide_banner", "-loglevel", "error", "-t", "30", "-i", src, "-vn", "-f", "null", "-"}
+}
+
+// ripFFmpeg is the engine's run: the whole disc in order into `work`, then again, and then again only for the tracks
+// whose reads do not agree yet (up to maxReads in all), with a log file the way cyanrip leaves one. A track is verified
+// when two of its reads are identical (verifiedRead); the reads of a track are never back to back: between two reads of
+// the same track the other tracks are read, or, when only that one is left, a flush read of another track. `warns` gets
+// a line for every track that never was verified. onLine gets "Ripping track N" and "track N 100%" lines (what
+// parseRipLine reads) so the progress bar moves.
 func (r *ripper) ripFFmpeg(ctx context.Context, cfg RipperConfig, p *ripParams, work string, onLine func(string), warns *[]string) (string, error) {
 	dir, files, err := findMountedCD(cdListDir)
 	if err != nil {
 		return "", fmt.Errorf("no_disc: the disc is not mounted as an audio CD (macOS mounts it when it is inserted)")
 	}
 	var log strings.Builder
-	fmt.Fprintf(&log, "engine: ffmpeg, from %s (macOS audio CD file system: no error correction; every track is read until two reads are identical; no AccurateRip)\n", dir)
+	fmt.Fprintf(&log, "engine: ffmpeg, from %s (macOS audio CD file system: no error correction; the disc is read in passes until every track has two identical reads; no AccurateRip)\n", dir)
 	defer func() { os.WriteFile(filepath.Join(work, "ffmpeg-rip.log"), []byte(log.String()), 0o600) }()
 
 	numbers := make([]int, 0, len(p.Meta.Tracks))
+	titles := map[int]string{}
 	for _, t := range p.Meta.Tracks {
 		numbers = append(numbers, t.Number)
+		titles[t.Number] = t.Title
 	}
 	sort.Ints(numbers)
 	for _, n := range numbers {
@@ -160,52 +178,84 @@ func (r *ripper) ripFFmpeg(ctx context.Context, cfg RipperConfig, p *ripParams, 
 		}
 	}
 
+	type reads struct{ parts, sums []string }
+	got := map[int]*reads{}
+	done := map[int]bool{} // verified
 	var tail string
-	for _, n := range numbers {
-		title := ""
-		for _, t := range p.Meta.Tracks {
-			if t.Number == n {
-				title = t.Title
+	last := 0 // the track read last
+
+	readTrack := func(n int) error {
+		if last == n && len(numbers) > 1 {
+			// the same track again right away: read another one first, so the drive's cache holds nothing of this one
+			other := numbers[0]
+			if other == n {
+				other = numbers[len(numbers)-1]
+			}
+			if _, err := r.run(ctx, flushArgs(cfg, filepath.Join(dir, files[other])), work, func(string) {}); err != nil {
+				return err
 			}
 		}
-		final := filepath.Join(work, trackFileName(n, title))
-		var parts, sums []string
-		for read := 1; read <= maxReads(cfg); read++ {
-			part := filepath.Join(work, fmt.Sprintf(".read%d-%02d.part", read, n))
-			sum := ""
-			onLine(fmt.Sprintf("Ripping track %d", n))
-			out, err := r.run(ctx, ffmpegRipArgs(cfg, p, n, filepath.Join(dir, files[n]), part), work, func(line string) {
-				if v, ok := strings.CutPrefix(line, "MD5="); ok {
-					sum = strings.TrimSpace(v)
-				}
-			})
-			tail = out
-			if err != nil {
-				fmt.Fprintf(&log, "track %d, read %d: failed: %v\n", n, read, err)
+		rd := got[n]
+		part := filepath.Join(work, fmt.Sprintf(".read%d-%02d.part", len(rd.parts)+1, n))
+		sum := ""
+		onLine(fmt.Sprintf("Ripping track %d", n))
+		out, err := r.run(ctx, ffmpegRipArgs(cfg, p, n, filepath.Join(dir, files[n]), part), work, func(line string) {
+			if v, ok := strings.CutPrefix(line, "MD5="); ok {
+				sum = strings.TrimSpace(v)
+			}
+		})
+		tail = out
+		if err != nil {
+			fmt.Fprintf(&log, "track %d, read %d: failed: %v\n", n, len(rd.parts)+1, err)
+			return err
+		}
+		rd.parts, rd.sums = append(rd.parts, part), append(rd.sums, sum)
+		last = n
+		if _, ok := verifiedRead(rd.sums); ok {
+			done[n] = true
+			onLine(fmt.Sprintf("track %d 100%%", n))
+		}
+		return nil
+	}
+
+	for _, n := range numbers {
+		got[n] = &reads{}
+	}
+	for pass := 1; pass <= maxReads(cfg); pass++ {
+		pending := 0
+		for _, n := range numbers {
+			if done[n] {
+				continue
+			}
+			pending++
+			if err := readTrack(n); err != nil {
 				return tail, err
 			}
-			parts, sums = append(parts, part), append(sums, sum)
-			if _, ok := verifiedRead(sums); ok {
-				break
-			}
 		}
-		keep, verified := verifiedRead(sums)
-		if err := os.Rename(parts[keep], final); err != nil {
+		if pending == 0 {
+			break
+		}
+	}
+
+	for _, n := range numbers {
+		rd := got[n]
+		keep, verified := verifiedRead(rd.sums)
+		final := filepath.Join(work, trackFileName(n, titles[n]))
+		if err := os.Rename(rd.parts[keep], final); err != nil {
 			return tail, err
 		}
-		for i, part := range parts {
+		for i, part := range rd.parts {
 			if i != keep {
 				os.Remove(part)
 			}
 		}
 		if verified {
-			fmt.Fprintf(&log, "track %d: %s (%d reads, two identical)\n", n, filepath.Base(final), len(parts))
+			fmt.Fprintf(&log, "track %d: %s (%d reads, two identical)\n", n, filepath.Base(final), len(rd.parts))
 		} else {
-			msg := fmt.Sprintf("track %d: no two of %d reads were identical, so it may contain read errors", n, len(parts))
+			msg := fmt.Sprintf("track %d: no two of %d reads were identical, so it may contain read errors", n, len(rd.parts))
 			fmt.Fprintf(&log, "%s (kept the last read)\n", msg)
 			*warns = append(*warns, msg)
 		}
-		onLine(fmt.Sprintf("track %d 100%%", n))
 	}
 	return tail, nil
 }
