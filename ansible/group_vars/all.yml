@@ -106,6 +106,10 @@ manager_open: true
 # Extra host names the page may be opened by (IP addresses, *.local and the machine's own name always work in LAN mode).
 manager_allowed_hosts: []
 manager_home: /var/lib/remoment-manager
+# The manager is its own repo, cloned by manager.yml (not part of the server checkout).
+manager_repo: git@github.com:djneo92nl/ReMoment-Manager.git
+manager_branch: main
+manager_dir: /opt/remoment-manager
 # Must be the compose project name the deploy uses: docker compose names it after the folder of docker-compose.prod.yml.
 manager_compose_project: "{{ app_dir | basename }}"
 

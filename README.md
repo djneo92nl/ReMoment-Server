@@ -125,6 +125,14 @@ Devices are found with `php artisan device:discover` (SSDP, mDNS, Sonos topology
 
 ---
 
+## Related Repositories
+
+This repo is the server only. The companion programs live in their own repositories:
+
+* [ReMoment-Node](https://github.com/djneo92nl/ReMoment-Node): headless Go agent for a Pi or Linux box (line-in, CD ripper, offline sync)
+* [ReMoment-Ripper](https://github.com/djneo92nl/ReMoment-Ripper): desktop app (Tauri) that rips a CD and adds it to the library
+* [ReMoment-Manager](https://github.com/djneo92nl/ReMoment-Manager): host service that shows, restarts and upgrades the compose project
+
 ## Web Interface
 
 Available at `http://localhost`, built with Blade, Livewire 3 and Alpine.js, styled with Tailwind CSS:

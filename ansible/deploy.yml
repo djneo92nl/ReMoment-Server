@@ -88,7 +88,7 @@
 
       - name: Re-apply the features chosen in the Manager
         ansible.builtin.command:
-            cmd: node {{ app_dir }}/manager/server.js --apply-env
+            cmd: node {{ manager_dir | default('/opt/remoment-manager') }}/server.js --apply-env
         environment:
             REMOMENT_PROJECT_DIR: "{{ app_dir }}"
             REMOMENT_MANAGER_HOME: "{{ manager_home | default('/var/lib/remoment-manager') }}"

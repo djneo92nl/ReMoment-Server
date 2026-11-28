@@ -2,8 +2,8 @@
 # Install or update the ReMoment Manager on the host (a systemd service next to Docker, not a container). Safe to re-run.
 # Usage: ansible-playbook -i ansible/inventory.yml ansible/manager.yml --ask-become-pass
 #
-# Run it after deploy.yml: the service runs manager/server.js from the checkout deploy.yml keeps in app_dir, and a re-run
-# restarts it so it picks up new code. Needs root (apt, systemd), which is why it is not part of deploy.yml.
+# Run it after deploy.yml: the manager is its own repo (manager_repo), cloned to manager_dir; a re-run pulls it and
+# restarts the service so it picks up new code. It controls the compose project in app_dir. Needs root (apt, systemd), which is why it is not part of deploy.yml.
 # Design and API: docs/architecture/manager.md. Listens on 127.0.0.1 only.
 
 - name: Install the ReMoment Manager
@@ -14,15 +14,29 @@
       ansible.builtin.meta: end_host
       when: not (manager_enabled | bool)
 
-    - name: Check that deploy.yml has put the code in place
+    - name: Check that deploy.yml has put the server in place
       ansible.builtin.stat:
-        path: "{{ app_dir }}/manager/server.js"
-      register: manager_code
+        path: "{{ app_dir }}/docker-compose.prod.yml"
+      register: server_code
 
-    - name: Stop when the checkout has no manager yet
+    - name: Stop when the server checkout is missing
       ansible.builtin.fail:
-        msg: "{{ app_dir }}/manager/server.js is missing: run deploy.yml first (and make sure app_branch has the manager)."
-      when: not manager_code.stat.exists
+        msg: "{{ app_dir }}/docker-compose.prod.yml is missing: run deploy.yml first."
+      when: not server_code.stat.exists
+
+    - name: Install git
+      ansible.builtin.apt:
+        name: git
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Get the manager code
+      ansible.builtin.git:
+        repo: "{{ manager_repo }}"
+        dest: "{{ manager_dir }}"
+        version: "{{ manager_branch }}"
+        force: true
 
     # No npm packages: the manager only needs a Node that has node:test-era APIs (18+). Debian 13 ships 20.
     - name: Install Node.js
@@ -49,7 +63,7 @@
 
     - name: Put the CLI on the PATH
       ansible.builtin.file:
-        src: "{{ app_dir }}/manager/bin/remoment-manager"
+        src: "{{ manager_dir }}/bin/remoment-manager"
         dest: /usr/local/bin/remoment-manager
         state: link
         force: true

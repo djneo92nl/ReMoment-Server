@@ -10,6 +10,10 @@ ReMoment Server is a Laravel 12 application that acts as a universal controller 
 
 There is exactly **one shared admin login** (seeded by `DatabaseSeeder` as `admin@admin.com`) — there is no self-registration route, no multiple accounts, and no per-user profiles or roles. This one login gates only admin setup/config actions: `/settings/*`, the Spotify/Last.fm OAuth connect flows, and client device approval. Every other page — `/devices`, `/receiver`, `/history`, `/library`, `/stats`, playback controls, etc. — is intentionally guest-accessible with no login required, matching the REST API (also unauthenticated). Apps that can't use the session cookie sign in with that same password at `POST /api/admin/login` and get a bearer token (one hashed row per app install in `admin_tokens`, revocable under Settings › Users, all revoked when the password changes; see `docs/api/admin-auth.md`). Admin API routes go inside `Route::middleware('admin.token')`. A token is not an account. **Never add user registration, multiple accounts, profiles, or role-based access** — this is a deliberate, permanent constraint, not an oversight to "fix."
 
+## Related Repositories
+
+The Go node agent, the Tauri Ripper app and the host Manager are separate repos (`ReMoment-Node`, `ReMoment-Ripper`, `ReMoment-Manager`, checked out next to this one). This repo keeps their server side and docs (`docs/architecture/node-agent.md`, `node-ripper.md`, `manager.md`); do not recreate `node/`, `ripper/` or `manager/` here.
+
 ## Documentation
 
 Detailed docs live in `docs/`; CLAUDE.md only holds what is needed to orient. **Read the relevant doc before implementing or changing a feature.**

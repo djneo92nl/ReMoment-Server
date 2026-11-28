@@ -23,17 +23,8 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
-/ripper/node_modules
-/ripper/dist
-/ripper/src-tauri/target
-/ripper/src-tauri/gen
 
 # Hardware check reports (scripts/hardware-check)
 /scripts/hardware-check/reports/
 
-# ReMoment Node build output
-/node/dist/remoment-node-*
-/node/node
 __pycache__/
-/node/dist/*.deb
-/node/dist/pkg-*
