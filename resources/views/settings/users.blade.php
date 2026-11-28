@@ -17,6 +17,28 @@
             </div>
         </x-card>
 
+        @if($peerRequests->isNotEmpty())
+            <x-card flush class="mt-6" data-test="peer-requests">
+                <div class="px-8 py-5 border-b border-gray-100 dark:border-stone-800">
+                    <h2 class="text-sm font-medium text-gray-900 dark:text-gray-100">Servers asking for access</h2>
+                    <p class="mt-1 text-sm text-gray-500">Another ReMoment server wants to import this library. Approving signs it in like an app (it can then read and change settings, like any signed-in app) and you can sign it out below. Only approve a server you recognise.</p>
+                </div>
+                @foreach($peerRequests as $peer)
+                    <div class="flex items-center gap-4 px-8 py-4 border-b border-gray-50 dark:border-stone-800/50 last:border-0">
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{{ $peer->name }}</div>
+                            <div class="text-xs text-gray-500">Asked {{ $peer->created_at->diffForHumans() }}{{ $peer->requested_ip ? ' from '.$peer->requested_ip : '' }}</div>
+                        </div>
+                        <form method="POST" action="{{ route('settings.peer-requests.decide', $peer->id) }}" class="flex items-center gap-3">
+                            @csrf
+                            <button type="submit" name="decision" value="deny" class="text-sm font-medium text-red-600 hover:text-red-700">Deny</button>
+                            <x-primary-button size="sm" type="submit" name="decision" value="approve">Approve</x-primary-button>
+                        </form>
+                    </div>
+                @endforeach
+            </x-card>
+        @endif
+
         <x-card flush class="mt-6">
             <div class="px-8 py-5 border-b border-gray-100 dark:border-stone-800">
                 <h2 class="text-sm font-medium text-gray-900 dark:text-gray-100">Signed-in apps</h2>

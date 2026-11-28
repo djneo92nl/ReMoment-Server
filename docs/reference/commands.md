@@ -60,6 +60,10 @@ php artisan mlgw:probe {ip} [--user=admin] [--seconds=120] [--no-http|--no-api|-
 # Scan DLNA servers' libraries (triggered via UI or manually)
 php artisan library:scan [--server=192.168.1.20] [--root=Muziek]   # --root: start in a folder (title, object id or Muziek/Albums) so a server with films and series isn't crawled first
 php artisan library:import-dlna [server] [--root=] [--album=] [--limit=] [--allow-transcodes] [--dry-run] [--yes]   # copy a DLNA server's tracks into the local library (plan first; the DLNA source stays linked); docs/api/import.md
+php artisan peer:add <url> [--wait=SECONDS]   # ask another ReMoment server for access (its admin approves under Settings > Admin & Apps); docs/api/peer-requests.md
+php artisan peer:refresh [peer]               # collect the token of an approved request
+php artisan peer:remove <peer>                # forget a peer (sign "Import peer" out on that server too)
+php artisan library:import-peer [peer] [--artist=] [--album=] [--limit=] [--all] [--dry-run] [--yes]   # copy another ReMoment server's library: files plus analysis, embeddings, metadata (hash-gated); docs/api/import.md
 php artisan dlna:serve [--once]   # SSDP announcer of ReMoment as a DLNA media server (supervisor program dlna-server; idles while Settings > DLNA has it off; needs host networking); docs/architecture/dlna-server.md
 
 # Queue MusicBrainz/lyrics/Spotify/Last.fm/TheAudioDB/Discogs enrichment for tracks, artists and albums still missing a source, plus Spotify photos for artists without one (scheduled daily; artists with a Spotify id are fetched 50 per request, others looked up by exact name). --only=metadata|artist-images runs one part

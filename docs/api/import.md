@@ -1,4 +1,4 @@
-# Library import from a DLNA server
+# Library import (from a DLNA server, from another ReMoment server)
 
 Copies the tracks of a DLNA server into the local library (own files): the file, its tags and cover, indexed and laid out like any upload. Admin token only (`Route::middleware('admin.token')`), Standard and Full profiles (`file_storage`; Control answers `422 not_available_in_profile`). Design and the later parts (another ReMoment server, ReMoment as DLNA server): [../architecture/import-and-dlna-server.md](../architecture/import-and-dlna-server.md). MCP tool: `import_library`. Artisan: `library:import-dlna`.
 
@@ -37,6 +37,26 @@ A DIDL item can carry several `res`: the original and the server's own transcode
 
 `/settings/dlna` (admin login): each server has **Import to local library** (Livewire `DlnaImport`): optional folder and album filter, "Check what would be imported" (the plan: tracks, size, free space, skips), "Start import", then a live count (imported, waiting, failed, skipped) and "Cancel what is still waiting". Same code as the REST API. Hidden in profiles without `file_storage`.
 
+## Import from another ReMoment server
+
+Part B of the plan, built through the command line (no web UI, REST or MCP for the peers yet). Pair once with the **approval handshake** ([peer-requests.md](peer-requests.md)), then import; the source side is [library-export.md](library-export.md).
+
+```
+php artisan peer:add http://192.168.1.20:8080 --wait=120     # the other admin approves under Settings > Admin & Apps
+php artisan library:import-peer --dry-run                    # the plan: tracks there, to download, already here, skips, bytes, free space
+php artisan library:import-peer --yes [--artist= --album= --limit= --all]
+```
+
+`peers` holds the other server (url, `server_id`, the token encrypted, `last_cursor`). The plan reads the source's export records page by page from the cursor; a full run (no `--artist`, `--album`, `--limit`) moves the cursor, so the next run asks only for what is new (`--all` looks at everything again). One `import_items` row per remote track (`kind=remoment`, the remote track id as key); the same `AcquireFile` job streams `/stream/{id}.{ext}` into the library.
+
+What is applied (`ApplyRemoteRecord`), after the record is fetched again with its embedding:
+- **A file this library already holds** (same sha256) is not downloaded, only mapped and filled in.
+- **Knowledge** (genres, lyrics, bios, MBIDs of the track, album and artist) fills **blanks only**, source `remoment:{server_id}`; an existing value is never overwritten.
+- **Analysis and embedding** only when the stored file's sha256 equals the record's, so they belong to the same audio. A mismatch keeps the file, applies no analysis (item `done`, reason `hash_mismatch`), and the normal local analysis runs. A local analysis is never replaced. The source's stage versions are recorded as they are (decision 2026-11-28: apply when the model matches); a stage whose version differs from this server's is recomputed by the normal backlog. An embedding of another model (`Embeddings::MODEL`) or size is skipped: one model per table.
+- Not imported by default (and not yet at all): playlists, favorites, wants, play history.
+
+Unverified between two real servers; tested with a faked source built from the real record format.
+
 ## Not built yet
 
-"Copy to local library" on album and artist pages, the `import.failed` alert, progress in `StorageTasks`, and the `res` list stored by the scanner (`dlna_res`): the importer browses the server itself. Everything is unverified on real hardware (MiniDLNA, Synology Media Server).
+"Copy to local library" on album and artist pages, a web UI, REST and MCP for peers and the remote import, playlists and the optional favorites, wants and history, a nightly keep-in-sync, the `import.failed` alert, progress in `StorageTasks`, and the `res` list stored by the scanner (`dlna_res`): the importer browses the server itself. Everything is unverified on real hardware (MiniDLNA, Synology Media Server).

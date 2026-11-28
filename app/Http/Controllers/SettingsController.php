@@ -195,8 +195,9 @@ class SettingsController extends Controller
     public function users()
     {
         $appTokens = app(\App\Domain\Admin\AdminTokens::class)->all();
+        $peerRequests = \App\Domain\Profile\Profile::allows('file_storage') ? \App\Models\PeerRequest::pending()->get() : collect();
 
-        return view('settings.users', compact('appTokens'));
+        return view('settings.users', compact('appTokens', 'peerRequests'));
     }
 
     /** Signs an app out: its token stops working. */
@@ -205,6 +206,15 @@ class SettingsController extends Controller
         app(\App\Domain\Admin\AdminTokens::class)->revoke($token);
 
         return redirect()->route('settings.users')->with('status', 'app-signed-out');
+    }
+
+    /** Approves or denies another ReMoment server's request to import from this one. */
+    public function decidePeerRequest(Request $request, string $id)
+    {
+        $peer = \App\Models\PeerRequest::pending()->findOrFail($id);
+        $request->input('decision') === 'approve' ? $peer->approve() : $peer->deny();
+
+        return redirect()->route('settings.users')->with('status', 'peer-request-decided');
     }
 
     public function health()

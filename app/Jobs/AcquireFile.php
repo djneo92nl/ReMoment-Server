@@ -4,13 +4,17 @@ namespace App\Jobs;
 
 use App\Domain\Analysis\AudioAnalysis;
 use App\Domain\Health\Queues;
+use App\Domain\Import\ApplyRemoteRecord;
 use App\Domain\Import\ImportTagFallback;
+use App\Domain\Import\PeerClient;
 use App\Domain\Library\Enrichment;
 use App\Domain\Storage\FileStore;
 use App\Domain\Storage\LibraryFiles;
+use App\Models\File;
 use App\Models\ImportItem;
 use App\Models\Media\Metadata;
 use App\Models\Media\Track;
+use App\Models\Peer;
 use App\Models\Setting;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -74,6 +78,16 @@ class AcquireFile implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        // A file of another ReMoment server that this library already holds (same sha256): nothing to download, only fill in.
+        if ($item->kind === ImportItem::KIND_REMOMENT && ($localId = $item->item['local_file_id'] ?? null)) {
+            $local = File::find($localId);
+            if ($local !== null && $local->status === File::PRESENT && $local->hash === ($item->item['sha256'] ?? null)) {
+                $this->afterImport($item, $local, $local->tracks()->first());
+
+                return;
+            }
+        }
+
         if (empty($item->url) || empty($item->filename)) {
             $item->finish(ImportItem::FAILED, 'no_source');
 
@@ -81,10 +95,10 @@ class AcquireFile implements ShouldBeUnique, ShouldQueue
         }
 
         try {
-            $response = Http::withHeaders([
+            $response = Http::withHeaders($item->kind === ImportItem::KIND_DLNA ? [
                 'getcontentFeatures.dlna.org' => '1',
                 'transferMode.dlna.org' => 'Streaming',
-            ])->timeout((int) config('import.timeout'))->withOptions(['stream' => true])->get($item->url);
+            ] : [])->timeout((int) config('import.timeout'))->withOptions(['stream' => true])->get($item->url);
 
             if ($response->clientError()) {
                 $item->finish(ImportItem::FAILED, 'http_'.$response->status());
@@ -136,6 +150,30 @@ class AcquireFile implements ShouldBeUnique, ShouldQueue
         Log::warning('Import item '.$this->itemId.' failed: '.$e->getMessage());
     }
 
+    /** Fetches the source's record again (with the embedding) and applies what matches this file. @return ?string a note for the report */
+    private function applyRemote(ImportItem $item, File $file): ?string
+    {
+        $peer = Peer::find($item->source_id);
+        $remoteId = $item->item['remote_id'] ?? null;
+        if ($peer === null || $remoteId === null) {
+            return null;
+        }
+
+        try {
+            $record = PeerClient::for($peer)->track((int) $remoteId);
+            if ($record === null) {
+                return 'no_record';
+            }
+
+            return app(ApplyRemoteRecord::class)->apply($peer, $record, $file)['reason'];
+        } catch (\Throwable $e) {
+            // The file is in the library; only the extras are missing, and the normal analysis fills them in.
+            Log::warning('Import item '.$item->id.': applying the remote record failed: '.$e->getMessage());
+
+            return 'apply_failed';
+        }
+    }
+
     /** One slot per running download of this source, so a small NAS or another Pi is not hammered. */
     private function claim(ImportItem $item): bool
     {
@@ -161,10 +199,12 @@ class AcquireFile implements ShouldBeUnique, ShouldQueue
         throw $e;
     }
 
-    private function afterImport(ImportItem $item, \App\Models\File $file, ?Track $track): void
+    private function afterImport(ImportItem $item, File $file, ?Track $track): void
     {
+        $reason = $item->kind === ImportItem::KIND_REMOMENT ? $this->applyRemote($item, $file) : null;
+
         if ($track !== null) {
-            if (Setting::get('import_unlink_source')) {
+            if ($item->kind === ImportItem::KIND_DLNA && Setting::get('import_unlink_source')) {
                 // "Move" semantics for people retiring the NAS: the file is verified and indexed, so the DLNA stream can go.
                 Metadata::where('key', 'dlna_url')->where('source', 'dlna:'.$item->source_id)
                     ->where('metadatable_type', $track->getMorphClass())->where('metadatable_id', $track->id)->delete();
@@ -176,6 +216,6 @@ class AcquireFile implements ShouldBeUnique, ShouldQueue
             AnalyzeAudioFile::dispatch($file);
         }
 
-        $item->finish(ImportItem::DONE, null, ['track_id' => $track?->id, 'bytes' => $file->size]);
+        $item->finish(ImportItem::DONE, $reason, ['track_id' => $track?->id, 'bytes' => $file->size]);
     }
 }

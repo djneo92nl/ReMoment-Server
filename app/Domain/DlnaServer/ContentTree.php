@@ -3,6 +3,7 @@
 namespace App\Domain\DlnaServer;
 
 use App\Domain\Artwork\LibraryItemArtwork;
+use App\Domain\Library\Rediscover;
 use App\Domain\Storage\StreamUrl;
 use App\Models\File;
 use App\Models\Media\Album;
@@ -12,6 +13,7 @@ use App\Models\Media\Playlist;
 use App\Models\Media\Track;
 use App\Models\TrackFile;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * The object tree a DLNA client browses: `0` root, `ar` Artists, `al` Albums, `ge` Genres, `pl` Playlists, `rc` Recently
@@ -29,8 +31,11 @@ final class ContentTree
     public const MAX_PAGE = 1000;
 
     private const ROOT = [
-        'ar' => 'Artists', 'al' => 'Albums', 'ge' => 'Genres', 'pl' => 'Playlists', 'rc' => 'Recently added',
+        'ar' => 'Artists', 'al' => 'Albums', 'ge' => 'Genres', 'pl' => 'Playlists', 'rc' => 'Recently added', 'rd' => 'Rediscover', 'ra' => 'Random albums',
     ];
+
+    /** Albums on a shelf of `ra` (a fresh random pick each time it is browsed) and `rd:{section}`. */
+    private const SHELF = 30;
 
     /** @return array<string, mixed>|null null for an unknown id */
     public function metadata(string $id): ?array
@@ -50,6 +55,7 @@ final class ContentTree
             'al' => ($a = Album::find($key)) ? $this->albumObject($a, 'al') : null,
             'ge' => ($g = Genre::find($key)) ? $this->container($id, 'ge', $g->name, $this->localTracks()->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $g->id))->count()) : null,
             'pl' => ($p = Playlist::find($key)) ? $this->playlistObject($p) : null,
+            'rd' => $this->rediscoverSections()[$key] ?? null ? $this->container($id, 'rd', $this->rediscoverSections()[$key]['title'], count($this->rediscoverAlbumIds($key))) : null,
             'tr' => ($t = $this->localTracks()->with('album', 'artist')->find($key)) ? $this->trackObject($t, $t->album_id ? 'al:'.$t->album_id : 'al') : null,
             default => null,
         };
@@ -78,6 +84,9 @@ final class ContentTree
                 fn (Genre $g) => $this->container('ge:'.$g->id, 'ge', $g->name, $this->localTracks()->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $g->id))->count())),
             $id === 'pl' => $this->page(Playlist::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name'), $start, $count, fn (Playlist $p) => $this->playlistObject($p)),
             $id === 'rc' => $this->recentlyAdded($start, $count),
+            $id === 'ra' => $this->randomAlbums($start, $count),
+            $id === 'rd' => $this->rediscoverShelves($start, $count),
+            $kind === 'rd' => $this->rediscoverAlbums($key, $start, $count),
             $kind === 'ar' => $this->artistChildren($key, $start, $count),
             $kind === 'al' => $this->albumTracks($key, $start, $count),
             $kind === 'ge' => $this->page($this->localTracks()->with('album', 'artist')->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $key))->orderBy('tracks.name'), $start, $count, fn (Track $t) => $this->trackObject($t, $id)),
@@ -86,10 +95,140 @@ final class ContentTree
         };
     }
 
+    /**
+     * `Search` below $container (`0` is the whole library, `ar:{id}` and `al:{id}` narrow it): tracks, or albums or artists when the
+     * criteria ask for that class. Sorted by `$sort` (`SortCriteria`), else by name.
+     *
+     * @return array{objects: list<array<string, mixed>>, total: int}|null null when the container is unknown
+     *
+     * @throws SearchSyntax
+     */
+    public function search(string $container, string $criteria, string $sort, int $start = 0, int $count = 0): ?array
+    {
+        $tree = SearchCriteria::parse($criteria);
+        $order = SortCriteria::parse($sort);
+        $start = max(0, $start);
+        $count = $count <= 0 ? self::MAX_PAGE : min($count, self::MAX_PAGE);
+
+        if ($container !== '0' && $this->metadata($container) === null) {
+            return null;
+        }
+        [$scopeKind, $scopeKey] = $this->split($container);
+
+        $class = (string) SearchCriteria::classOf($tree);
+        $kind = match (true) {
+            str_contains($class, 'musicAlbum') || str_contains($class, 'container.album') => 'album',
+            str_contains($class, 'musicArtist') || str_contains($class, 'person') => 'artist',
+            default => 'track',
+        };
+
+        $query = match ($kind) {
+            'album' => $this->albums()->with('artist')->reorder(),
+            'artist' => $this->artists()->reorder(),
+            default => $this->localTracks()->with('album', 'artist'),
+        };
+
+        if ($scopeKind === 'ar') {
+            $query->where($kind === 'artist' ? 'artists.id' : ($kind === 'album' ? 'albums.artist_id' : 'tracks.artist_id'), $scopeKey);
+        } elseif ($scopeKind === 'al') {
+            $query->where($kind === 'album' ? 'albums.id' : 'tracks.album_id', $scopeKey);
+        }
+
+        $query->where(fn ($q) => $this->constrain($q, $tree, $kind));
+        $this->order($query, $kind, $order);
+
+        return $this->page($query, $start, $count, fn (Model $m) => match ($kind) {
+            'album' => $this->albumObject($m, 'al'),
+            'artist' => $this->artistObject($m),
+            default => $this->trackObject($m, $m->album_id ? 'al:'.$m->album_id : 'al'),
+        });
+    }
+
+    /** Adds one node of a parsed SearchCriteria to $q. */
+    private function constrain(Builder $q, array $node, string $kind): void
+    {
+        switch ($node[0]) {
+            case 'all':
+                $q->whereRaw('1 = 1');
+                break;
+            case 'and':
+            case 'or':
+                $q->where(function (Builder $w) use ($node, $kind) {
+                    $w->where(fn ($x) => $this->constrain($x, $node[1], $kind));
+                    $node[0] === 'and'
+                        ? $w->where(fn ($x) => $this->constrain($x, $node[2], $kind))
+                        : $w->orWhere(fn ($x) => $this->constrain($x, $node[2], $kind));
+                });
+                break;
+            default:
+                $this->relation($q, $node[1], $node[2], $node[3], $kind);
+        }
+    }
+
+    private function relation(Builder $q, string $property, string $op, string $value, string $kind): void
+    {
+        if ($property === 'upnp:class') {
+            $mine = ['track' => 'object.item.audioItem.musicTrack', 'album' => 'object.container.album.musicAlbum', 'artist' => 'object.container.person.musicArtist'][$kind];
+            $match = match ($op) {
+                'derivedfrom' => str_starts_with($mine, $value),
+                '=' => $mine === $value,
+                '!=' => $mine !== $value,
+                default => false,
+            };
+            $q->whereRaw($match ? '1 = 1' : '1 = 0');
+
+            return;
+        }
+
+        $text = fn (Builder $w, string $column) => match ($op) {
+            '=' => $w->whereRaw('lower('.$column.') = ?', [mb_strtolower($value)]),
+            '!=' => $w->whereRaw('lower('.$column.') != ?', [mb_strtolower($value)]),
+            'contains' => $w->where($column, 'like', '%'.$value.'%'),
+            'doesNotContain' => $w->where($column, 'not like', '%'.$value.'%'),
+            'exists' => strtolower($value) === 'true' ? $w->whereNotNull($column) : $w->whereNull($column),
+            default => $w->whereRaw('1 = 0'),
+        };
+
+        $applied = match (true) {
+            $property === 'dc:title' && $kind === 'track' => $text($q, 'tracks.name'),
+            ($property === 'dc:title' || $property === 'upnp:album') && $kind === 'album' => $text($q, 'albums.name'),
+            in_array($property, ['dc:title', 'upnp:artist', 'dc:creator'], true) && $kind === 'artist' => $text($q, 'artists.name'),
+            in_array($property, ['upnp:artist', 'dc:creator'], true) && $kind !== 'artist' => $q->whereHas('artist', fn ($w) => $text($w, 'artists.name')),
+            $property === 'upnp:album' && $kind === 'track' => $q->whereHas('album', fn ($w) => $text($w, 'albums.name')),
+            $property === 'upnp:genre' && $kind === 'track' => $q->whereHas('genreRelation', fn ($w) => $text($w, 'genres.name')),
+            default => null,
+        };
+
+        // A property the tree does not know matches nothing, so a client's odd query returns an empty list, not everything.
+        if ($applied === null) {
+            $q->whereRaw('1 = 0');
+        }
+    }
+
+    /** @param  list<array{0: string, 1: string}>  $order */
+    private function order(Builder $query, string $kind, array $order): void
+    {
+        $artistName = fn (string $column) => Artist::select('name')->whereColumn('artists.id', $column);
+        $albumColumn = fn (string $column) => Album::select($column)->whereColumn('albums.id', 'tracks.album_id');
+
+        foreach ($order as [$property, $direction]) {
+            match (true) {
+                $property === 'dc:title' => $query->orderBy(['track' => 'tracks.name', 'album' => 'albums.name', 'artist' => 'artists.name'][$kind], $direction),
+                $property === 'upnp:artist' => $kind === 'artist' ? $query->orderBy('artists.name', $direction) : $query->orderBy($artistName($kind === 'album' ? 'albums.artist_id' : 'tracks.artist_id'), $direction),
+                $property === 'upnp:album' => $kind === 'track' ? $query->orderBy($albumColumn('name'), $direction) : $query->orderBy($kind === 'album' ? 'albums.name' : 'artists.name', $direction),
+                $property === 'dc:date' => $kind === 'track' ? $query->orderBy($albumColumn('released_at'), $direction) : $query->orderBy($kind === 'album' ? 'albums.released_at' : 'artists.name', $direction),
+                default => null,
+            };
+        }
+
+        // A stable order for paging.
+        $query->orderBy(['track' => 'tracks.name', 'album' => 'albums.name', 'artist' => 'artists.name'][$kind])->orderBy(['track' => 'tracks.id', 'album' => 'albums.id', 'artist' => 'artists.id'][$kind]);
+    }
+
     /** Whether the id is a known container (a client that browses an item gets `null` from `children`). */
     public function isContainer(string $id): bool
     {
-        return $id === '0' || isset(self::ROOT[$id]) || in_array($this->split($id)[0], ['ar', 'al', 'ge', 'pl'], true);
+        return $id === '0' || isset(self::ROOT[$id]) || in_array($this->split($id)[0], ['ar', 'al', 'ge', 'pl', 'rd'], true);
     }
 
     /** @return Builder<Track> */
@@ -124,6 +263,8 @@ final class ContentTree
             'ge' => Genre::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->count(),
             'pl' => Playlist::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->count(),
             'rc' => min(100, $this->localTracks()->count()),
+            'ra' => min(self::SHELF, $this->albums()->count()),
+            'rd' => count($this->rediscoverSections()),
             default => 0,
         };
     }
@@ -135,6 +276,59 @@ final class ContentTree
         $models = $query->offset($start)->limit($count)->get();
 
         return ['objects' => $models->map($make)->values()->all(), 'total' => $total];
+    }
+
+    /** @return array<string, array{title: string, description: string, kind: string}> the Rediscover shelves of albums */
+    private function rediscoverSections(): array
+    {
+        return array_filter(Rediscover::sections(), fn (array $s) => $s['kind'] === 'album');
+    }
+
+    /** @return list<int> the albums of one Rediscover shelf that have local files, in the shelf's order */
+    private function rediscoverAlbumIds(string $key): array
+    {
+        if (!isset($this->rediscoverSections()[$key])) {
+            return [];
+        }
+
+        $ids = array_column(Rediscover::select($key, [], self::SHELF), 'id');
+        $local = $this->albums()->reorder()->whereIn('albums.id', $ids)->pluck('albums.id')->all();
+
+        return array_values(array_filter($ids, fn ($id) => in_array($id, $local, true)));
+    }
+
+    /** The shelves that have something to show (a library with no history has none). */
+    private function rediscoverShelves(int $start, int $count): array
+    {
+        $shelves = [];
+        foreach ($this->rediscoverSections() as $key => $section) {
+            $n = count($this->rediscoverAlbumIds($key));
+            if ($n > 0) {
+                $shelves[] = $this->container('rd:'.$key, 'rd', $section['title'], $n);
+            }
+        }
+
+        return ['objects' => array_slice($shelves, $start, $count), 'total' => count($shelves)];
+    }
+
+    private function rediscoverAlbums(string $key, int $start, int $count): ?array
+    {
+        if (!isset($this->rediscoverSections()[$key])) {
+            return null;
+        }
+
+        $ids = $this->rediscoverAlbumIds($key);
+        $albums = Album::with('artist')->whereIn('id', array_slice($ids, $start, $count))->get()->keyBy('id');
+
+        return ['objects' => array_values(array_filter(array_map(fn ($id) => ($a = $albums->get($id)) ? $this->albumObject($a, 'rd:'.$key) : null, array_slice($ids, $start, $count)))), 'total' => count($ids)];
+    }
+
+    /** A random pick of albums, new on every browse. */
+    private function randomAlbums(int $start, int $count): array
+    {
+        $albums = $this->albums()->reorder()->with('artist')->inRandomOrder()->limit(self::SHELF)->get();
+
+        return ['objects' => $albums->slice($start, $count)->map(fn (Album $a) => $this->albumObject($a, 'ra'))->values()->all(), 'total' => $albums->count()];
     }
 
     /** The newest 100 tracks, newest first. */

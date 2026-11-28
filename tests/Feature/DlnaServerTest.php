@@ -106,8 +106,8 @@ class DlnaServerTest extends TestCase
 
         [$didl, $returned, $total] = $this->didl('0');
 
-        $this->assertSame(5, $total);
-        $this->assertSame(['Artists', 'Albums', 'Genres', 'Playlists', 'Recently added'], array_map(fn ($c) => (string) $c->children('http://purl.org/dc/elements/1.1/')->title, iterator_to_array($didl->container, false)));
+        $this->assertSame(7, $total);
+        $this->assertSame(['Artists', 'Albums', 'Genres', 'Playlists', 'Recently added', 'Rediscover', 'Random albums'], array_map(fn ($c) => (string) $c->children('http://purl.org/dc/elements/1.1/')->title, iterator_to_array($didl->container, false)));
     }
 
     public function test_only_local_files_are_listed(): void
@@ -205,9 +205,11 @@ class DlnaServerTest extends TestCase
         [$didl] = $this->didl('rc');
         $this->assertSame('New', (string) $didl->item[0]->children('http://purl.org/dc/elements/1.1/')->title);
 
-        $this->soap('GetSystemUpdateID', [])[0]->assertOk()->assertSee('<Id>1</Id>', false);
+        $before = DlnaServerSettings::updateId();
+        $this->soap('GetSystemUpdateID', [])[0]->assertOk()->assertSee('<Id>'.$before.'</Id>', false);
         DlnaServerSettings::bumpUpdateId();
-        $this->soap('GetSystemUpdateID', [])[0]->assertSee('<Id>2</Id>', false);
+        $this->assertSame($before + 1, DlnaServerSettings::updateId());
+        $this->soap('GetSystemUpdateID', [])[0]->assertSee('<Id>'.($before + 1).'</Id>', false);
         $this->soap('GetSearchCapabilities', [])[0]->assertOk();
 
         $this->soap('GetProtocolInfo', [], 'ConnectionManager')[0]->assertOk()->assertSee('http-get:*:', false);
@@ -227,5 +229,99 @@ class DlnaServerTest extends TestCase
         $this->post('/settings/dlna/server', ['name' => ''])->assertRedirect();
         $this->assertFalse(DlnaServerSettings::enabled());
         $this->assertSame('ReMoment', DlnaServerSettings::friendlyName());
+    }
+
+    private function search(string $criteria, string $sort = '', string $container = '0', int $start = 0, int $count = 0): array
+    {
+        [$response, $xml] = $this->soap('Search', ['ContainerID' => $container, 'SearchCriteria' => $criteria, 'Filter' => '*', 'StartingIndex' => $start, 'RequestedCount' => $count, 'SortCriteria' => $sort]);
+        $response->assertOk();
+        $out = $xml->children('http://schemas.xmlsoap.org/soap/envelope/')->Body->children('urn:schemas-upnp-org:service:ContentDirectory:1')->SearchResponse->children('');
+
+        return [simplexml_load_string((string) $out->Result), (int) $out->TotalMatches];
+    }
+
+    private function titles(\SimpleXMLElement $didl, string $node = 'item'): array
+    {
+        return array_map(fn ($i) => (string) $i->children('http://purl.org/dc/elements/1.1/')->title, iterator_to_array($didl->{$node}, false));
+    }
+
+    public function test_search_finds_tracks_by_title_artist_and_album(): void
+    {
+        $this->enable();
+        $a = $this->album('Coldplay', 'Parachutes');
+        $b = $this->album('Muse', 'Absolution');
+        $this->makeAnalysedTrack($a, 'Yellow');
+        $this->makeAnalysedTrack($b, 'Hysteria');
+        $this->makeLibraryTrack($a, 'Only on the NAS', true, null, null, 'dlna:1');
+
+        [$didl, $total] = $this->search('upnp:class derivedfrom "object.item.audioItem" and dc:title contains "yel"');
+        $this->assertSame([1, ['Yellow']], [$total, $this->titles($didl)]);
+
+        [$didl] = $this->search('upnp:artist contains "muse"');
+        $this->assertSame(['Hysteria'], $this->titles($didl));
+
+        [$didl] = $this->search('upnp:album = "parachutes" or dc:title contains "hyst"', '-dc:title');
+        $this->assertSame(['Yellow', 'Hysteria'], $this->titles($didl));
+
+        [$didl, $total] = $this->search('dc:title contains "nas"');
+        $this->assertSame(0, $total, 'DLNA-only tracks are not served');
+
+        [, $none] = $this->search('dc:size = "1"');
+        $this->assertSame(0, $none, 'an unknown property matches nothing');
+    }
+
+    public function test_search_can_ask_for_albums_and_artists_and_stay_in_a_container(): void
+    {
+        $this->enable();
+        $a = $this->album('Coldplay', 'Parachutes');
+        $b = $this->album('Muse', 'Absolution');
+        $this->makeAnalysedTrack($a, 'Yellow');
+        $this->makeAnalysedTrack($b, 'Hysteria');
+
+        [$didl] = $this->search('upnp:class derivedfrom "object.container.album.musicAlbum" and dc:title contains "abs"');
+        $this->assertSame(['Absolution'], $this->titles($didl, 'container'));
+
+        [$didl] = $this->search('upnp:class = "object.container.person.musicArtist"', '-dc:title');
+        $this->assertSame(['Muse', 'Coldplay'], $this->titles($didl, 'container'));
+
+        [$didl] = $this->search('dc:title contains ""', '', 'al:'.$b->id);
+        $this->assertSame(['Hysteria'], $this->titles($didl));
+    }
+
+    public function test_search_errors(): void
+    {
+        $this->enable();
+
+        [$response] = $this->soap('Search', ['ContainerID' => '0', 'SearchCriteria' => 'dc:title matches "x"', 'SortCriteria' => '']);
+        $response->assertStatus(500)->assertSee('708');
+        [$response] = $this->soap('Search', ['ContainerID' => '0', 'SearchCriteria' => '*', 'SortCriteria' => '+dc:size']);
+        $response->assertStatus(500)->assertSee('709');
+        [$response] = $this->soap('Search', ['ContainerID' => 'nope', 'SearchCriteria' => '*', 'SortCriteria' => '']);
+        $response->assertStatus(500)->assertSee('710');
+
+        $this->soap('GetSortCapabilities', [])[0]->assertSee('dc:title', false);
+    }
+
+    public function test_the_random_shelf_lists_local_albums_and_rediscover_is_empty_without_history(): void
+    {
+        $this->enable();
+        $album = $this->album();
+        $this->makeAnalysedTrack($album, 'Yellow');
+        $this->makeLibraryTrack($this->album('NAS', 'Elsewhere'), 'Remote', true, null, null, 'dlna:1');
+
+        [$didl, , $total] = $this->didl('ra');
+        $this->assertSame(1, $total);
+        $this->assertSame(['Parachutes'], $this->titles($didl, 'container'));
+
+        [, , $shelves] = $this->didl('rd');
+        $this->assertSame(0, $shelves, 'no plays, no favorites: nothing to rediscover yet');
+        [, , $favorites] = $this->didl('rd:'.\App\Domain\Library\Rediscover::FORGOTTEN_FAVORITES);
+        $this->assertSame(0, $favorites);
+
+        $album->update(['favorited_at' => now()->subYear()]);
+        \Illuminate\Support\Facades\Cache::flush();
+        [$didl, , $favorites] = $this->didl('rd:'.\App\Domain\Library\Rediscover::FORGOTTEN_FAVORITES);
+        $this->assertSame(1, $favorites);
+        $this->assertSame(['Parachutes'], $this->titles($didl, 'container'));
     }
 }

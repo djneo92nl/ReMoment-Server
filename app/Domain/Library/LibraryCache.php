@@ -29,6 +29,12 @@ final class LibraryCache
     /** Seconds after which an entry is recomputed even when no write was seen: the net under a missed write. */
     public const DEFAULT_MAX_AGE = 21600;
 
+    /** When the library last changed (unix seconds with decimals; 0 when never seen). */
+    public static function changedAt(): float
+    {
+        return (float) Cache::get(self::CHANGED, 0);
+    }
+
     public static function touch(): void
     {
         Cache::forever(self::CHANGED, self::now());

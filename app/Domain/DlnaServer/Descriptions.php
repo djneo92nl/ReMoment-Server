@@ -38,13 +38,18 @@ final class Descriptions
             'GetSearchCapabilities' => [['SearchCaps', 'out', 'SearchCapabilities']],
             'GetSortCapabilities' => [['SortCaps', 'out', 'SortCapabilities']],
             'GetSystemUpdateID' => [['Id', 'out', 'SystemUpdateID']],
+            'Search' => [
+                ['ContainerID', 'in', 'A_ARG_TYPE_ObjectID'], ['SearchCriteria', 'in', 'A_ARG_TYPE_SearchCriteria'], ['Filter', 'in', 'A_ARG_TYPE_Filter'],
+                ['StartingIndex', 'in', 'A_ARG_TYPE_Index'], ['RequestedCount', 'in', 'A_ARG_TYPE_Count'], ['SortCriteria', 'in', 'A_ARG_TYPE_SortCriteria'],
+                ['Result', 'out', 'A_ARG_TYPE_Result'], ['NumberReturned', 'out', 'A_ARG_TYPE_Count'], ['TotalMatches', 'out', 'A_ARG_TYPE_Count'], ['UpdateID', 'out', 'A_ARG_TYPE_UpdateID'],
+            ],
             'Browse' => [
                 ['ObjectID', 'in', 'A_ARG_TYPE_ObjectID'], ['BrowseFlag', 'in', 'A_ARG_TYPE_BrowseFlag'], ['Filter', 'in', 'A_ARG_TYPE_Filter'],
                 ['StartingIndex', 'in', 'A_ARG_TYPE_Index'], ['RequestedCount', 'in', 'A_ARG_TYPE_Count'], ['SortCriteria', 'in', 'A_ARG_TYPE_SortCriteria'],
                 ['Result', 'out', 'A_ARG_TYPE_Result'], ['NumberReturned', 'out', 'A_ARG_TYPE_Count'], ['TotalMatches', 'out', 'A_ARG_TYPE_Count'], ['UpdateID', 'out', 'A_ARG_TYPE_UpdateID'],
             ],
         ], [
-            'A_ARG_TYPE_ObjectID' => ['string'], 'A_ARG_TYPE_Result' => ['string'], 'A_ARG_TYPE_Filter' => ['string'], 'A_ARG_TYPE_SortCriteria' => ['string'],
+            'A_ARG_TYPE_ObjectID' => ['string'], 'A_ARG_TYPE_Result' => ['string'], 'A_ARG_TYPE_SearchCriteria' => ['string'], 'A_ARG_TYPE_Filter' => ['string'], 'A_ARG_TYPE_SortCriteria' => ['string'],
             'A_ARG_TYPE_BrowseFlag' => ['string', ['BrowseMetadata', 'BrowseDirectChildren']], 'A_ARG_TYPE_Index' => ['ui4'], 'A_ARG_TYPE_Count' => ['ui4'], 'A_ARG_TYPE_UpdateID' => ['ui4'],
             'SearchCapabilities' => ['string'], 'SortCapabilities' => ['string'], 'SystemUpdateID' => ['ui4', null, true],
         ]);

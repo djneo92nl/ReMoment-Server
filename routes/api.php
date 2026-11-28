@@ -32,6 +32,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/info', InfoController::class);
 Route::get('/alerts', [AlertController::class, 'index']);
+// The approval handshake of two ReMoment servers (docs/api/peer-requests.md): the importer asks and polls, open and rate limited; the admin decides below.
+Route::middleware('throttle:10,1')->group(function () {
+    Route::post('/peer-requests', [\App\Http\Controllers\Api\PeerRequestController::class, 'store']);
+    Route::get('/peer-requests/{id}', [\App\Http\Controllers\Api\PeerRequestController::class, 'show']);
+});
 Route::middleware('throttle:20,1')->group(function () {
     Route::post('/push/subscribe', [PushSubscriptionController::class, 'store']);
     Route::delete('/push/subscribe', [PushSubscriptionController::class, 'destroy']);
@@ -445,6 +450,16 @@ Route::middleware('admin.token')->group(function () {
     Route::get('/library/exports', [ExportController::class, 'index']);
     Route::get('/library/exports/{id}', [ExportController::class, 'show']);
     Route::delete('/library/exports/{id}', [ExportController::class, 'destroy']);
+
+    // Requests of other ReMoment servers for access to import from this one (docs/api/peer-requests.md)
+    Route::get('/admin/peer-requests', [\App\Http\Controllers\Api\PeerRequestController::class, 'index']);
+    Route::post('/admin/peer-requests/{id}/approve', [\App\Http\Controllers\Api\PeerRequestController::class, 'approve']);
+    Route::post('/admin/peer-requests/{id}/deny', [\App\Http\Controllers\Api\PeerRequestController::class, 'deny']);
+
+    // The source side of an import from another ReMoment server (docs/api/library-export.md)
+    Route::get('/admin/library-export/manifest', [\App\Http\Controllers\Api\LibraryExportController::class, 'manifest']);
+    Route::get('/admin/library-export/tracks', [\App\Http\Controllers\Api\LibraryExportController::class, 'tracks']);
+    Route::get('/admin/library-export/tracks/{trackId}', [\App\Http\Controllers\Api\LibraryExportController::class, 'track'])->whereNumber('trackId');
 
     // Library import from a DLNA server: plan, start, follow, cancel (docs/api/import.md)
     Route::post('/admin/import/dlna/plan', [\App\Http\Controllers\Api\ImportController::class, 'plan']);

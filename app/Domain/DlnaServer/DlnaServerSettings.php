@@ -2,6 +2,7 @@
 
 namespace App\Domain\DlnaServer;
 
+use App\Domain\Library\LibraryCache;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -43,14 +44,18 @@ final class DlnaServerSettings
         return $udn;
     }
 
+    /**
+     * Changes whenever the library does (the time of the last library write, which `LibraryCache` already tracks) and
+     * on `bumpUpdateId()`; a client that caches a browse re-reads when the number differs. Fits an unsigned 32-bit number.
+     */
     public static function updateId(): int
     {
-        return (int) Cache::get(self::UPDATE_ID, 1);
+        return (int) (max(1, (int) LibraryCache::changedAt()) % 4_000_000_000) + (int) Cache::get(self::UPDATE_ID, 0);
     }
 
-    /** Called when the library changes; clients that cache a browse re-read when the number differs. */
+    /** Forces a new SystemUpdateID (a change the library tables do not show). */
     public static function bumpUpdateId(): void
     {
-        Cache::forever(self::UPDATE_ID, self::updateId() + 1);
+        Cache::forever(self::UPDATE_ID, (int) Cache::get(self::UPDATE_ID, 0) + 1);
     }
 }

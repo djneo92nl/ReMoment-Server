@@ -11,6 +11,8 @@ class ImportItem extends Model
 {
     public const KIND_DLNA = 'dlna';
 
+    public const KIND_REMOMENT = 'remoment';
+
     public const QUEUED = 'queued';
 
     public const RUNNING = 'running';

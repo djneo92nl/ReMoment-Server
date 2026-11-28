@@ -6,7 +6,9 @@ use App\Domain\DlnaServer\ContentTree;
 use App\Domain\DlnaServer\Descriptions;
 use App\Domain\DlnaServer\DidlWriter;
 use App\Domain\DlnaServer\DlnaServerSettings;
+use App\Domain\DlnaServer\SearchSyntax;
 use App\Domain\DlnaServer\Soap;
+use App\Domain\DlnaServer\SortCriteria;
 use App\Models\File;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -53,8 +55,9 @@ class DlnaServerController extends Controller
 
         return match ($call['action']) {
             'Browse' => $this->browse($args, $service),
-            'GetSearchCapabilities' => $this->soap(Soap::response('GetSearchCapabilities', $service, ['SearchCaps' => ''])),
-            'GetSortCapabilities' => $this->soap(Soap::response('GetSortCapabilities', $service, ['SortCaps' => ''])),
+            'Search' => $this->search($args, $service),
+            'GetSearchCapabilities' => $this->soap(Soap::response('GetSearchCapabilities', $service, ['SearchCaps' => 'dc:title,dc:creator,upnp:artist,upnp:album,upnp:genre,upnp:class'])),
+            'GetSortCapabilities' => $this->soap(Soap::response('GetSortCapabilities', $service, ['SortCaps' => implode(',', SortCriteria::PROPERTIES)])),
             'GetSystemUpdateID' => $this->soap(Soap::response('GetSystemUpdateID', $service, ['Id' => DlnaServerSettings::updateId()])),
             default => $this->soap(Soap::fault(401, 'Invalid Action'), 500),
         };
@@ -108,6 +111,31 @@ class DlnaServerController extends Controller
 
         return $this->soap(Soap::response('Browse', $service, [
             'Result' => DidlWriter::write($objects), 'NumberReturned' => count($objects), 'TotalMatches' => $total, 'UpdateID' => DlnaServerSettings::updateId(),
+        ]));
+    }
+
+    /** @param  array<string, string>  $args */
+    private function search(array $args, string $service): Response
+    {
+        $start = (int) ($args['StartingIndex'] ?? 0);
+        $count = (int) ($args['RequestedCount'] ?? 0);
+        if ($start < 0 || $count < 0) {
+            return $this->soap(Soap::fault(402, 'Invalid Args'), 500);
+        }
+
+        try {
+            $page = $this->tree->search((string) ($args['ContainerID'] ?? '0'), (string) ($args['SearchCriteria'] ?? ''), (string) ($args['SortCriteria'] ?? ''), $start, $count);
+        } catch (SearchSyntax $e) {
+            // 709 is the sort error, 708 the search one; the message of a sort failure starts with "Cannot sort".
+            return $this->soap(Soap::fault(str_starts_with($e->getMessage(), 'Cannot sort') ? 709 : 708, $e->getMessage()), 500);
+        }
+
+        if ($page === null) {
+            return $this->soap(Soap::fault(710, 'No such container'), 500);
+        }
+
+        return $this->soap(Soap::response('Search', $service, [
+            'Result' => DidlWriter::write($page['objects']), 'NumberReturned' => count($page['objects']), 'TotalMatches' => $page['total'], 'UpdateID' => DlnaServerSettings::updateId(),
         ]));
     }
 

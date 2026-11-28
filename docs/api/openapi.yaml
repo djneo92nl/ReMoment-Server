@@ -2624,7 +2624,7 @@ paths:
       operationId: downloadTrackStem
       security: []
       parameters:
-        - { name: track, in: path, required: true, schema: { type: integer } }
+        - { name: trackId, in: path, required: true, schema: { type: integer } }
         - { name: stem, in: path, required: true, schema: { type: string, enum: [vocals, drums, bass, guitar, piano, other] } }
       responses:
         "200":
@@ -2642,7 +2642,7 @@ paths:
       operationId: removeDeepAnalysis
       security: []
       parameters:
-        - { name: track, in: path, required: true, schema: { type: integer } }
+        - { name: trackId, in: path, required: true, schema: { type: integer } }
         - { name: kind, in: path, required: true, schema: { $ref: "#/components/schemas/DeepAnalysisKind" } }
       responses:
         "200":
@@ -4525,7 +4525,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /admin/tracks/{track}/files:
     parameters:
-      - { name: track, in: path, required: true, schema: { type: integer } }
+      - { name: trackId, in: path, required: true, schema: { type: integer } }
     get:
       tags: [Admin]
       summary: The files behind one track (originals and converted profiles)
@@ -5317,6 +5317,151 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { description: "no_rip_job: the node has no running rip" }
         "422": { description: "invalid: not audio, or unreadable" }
+  /peer-requests:
+    post:
+      tags: [Library]
+      summary: Another ReMoment server asks for access to import from this one (open, rate limited, needs the admin's approval)
+      description: See docs/api/peer-requests.md. Returns the secret once; nothing is granted until the admin approves. 429 when ten requests already wait.
+      operationId: createPeerRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 100 }
+      responses:
+        "202":
+          description: Waiting for approval
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  secret: { type: string }
+                  status: { type: string, enum: [pending] }
+                  expires_in: { type: integer }
+        "429": { description: Too many requests wait for approval }
+  /peer-requests/{id}:
+    get:
+      tags: [Library]
+      summary: Poll a peer request with its secret; approved hands out the admin token once
+      operationId: getPeerRequest
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Peer-Secret, in: header, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [pending, approved, denied, expired] }
+                  token: { type: string, nullable: true, description: "Only once, on the first poll after approval" }
+        "404": { description: "Unknown request or wrong secret" }
+  /admin/peer-requests:
+    get:
+      tags: [Library]
+      summary: Other servers waiting for approval to import from this one
+      operationId: listPeerRequests
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { type: object, additionalProperties: true } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/peer-requests/{id}/approve:
+    post:
+      tags: [Library]
+      summary: Approve a peer request (issues an admin token the peer collects once)
+      operationId: approvePeerRequest
+      security: [{ adminToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Approved }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "Unknown, decided or expired" }
+  /admin/peer-requests/{id}/deny:
+    post:
+      tags: [Library]
+      summary: Deny a peer request
+      operationId: denyPeerRequest
+      security: [{ adminToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Denied }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "Unknown, decided or expired" }
+  /admin/library-export/manifest:
+    get:
+      tags: [Library]
+      summary: What this server exports to a peer (format, server id, counts, model versions)
+      description: The source side of an import from another ReMoment server. See docs/api/library-export.md. Standard and Full profiles.
+      operationId: getLibraryExportManifest
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: object, additionalProperties: true }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/library-export/tracks:
+    get:
+      tags: [Library]
+      summary: Cursor-paged export records of the local tracks (identity, file sha256, metadata, analysis, embedding)
+      description: Ordered by track id; pass `next_cursor` as `cursor` for the next page, null means the end. See docs/api/library-export.md.
+      operationId: listLibraryExportTracks
+      security: [{ adminToken: [] }]
+      parameters:
+        - { name: cursor, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+        - { name: embeddings, in: query, schema: { type: boolean, default: true }, description: Leave the vectors out with 0 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { type: object, additionalProperties: true } }
+                  next_cursor: { type: integer, nullable: true }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/library-export/tracks/{trackId}:
+    get:
+      tags: [Library]
+      summary: One export record
+      operationId: getLibraryExportTrack
+      security: [{ adminToken: [] }]
+      parameters:
+        - { name: trackId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: object, additionalProperties: true }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: Unknown track or no present original file }
   /admin/import/dlna/plan:
     post:
       tags: [Library]
@@ -5838,7 +5983,7 @@ paths:
       - url: http://remoment.local
         description: Not under /api
     parameters:
-      - { name: track, in: path, required: true, schema: { type: integer } }
+      - { name: trackId, in: path, required: true, schema: { type: integer } }
     get:
       tags: [Players]
       summary: The audio of one of the server's own tracks (the `url` of a `play` command)
@@ -8403,11 +8548,12 @@ components:
         current: { type: boolean, description: "True for the token that made this request" }
     ServerInfo:
       type: object
-      required: [name, version, api_version, base_url, api_base_url, artwork_base_url, mqtt]
+      required: [name, version, api_version, server_id, base_url, api_base_url, artwork_base_url, mqtt]
       properties:
         name: { type: string }
         version: { type: string }
         api_version: { type: integer, description: Bumped on breaking changes }
+        server_id: { type: string, format: uuid, description: Stable id of this server (kept across restarts and address changes) }
         base_url: { type: string }
         api_base_url: { type: string }
         artwork_base_url: { type: string, description: "Prefix artwork paths with this, taking the path from /storage/ on" }

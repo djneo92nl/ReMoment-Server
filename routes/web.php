@@ -191,6 +191,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::get('/settings/users', [SettingsController::class, 'users'])->name('settings.users');
+    Route::post('/settings/peer-requests/{id}', [SettingsController::class, 'decidePeerRequest'])->name('settings.peer-requests.decide');
     Route::delete('/settings/app-tokens/{token}', [SettingsController::class, 'revokeAppToken'])->name('settings.app-tokens.destroy');
     Route::get('/settings/health', [SettingsController::class, 'health'])->name('settings.health');
     Route::get('/settings/health/diagnostics', [\App\Http\Controllers\DiagnosticsController::class, 'download'])->name('settings.health.diagnostics');

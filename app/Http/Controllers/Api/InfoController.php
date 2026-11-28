@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Artwork\NowPlayingArtwork;
+use App\Domain\Import\ServerIdentity;
 use App\Domain\System\ServerFeatures;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,8 @@ class InfoController extends Controller
             'name' => config('app.name'),
             'version' => (string) config('app.version'),
             'api_version' => self::API_VERSION,
+            // Stable across restarts and address changes: a peer that imports from this server recognises it again (docs/api/library-export.md).
+            'server_id' => ServerIdentity::id(),
             'base_url' => $baseUrl,
             'api_base_url' => "{$baseUrl}/api",
             'artwork_base_url' => $baseUrl,

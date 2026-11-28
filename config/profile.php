@@ -102,7 +102,7 @@ return [
         'file_storage' => [
             'settings/storage', 'settings/storage/*', 'stream/*', 'tools/export', 'tools/sync',
             'api/admin/sync/*', 'api/sync/*', 'api/nodes/sync/*',
-            'api/admin/storage/*', 'api/admin/import/*', 'api/admin/files/*', 'api/admin/tracks/*', 'api/admin/albums/*', 'api/admin/suggestions/*',
+            'api/admin/storage/*', 'api/admin/import/*', 'api/admin/library-export/*', 'api/peer-requests', 'api/peer-requests/*', 'api/admin/peer-requests', 'api/admin/peer-requests/*', 'api/admin/files/*', 'api/admin/tracks/*', 'api/admin/albums/*', 'api/admin/suggestions/*',
             'api/library/exports', 'api/library/exports/*',
         ],
         'podcasts' => ['api/podcasts', 'api/podcasts/*', 'api/podcast-episodes', 'api/podcast-episodes/*', 'api/devices/*/podcast-episodes/*', 'api/admin/podcasts', 'api/admin/podcasts/*', 'library/podcasts'],

@@ -27,6 +27,7 @@ class InfoApiTest extends TestCase
             'name' => 'ReMoment',
             'version' => '1.4.0',
             'api_version' => 1,
+            'server_id' => $response->json('server_id'),
             'base_url' => 'http://192.168.1.50',
             'api_base_url' => 'http://192.168.1.50/api',
             'artwork_base_url' => 'http://192.168.1.50',
@@ -39,6 +40,8 @@ class InfoApiTest extends TestCase
             ],
             'features' => $response->json('features'),
         ], Arr::except($response->json(), 'placeholder'));
+        $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', $response->json('server_id'));
+        $this->assertSame($response->json('server_id'), $this->getJson('/api/info')->json('server_id'), 'stable');
         InfoFeatures::assertFeatures($response, ['alerts' => true, 'scenes' => true, 'profile' => 'full', 'deep_analysis' => false, 'analysis' => false]);
     }
 
