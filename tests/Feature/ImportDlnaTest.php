@@ -239,4 +239,19 @@ class ImportDlnaTest extends TestCase
         $this->deleteJson('/api/admin/import/batches/'.$batch, [], $headers)->assertOk()->assertJsonPath('cancelled', 1);
         $this->assertSame(ImportItem::CANCELLED, ImportItem::firstOrFail()->status);
     }
+
+    public function test_an_import_started_for_an_owner_puts_the_tracks_in_their_library(): void
+    {
+        $anna = app(\App\Domain\Owner\Owners::class)->create('Anna');
+        $server = $this->server([$this->item('1', 'Yellow', $this->res('http://10.0.0.5:8200/files/1.wav'))]);
+        Bus::fake();
+        app(DlnaImporter::class)->start($server, ['owner_id' => $anna->id]);
+
+        $this->acquire(ImportItem::firstOrFail()->id);
+
+        $track = Track::findOrFail(ImportItem::firstOrFail()->track_id);
+        $this->assertSame(['Anna'], app(\App\Domain\Owner\Ownerships::class)->ownersOf($track)->pluck('name')->all());
+
+        $this->artisan('library:import-dlna', ['--owner' => 'Nobody', '--dry-run' => true])->assertFailed();
+    }
 }

@@ -35,7 +35,7 @@ class DlnaImporter
     }
 
     /**
-     * @param  array{root?: ?string, album?: ?string, limit?: ?int, allow_transcodes?: ?bool}  $options
+     * @param  array{root?: ?string, album?: ?string, limit?: ?int, allow_transcodes?: ?bool, owner_id?: ?int}  $options  `owner_id`: the library owner the imported tracks go to (none: nobody)
      * @return array{
      *     server: string, total: int, importable: int, bytes: int, free_bytes: ?int, min_free_bytes: int, enough_space: bool,
      *     skipped: array<string, int>, skips: list<array{title: string, reason: string}>, skipped_items: list<array>, items: list<array>
@@ -47,6 +47,7 @@ class DlnaImporter
     {
         $allowTranscodes = $options['allow_transcodes'] ?? self::allowTranscodes();
         $limit = isset($options['limit']) ? max(1, (int) $options['limit']) : null;
+        $ownerId = !empty($options['owner_id']) ? (int) $options['owner_id'] : null;
 
         $items = [];
         $skips = [];
@@ -86,7 +87,7 @@ class DlnaImporter
                 'filename' => DlnaResourcePicker::filename($item, $resource),
                 'bytes' => $resource['size'] ?? null,
                 'transcoded' => $picked['transcode_only'],
-                'item' => $this->snapshot($item),
+                'item' => $this->snapshot($item) + ($ownerId ? ['owner_id' => $ownerId] : []),
             ];
         }
 

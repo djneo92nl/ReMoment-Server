@@ -14,6 +14,7 @@ class ImportPeerLibrary extends Command
         {--album= : Only tracks whose album contains this text}
         {--limit= : Import at most this many tracks}
         {--all : Ignore what an earlier full import already fetched and look at the whole library}
+        {--owner= : Put the imported tracks in the library of this profile (its name; without it nobody owns them)}
         {--dry-run : Show the plan (counts, bytes, free space, skips) and stop}
         {--yes : Do not ask for confirmation}';
 
@@ -32,7 +33,15 @@ class ImportPeerLibrary extends Command
             return self::FAILURE;
         }
 
+        $ownerOption = $this->option('owner') ? \App\Models\LibraryOwner::whereRaw('lower(name) = ?', [mb_strtolower((string) $this->option('owner'))])->first() : null;
+        if ($this->option('owner') && $ownerOption === null) {
+            $this->error('No such profile: '.$this->option('owner'));
+
+            return self::FAILURE;
+        }
+
         $options = array_filter([
+            'owner_id' => $ownerOption?->id,
             'artist' => $this->option('artist') ?: null, 'album' => $this->option('album') ?: null,
             'limit' => $this->option('limit') ?: null, 'all' => $this->option('all') ? true : null,
         ], fn ($v) => $v !== null);

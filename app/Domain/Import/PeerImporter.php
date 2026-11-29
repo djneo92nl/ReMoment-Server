@@ -26,6 +26,7 @@ class PeerImporter
         $client = PeerClient::for($peer);
         $cursor = !empty($options['all']) ? 0 : (int) $peer->last_cursor;
         $limit = isset($options['limit']) ? max(1, (int) $options['limit']) : null;
+        $ownerId = !empty($options['owner_id']) ? (int) $options['owner_id'] : null;
 
         $items = [];
         $skips = [];
@@ -75,7 +76,7 @@ class PeerImporter
                 $items[] = [
                     'key' => $key, 'title' => $title, 'filename' => $filename, 'bytes' => $local ? 0 : $size,
                     'url' => $client->streamUrl((string) ($record['file']['stream'] ?? '')),
-                    'item' => ['remote_id' => (int) $record['id'], 'sha256' => $sha, 'title' => $title, 'artist' => $identity['artist'] ?? null, 'album' => $identity['album'] ?? null, 'local_file_id' => $local?->id],
+                    'item' => ['remote_id' => (int) $record['id'], 'sha256' => $sha, 'title' => $title, 'artist' => $identity['artist'] ?? null, 'album' => $identity['album'] ?? null, 'local_file_id' => $local?->id] + ($ownerId ? ['owner_id' => $ownerId] : []),
                 ];
             }
             $cursor = $page['next_cursor'] ?? null;

@@ -8,10 +8,12 @@ use App\Domain\Import\ApplyRemoteRecord;
 use App\Domain\Import\ImportTagFallback;
 use App\Domain\Import\PeerClient;
 use App\Domain\Library\Enrichment;
+use App\Domain\Owner\Ownerships;
 use App\Domain\Storage\FileStore;
 use App\Domain\Storage\LibraryFiles;
 use App\Models\File;
 use App\Models\ImportItem;
+use App\Models\LibraryOwner;
 use App\Models\Media\Metadata;
 use App\Models\Media\Track;
 use App\Models\Peer;
@@ -202,6 +204,11 @@ class AcquireFile implements ShouldBeUnique, ShouldQueue
     private function afterImport(ImportItem $item, File $file, ?Track $track): void
     {
         $reason = $item->kind === ImportItem::KIND_REMOMENT ? $this->applyRemote($item, $file) : null;
+
+        // Into the library of the owner the import was started for (a duplicate only gains the link).
+        if (($ownerId = $item->item['owner_id'] ?? null) && ($owner = LibraryOwner::find($ownerId)) !== null) {
+            app(Ownerships::class)->claimFile($file, $owner);
+        }
 
         if ($track !== null) {
             if ($item->kind === ImportItem::KIND_DLNA && Setting::get('import_unlink_source')) {
