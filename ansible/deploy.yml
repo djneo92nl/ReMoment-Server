@@ -86,13 +86,19 @@
             path: "{{ manager_home | default('/var/lib/remoment-manager') }}/features.json"
         register: manager_features
 
+      # manager.yml installs the Manager; a host it has not run on yet (new VM, restored features.json) has no server.js.
+      - name: Check that the Manager is installed
+        ansible.builtin.stat:
+            path: "{{ manager_dir | default('/opt/remoment-manager') }}/server.js"
+        register: manager_installed
+
       - name: Re-apply the features chosen in the Manager
         ansible.builtin.command:
             cmd: node {{ manager_dir | default('/opt/remoment-manager') }}/server.js --apply-env
         environment:
             REMOMENT_PROJECT_DIR: "{{ app_dir }}"
             REMOMENT_MANAGER_HOME: "{{ manager_home | default('/var/lib/remoment-manager') }}"
-        when: manager_features.stat.exists
+        when: manager_features.stat.exists and manager_installed.stat.exists
         changed_when: false
 
       # The app image is FrankenPHP (docker/frankenphp/Dockerfile, docs/architecture/frankenphp.md), built here on the
