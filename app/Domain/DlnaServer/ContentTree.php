@@ -4,6 +4,7 @@ namespace App\Domain\DlnaServer;
 
 use App\Domain\Artwork\LibraryItemArtwork;
 use App\Domain\Library\Rediscover;
+use App\Domain\Storage\Proxies;
 use App\Domain\Storage\StreamUrl;
 use App\Models\File;
 use App\Models\Media\Album;
@@ -419,6 +420,8 @@ final class ContentTree
             'date' => $track->album?->released_at?->format('Y-m-d'), 'art' => $this->art($track->album?->images),
             'duration' => $file?->duration ?? $track->duration,
             'url' => StreamUrl::withExtension($track->id, $file?->extension),
+            'lossy_url' => Proxies::enabled() && Proxies::known('mp3-mid') && !in_array(strtolower((string) $file?->extension), ['mp3', 'm4a', 'aac'], true)
+                ? StreamUrl::withProfile('mp3-mid', fn () => StreamUrl::withExtension($track->id, $file?->extension)) : null,
             'mime' => $file?->mime_type ?: 'audio/mpeg', 'size' => $file?->size, 'bitrate' => $file?->bitrate,
             'sample_rate' => $file?->sample_rate, 'channels' => $file?->channels, 'bit_depth' => $file?->bit_depth,
         ];

@@ -8,10 +8,10 @@ use App\Integrations\Upnp\DidlLite;
 final class DidlWriter
 {
     /** @param  list<array<string, mixed>>  $objects */
-    public static function write(array $objects): string
+    public static function write(array $objects, bool $lossy = false): string
     {
         return '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
-            .implode('', array_map(fn (array $o) => $o['kind'] === 'item' ? self::item($o) : self::container($o), $objects))
+            .implode('', array_map(fn (array $o) => $o['kind'] === 'item' ? self::item($o, $lossy) : self::container($o), $objects))
             .'</DIDL-Lite>';
     }
 
@@ -25,7 +25,7 @@ final class DidlWriter
             .'<upnp:class>'.self::e($o['class']).'</upnp:class></container>';
     }
 
-    private static function item(array $o): string
+    private static function item(array $o, bool $lossy = false): string
     {
         $mime = $o['mime'];
         // OP=01: byte seeking (the stream route answers Range); CI=0: not converted.
@@ -54,7 +54,17 @@ final class DidlWriter
             .(!empty($o['art']) ? '<upnp:albumArtURI>'.self::e($o['art']).'</upnp:albumArtURI>' : '')
             .'<upnp:class>'.self::e($o['class']).'</upnp:class>'
             .'<res protocolInfo="'.self::e($protocol).'"'.$res.'>'.self::e($o['url']).'</res>'
+            .($lossy && !empty($o['lossy_url']) ? self::lossyRes($o) : '')
             .'</item>';
+    }
+
+    /** A second `res` with the MP3 proxy, for a client that cannot play the original (FLAC and friends). */
+    private static function lossyRes(array $o): string
+    {
+        $protocol = 'http-get:*:audio/mpeg:DLNA.ORG_PN=MP3;DLNA.ORG_OP=01;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000';
+        $duration = !empty($o['duration']) ? ' duration="'.self::e(DidlLite::time((int) $o['duration'])).'"' : '';
+
+        return '<res protocolInfo="'.self::e($protocol).'"'.$duration.'>'.self::e($o['lossy_url']).'</res>';
     }
 
     /** XML text with the characters that break DIDL (`&`, `<`, quotes) escaped; invalid control characters dropped. */

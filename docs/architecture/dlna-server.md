@@ -20,6 +20,10 @@ Rules: only **present, non-hidden files of our own** are listed (no Spotify, no 
 
 `php artisan dlna:serve` runs under supervisor (program `dlna-server`) and idles while the setting is off; `--once` announces once and exits (a check). It binds UDP 1900 and joins 239.255.255.250: **multicast does not cross a Docker bridge**, so the container needs host networking (the same constraint as the device listeners), and Docker Desktop for Mac cannot do it: develop with the app on the host (`composer dev`). Without it a client still works when given the description URL (shown on `/settings/dlna`). The announced `LOCATION` uses `STREAM_BASE_URL`'s host when set, else the address of the interface that talks to the client.
 
+## Lossy second `res`
+
+A client whose User-Agent or `X-AV-Client-Info` contains an entry of `no_flac_clients` (`config/dlna_server.php`, env `DLNA_SERVER_NO_FLAC_CLIENTS`) gets, next to the original, a second `<res>` with the `mp3-mid` proxy (`audio/mpeg`, `DLNA.ORG_CI=1`), when proxies are enabled and the file is not already MP3/AAC. The default list is a guess and unverified on hardware.
+
 ## Not built yet (C3 and C4)
 
-`SortCriteria` on `Browse` (only `Search` sorts today), the second `res` with a lossy proxy for clients without FLAC, client quirks table, REST/MCP for the settings, eventing (never planned), the optional live-Spotify entry (decided against, 2026-11-28), the hardware pass (B&O, Sonos, TVs, WiiM, foobar2000, VLC, BubbleUPnP).
+`SortCriteria` on `Browse` (only `Search` sorts today), REST/MCP for the settings, eventing (never planned), the optional live-Spotify entry (decided against, 2026-11-28), the hardware pass (B&O, Sonos, TVs, WiiM, foobar2000, VLC, BubbleUPnP).

@@ -54,8 +54,8 @@ class DlnaServerController extends Controller
         $args = $call['args'];
 
         return match ($call['action']) {
-            'Browse' => $this->browse($args, $service),
-            'Search' => $this->search($args, $service),
+            'Browse' => $this->browse($args, $service, $this->lacksFlac($request)),
+            'Search' => $this->search($args, $service, $this->lacksFlac($request)),
             'GetSearchCapabilities' => $this->soap(Soap::response('GetSearchCapabilities', $service, ['SearchCaps' => 'dc:title,dc:creator,upnp:artist,upnp:album,upnp:genre,upnp:class'])),
             'GetSortCapabilities' => $this->soap(Soap::response('GetSortCapabilities', $service, ['SortCaps' => implode(',', SortCriteria::PROPERTIES)])),
             'GetSystemUpdateID' => $this->soap(Soap::response('GetSystemUpdateID', $service, ['Id' => DlnaServerSettings::updateId()])),
@@ -83,7 +83,7 @@ class DlnaServerController extends Controller
     }
 
     /** @param  array<string, string>  $args */
-    private function browse(array $args, string $service): Response
+    private function browse(array $args, string $service, bool $lossy = false): Response
     {
         $id = (string) ($args['ObjectID'] ?? '0');
         $flag = (string) ($args['BrowseFlag'] ?? '');
@@ -110,12 +110,12 @@ class DlnaServerController extends Controller
         }
 
         return $this->soap(Soap::response('Browse', $service, [
-            'Result' => DidlWriter::write($objects), 'NumberReturned' => count($objects), 'TotalMatches' => $total, 'UpdateID' => DlnaServerSettings::updateId(),
+            'Result' => DidlWriter::write($objects, $lossy), 'NumberReturned' => count($objects), 'TotalMatches' => $total, 'UpdateID' => DlnaServerSettings::updateId(),
         ]));
     }
 
     /** @param  array<string, string>  $args */
-    private function search(array $args, string $service): Response
+    private function search(array $args, string $service, bool $lossy = false): Response
     {
         $start = (int) ($args['StartingIndex'] ?? 0);
         $count = (int) ($args['RequestedCount'] ?? 0);
@@ -135,11 +135,24 @@ class DlnaServerController extends Controller
         }
 
         return $this->soap(Soap::response('Search', $service, [
-            'Result' => DidlWriter::write($page['objects']), 'NumberReturned' => count($page['objects']), 'TotalMatches' => $page['total'], 'UpdateID' => DlnaServerSettings::updateId(),
+            'Result' => DidlWriter::write($page['objects'], $lossy), 'NumberReturned' => count($page['objects']), 'TotalMatches' => $page['total'], 'UpdateID' => DlnaServerSettings::updateId(),
         ]));
     }
 
     /** The MIME types of the files we serve, as the source protocols of ConnectionManager. */
+    /** Whether the client is known (config/dlna_server.php, by User-Agent or X-AV-Client-Info) not to play FLAC. */
+    private function lacksFlac(Request $request): bool
+    {
+        $agent = strtolower($request->userAgent().' '.$request->header('X-AV-Client-Info', ''));
+        foreach ((array) config('dlna_server.no_flac_clients', []) as $needle) {
+            if ($needle !== '' && str_contains($agent, strtolower($needle))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function protocolInfo(): string
     {
         $mimes = File::where('status', File::PRESENT)->whereNotNull('mime_type')->distinct()->pluck('mime_type')->all() ?: ['audio/mpeg', 'audio/flac'];
