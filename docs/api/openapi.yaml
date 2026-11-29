@@ -8685,12 +8685,14 @@ components:
         name: { type: string }
         driver: { type: string, enum: [local, s3] }
         role: { type: string, enum: [library, inbox] }
+        library_owner_id: { type: integer, nullable: true, description: "Whose library a scan of this location fills; null is House (only once profiles exist)" }
         config: { type: object, additionalProperties: true, description: "Without `key` and `secret`: those never leave the server" }
         files_count: { type: integer }
         last_scanned_at: { type: string, format: date-time, nullable: true }
     StorageLocationInput:
       type: object
       properties:
+        library_owner_id: { type: integer, nullable: true, description: "Whose library a scan fills; null is House" }
         name: { type: string, maxLength: 100, description: "Unique; required on create" }
         driver: { type: string, enum: [local, s3], description: "Required on create" }
         role: { type: string, enum: [library, inbox] }

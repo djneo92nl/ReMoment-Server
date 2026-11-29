@@ -4,10 +4,13 @@ namespace App\Services\Local;
 
 use App\Domain\Analysis\AudioAnalysis;
 use App\Domain\Library\Enrichment;
+use App\Domain\Owner\Owners;
+use App\Domain\Owner\Ownerships;
 use App\Domain\Storage\CoverExtractor;
 use App\Domain\Storage\FileIndexer;
 use App\Domain\Storage\FileStore;
 use App\Models\File;
+use App\Models\LibraryOwner;
 use App\Models\StorageLocation;
 
 /**
@@ -35,6 +38,10 @@ class LocalLibraryScanner
 
         $store = new FileStore($location);
         $seen = [];
+
+        // New files are put in the library of the location's owner, else House (decided 2026-11-28), but only once profiles are in use:
+        // an install without any keeps its tracks unowned and shows no House.
+        $claimFor = LibraryOwner::where('is_house', false)->exists() ? ($location->owner ?? app(Owners::class)->house()) : null;
         $handled = 0;
 
         foreach ($store->files() as $path => $_) {
@@ -43,6 +50,9 @@ class LocalLibraryScanner
 
             if ($file) {
                 $seen[] = $file->id;
+                if ($claimFor !== null && $outcome === FileIndexer::NEW) {
+                    app(Ownerships::class)->claimFile($file, $claimFor);
+                }
             }
             if ($file && $outcome !== FileIndexer::UNCHANGED) {
                 $handled++;

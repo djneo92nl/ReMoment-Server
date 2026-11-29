@@ -193,4 +193,38 @@ class OwnershipTest extends TestCase
 
         return $stream;
     }
+
+    private function scanOneFile(string $name = 'one.wav'): void
+    {
+        file_put_contents($this->base.'/library/'.$name, $this->wav(8000 + strlen($name) * 10));
+        app(\App\Services\Local\LocalLibraryScanner::class)->scan(StorageLocation::library());
+    }
+
+    public function test_a_scan_leaves_tracks_unowned_while_there_are_no_profiles(): void
+    {
+        $this->scanOneFile();
+
+        $this->assertSame(1, File::count());
+        $this->assertSame(0, DB::table('library_ownerships')->count());
+        $this->assertNull(LibraryOwner::where('is_house', true)->first(), 'no House appears by itself');
+    }
+
+    public function test_a_scan_puts_new_files_with_house_or_the_locations_owner(): void
+    {
+        $anna = $this->owner('Anna');
+
+        $this->scanOneFile('one.wav');
+        $this->assertSame(['House'], app(Ownerships::class)->ownersOf(File::firstOrFail()->tracks()->firstOrFail())->pluck('name')->all());
+
+        StorageLocation::library()->update(['library_owner_id' => $anna->id]);
+        $this->scanOneFile('another-one.wav');
+        $second = File::where('path', 'like', '%another%')->orWhere('path', 'like', '%Unknown%')->get()->last();
+        $this->assertContains('Anna', DB::table('library_ownerships')->join('library_owners', 'library_owners.id', '=', 'library_ownerships.library_owner_id')->pluck('name')->all());
+        $this->assertNotNull($second);
+
+        // A rescan adds no link to files already seen.
+        $before = DB::table('library_ownerships')->count();
+        app(\App\Services\Local\LocalLibraryScanner::class)->scan(StorageLocation::library());
+        $this->assertSame($before, DB::table('library_ownerships')->count());
+    }
 }

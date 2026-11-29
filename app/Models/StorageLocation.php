@@ -15,7 +15,7 @@ class StorageLocation extends Model
 
     public const ROLE_INBOX = 'inbox';
 
-    protected $fillable = ['name', 'driver', 'config', 'role', 'last_scanned_at'];
+    protected $fillable = ['name', 'driver', 'config', 'role', 'last_scanned_at', 'library_owner_id'];
 
     protected $hidden = ['config'];
 
@@ -23,6 +23,12 @@ class StorageLocation extends Model
         'config' => 'encrypted:array',
         'last_scanned_at' => 'datetime',
     ];
+
+    /** Whose library a scan of this location fills; null is House (docs/api/owners.md). */
+    public function owner(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(LibraryOwner::class, 'library_owner_id');
+    }
 
     public function files(): HasMany
     {

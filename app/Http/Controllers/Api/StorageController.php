@@ -173,6 +173,7 @@ class StorageController extends Controller
             'name' => [$existing ? 'sometimes' : 'required', 'string', 'max:100', Rule::unique('storage_locations', 'name')->ignore($existing?->id)],
             'driver' => [$existing ? 'sometimes' : 'required', Rule::in(StorageLocation::DRIVERS)],
             'role' => ['sometimes', Rule::in([StorageLocation::ROLE_LIBRARY, StorageLocation::ROLE_INBOX])],
+            'library_owner_id' => ['sometimes', 'nullable', 'integer', 'exists:library_owners,id'],
             'config' => [$existing ? 'sometimes' : 'required', 'array'],
             'config.root' => ['required_if:driver,local', 'string'],
             'config.bucket' => ['required_if:driver,s3', 'string'],
@@ -189,7 +190,7 @@ class StorageController extends Controller
         $config = $location->config ?? [];
 
         return [
-            'id' => $location->id, 'name' => $location->name, 'driver' => $location->driver, 'role' => $location->role,
+            'id' => $location->id, 'name' => $location->name, 'driver' => $location->driver, 'role' => $location->role, 'library_owner_id' => $location->library_owner_id,
             'config' => array_diff_key($config, array_flip(['key', 'secret'])),
             'files_count' => $location->files_count ?? $location->files()->count(),
             'last_scanned_at' => $location->last_scanned_at?->toIso8601String(),
