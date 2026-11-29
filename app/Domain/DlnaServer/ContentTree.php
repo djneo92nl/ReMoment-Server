@@ -63,10 +63,22 @@ final class ContentTree
     }
 
     /**
+     * `$sort` (`SortCriteria`) applies to the Artists, Albums and genre lists; the other containers keep their own order.
+     *
      * @return array{objects: list<array<string, mixed>>, total: int}|null null when the id is not a container
+     *
+     * @throws SearchSyntax a sort property that is not supported
      */
-    public function children(string $id, int $start = 0, int $count = 0): ?array
+    public function children(string $id, int $start = 0, int $count = 0, string $sort = ''): ?array
     {
+        $order = SortCriteria::parse($sort);
+        $sorted = function (Builder $query, string $kind) use ($order): Builder {
+            if ($order !== []) {
+                $this->order($query->reorder(), $kind, $order);
+            }
+
+            return $query;
+        };
         $start = max(0, $start);
         $count = $count <= 0 ? self::MAX_PAGE : min($count, self::MAX_PAGE);
 
@@ -79,8 +91,8 @@ final class ContentTree
         [$kind, $key] = $this->split($id);
 
         return match (true) {
-            $id === 'ar' => $this->page($this->artists(), $start, $count, fn (Artist $a) => $this->artistObject($a)),
-            $id === 'al' => $this->page($this->albums()->with('artist'), $start, $count, fn (Album $a) => $this->albumObject($a, 'al')),
+            $id === 'ar' => $this->page($sorted($this->artists(), 'artist'), $start, $count, fn (Artist $a) => $this->artistObject($a)),
+            $id === 'al' => $this->page($sorted($this->albums()->with('artist'), 'album'), $start, $count, fn (Album $a) => $this->albumObject($a, 'al')),
             $id === 'ge' => $this->page(Genre::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name'), $start, $count,
                 fn (Genre $g) => $this->container('ge:'.$g->id, 'ge', $g->name, $this->localTracks()->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $g->id))->count())),
             $id === 'pl' => $this->page(Playlist::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name'), $start, $count, fn (Playlist $p) => $this->playlistObject($p)),
@@ -90,7 +102,7 @@ final class ContentTree
             $kind === 'rd' => $this->rediscoverAlbums($key, $start, $count),
             $kind === 'ar' => $this->artistChildren($key, $start, $count),
             $kind === 'al' => $this->albumTracks($key, $start, $count),
-            $kind === 'ge' => $this->page($this->localTracks()->with('album', 'artist')->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $key))->orderBy('tracks.name'), $start, $count, fn (Track $t) => $this->trackObject($t, $id)),
+            $kind === 'ge' => $this->page($sorted($this->localTracks()->with('album', 'artist')->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $key))->orderBy('tracks.name'), 'track'), $start, $count, fn (Track $t) => $this->trackObject($t, $id)),
             $kind === 'pl' => $this->playlistTracks($key, $start, $count),
             default => null,
         };

@@ -351,6 +351,9 @@ Route::middleware('admin.token')->group(function () {
     Route::post('/admin/analysis/files/{file}/retry', [\App\Http\Controllers\Api\AdminAnalysisController::class, 'retry']);
 
     // Library settings and maintenance (docs/api/admin-library.md)
+    // ReMoment as a DLNA MediaServer: on/off and name (docs/architecture/dlna-server.md)
+    Route::get('/admin/dlna-server', [\App\Http\Controllers\Api\DlnaServerSettingsController::class, 'show']);
+    Route::put('/admin/dlna-server', [\App\Http\Controllers\Api\DlnaServerSettingsController::class, 'update']);
     Route::get('/admin/library/settings', [\App\Http\Controllers\Api\AdminLibraryController::class, 'settings']);
     Route::put('/admin/library/settings', [\App\Http\Controllers\Api\AdminLibraryController::class, 'updateSettings']);
     Route::post('/admin/library/maintenance/{action}', [\App\Http\Controllers\Api\AdminLibraryController::class, 'maintenance']);

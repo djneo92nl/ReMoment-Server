@@ -4202,6 +4202,42 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
         "502": { description: "`driver_error`" }
         "503": { description: "`unreachable`" }
+  /admin/dlna-server:
+    get:
+      tags: [Admin]
+      summary: Settings of ReMoment as a DLNA MediaServer (docs/architecture/dlna-server.md)
+      operationId: getAdminDlnaServer
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminDlnaServer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/NotAvailableInProfile" }
+    put:
+      tags: [Admin]
+      summary: Switch the DLNA server on or off, or rename it (only the keys sent)
+      operationId: updateAdminDlnaServer
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: { type: boolean }
+                name: { type: string, nullable: true, maxLength: 60, description: "Empty = ReMoment" }
+      responses:
+        "200":
+          description: The settings after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminDlnaServer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /admin/library/settings:
     get:
       tags: [Admin]
@@ -8870,6 +8906,12 @@ components:
         enabled: { type: boolean, description: "The opt-in setting; false = `data` is empty by choice" }
         location: { type: string, nullable: true, description: "The place filter applied, null = everywhere" }
         data: { type: array, items: { $ref: "#/components/schemas/Concert" } }
+    AdminDlnaServer:
+      type: object
+      properties:
+        enabled: { type: boolean, description: "Off by default" }
+        name: { type: string }
+        udn: { type: string, description: "Stable device id clients recognise the server by" }
     AdminLibrarySettings:
       type: object
       properties:

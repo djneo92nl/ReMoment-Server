@@ -102,7 +102,11 @@ class DlnaServerController extends Controller
             $objects = [$object];
             $total = 1;
         } else {
-            $page = $this->tree->children($id, $start, $count);
+            try {
+                $page = $this->tree->children($id, $start, $count, (string) ($args['SortCriteria'] ?? ''));
+            } catch (SearchSyntax $e) {
+                return $this->soap(Soap::fault(709, $e->getMessage()), 500);
+            }
             if ($page === null) {
                 return $this->soap(Soap::fault($this->tree->metadata($id) === null ? 701 : 710, $this->tree->metadata($id) === null ? 'No such object' : 'No such container'), 500);
             }

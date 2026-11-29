@@ -110,6 +110,25 @@ class DlnaServerTest extends TestCase
         $this->assertSame(['Artists', 'Albums', 'Genres', 'Playlists', 'Recently added', 'Rediscover', 'Random albums'], array_map(fn ($c) => (string) $c->children('http://purl.org/dc/elements/1.1/')->title, iterator_to_array($didl->container, false)));
     }
 
+    public function test_browse_sorts_a_list_and_refuses_an_unknown_sort_property(): void
+    {
+        $this->enable();
+        $this->makeAnalysedTrack($this->album('Bee', 'First'), 'One');
+        $this->makeAnalysedTrack($this->album('Ant', 'Second'), 'Two');
+
+        $titles = function (string $sort) {
+            [$response, $xml] = $this->soap('Browse', ['ObjectID' => 'ar', 'BrowseFlag' => 'BrowseDirectChildren', 'Filter' => '*', 'StartingIndex' => 0, 'RequestedCount' => 0, 'SortCriteria' => $sort]);
+            $out = $xml->children('http://schemas.xmlsoap.org/soap/envelope/')->Body->children('urn:schemas-upnp-org:service:ContentDirectory:1')->BrowseResponse->children('');
+            $didl = simplexml_load_string((string) $out->Result);
+
+            return array_map(fn ($c) => (string) $c->children('http://purl.org/dc/elements/1.1/')->title, iterator_to_array($didl->container, false));
+        };
+
+        $this->assertSame(['Ant', 'Bee'], $titles('+dc:title'));
+        $this->assertSame(['Bee', 'Ant'], $titles('-dc:title'));
+        $this->soap('Browse', ['ObjectID' => 'ar', 'BrowseFlag' => 'BrowseDirectChildren', 'SortCriteria' => 'dc:size'])[0]->assertStatus(500)->assertSee('709');
+    }
+
     public function test_only_local_files_are_listed(): void
     {
         $this->enable();
