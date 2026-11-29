@@ -207,6 +207,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/settings/devices', [SettingsController::class, 'devices'])->name('settings.devices');
 
+    Route::get('/settings/peers', [\App\Http\Controllers\PeerSettingsController::class, 'index'])->name('settings.peers');
+    Route::post('/settings/peers', [\App\Http\Controllers\PeerSettingsController::class, 'store'])->name('settings.peers.store');
+    Route::post('/settings/peers/{peer}/refresh', [\App\Http\Controllers\PeerSettingsController::class, 'refresh'])->name('settings.peers.refresh');
+    Route::delete('/settings/peers/{peer}', [\App\Http\Controllers\PeerSettingsController::class, 'destroy'])->name('settings.peers.destroy');
     Route::get('/settings/owners', [\App\Http\Controllers\OwnerSettingsController::class, 'index'])->name('settings.owners');
     Route::post('/settings/owners', [\App\Http\Controllers\OwnerSettingsController::class, 'store'])->name('settings.owners.store');
     Route::put('/settings/owners/{owner}', [\App\Http\Controllers\OwnerSettingsController::class, 'update'])->name('settings.owners.update');

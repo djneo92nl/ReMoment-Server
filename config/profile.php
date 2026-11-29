@@ -100,7 +100,7 @@ return [
             'library/wishlist', 'library/collection',
         ],
         'file_storage' => [
-            'settings/storage', 'settings/storage/*', 'stream/*', 'tools/export', 'tools/sync',
+            'settings/storage', 'settings/storage/*', 'settings/peers', 'settings/peers/*', 'stream/*', 'tools/export', 'tools/sync',
             'api/admin/sync/*', 'api/sync/*', 'api/nodes/sync/*',
             'api/admin/storage/*', 'api/admin/import/*', 'api/admin/library-export/*', 'api/admin/peers', 'api/admin/peers/*', 'api/peer-requests', 'api/peer-requests/*', 'api/admin/peer-requests', 'api/admin/peer-requests/*', 'api/admin/files/*', 'api/admin/tracks/*', 'api/admin/albums/*', 'api/admin/suggestions/*',
             'api/library/exports', 'api/library/exports/*',

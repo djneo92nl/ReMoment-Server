@@ -69,6 +69,12 @@
                 {{ $dlnaServerCount }} {{ $dlnaServerCount === 1 ? 'server' : 'servers' }}
             </x-settings-row>
             @endif
+            @if(\App\Domain\Profile\Profile::allows('file_storage'))
+            <x-settings-row href="{{ route('settings.peers') }}" icon="fa-solid fa-network-wired"
+                             label="Other ReMoment servers">
+                {{ \App\Models\Peer::count() }} {{ \Illuminate\Support\Str::plural('server', \App\Models\Peer::count()) }} to import from
+            </x-settings-row>
+            @endif
             <x-settings-row href="{{ route('settings.services') }}" icon="fa-solid fa-key"
                              label="Services & keys">
                 @php($missingServices = collect(\App\Domain\Credentials\ServiceCredentials::all())->keys()->reject(fn ($id) => \App\Domain\Credentials\ServiceCredentials::configured($id))->count())
