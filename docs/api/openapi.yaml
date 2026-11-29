@@ -5525,6 +5525,112 @@ paths:
         "200": { description: Deleted }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "422": { description: The House owner }
+  /admin/peers:
+    get:
+      tags: [Library]
+      summary: Other ReMoment servers this one imports from
+      operationId: listPeers
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Peer" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    post:
+      tags: [Library]
+      summary: Ask another ReMoment server for access to import from it (approval handshake)
+      description: Its admin approves under Settings > Admin & Apps; `refresh` then collects the token. See docs/api/peer-requests.md.
+      operationId: addPeer
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, maxLength: 255 }
+      responses:
+        "200": { description: Already connected, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Peer" } } } } } }
+        "202": { description: Waiting for the other admin, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Peer" } } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { description: "Not a ReMoment server, this server itself, no library, or an incompatible version" }
+  /admin/peers/{peer}:
+    parameters:
+      - { name: peer, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [Library]
+      summary: Forget a peer (sign "Import peer" out on that server too)
+      operationId: removePeer
+      security: [{ adminToken: [] }]
+      responses:
+        "200": { description: Removed }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/peers/{peer}/refresh:
+    post:
+      tags: [Library]
+      summary: Check whether the other admin approved; an approval stores the token
+      operationId: refreshPeer
+      security: [{ adminToken: [] }]
+      parameters:
+        - { name: peer, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: The peer, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Peer" } } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "502": { description: The other server did not answer }
+  /admin/peers/{peer}/plan:
+    post:
+      tags: [Library]
+      summary: Pre-flight of an import from a peer (downloads, already here, size, free space, skips); moves nothing
+      operationId: planPeerImport
+      security: [{ adminToken: [] }]
+      parameters:
+        - { name: peer, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerImportRequest" }
+      responses:
+        "200": { description: The plan, content: { application/json: { schema: { type: object, properties: { data: { type: object, additionalProperties: true } } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "502": { description: The other server did not answer }
+  /admin/peers/{peer}/import:
+    post:
+      tags: [Library]
+      summary: Start an import from a peer; one queued download per new track (poll the batch)
+      operationId: startPeerImport
+      security: [{ adminToken: [] }]
+      parameters:
+        - { name: peer, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeerImportRequest" }
+      responses:
+        "202":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      batch: { type: string }
+                      queued: { type: integer }
+                      skipped: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { description: "Not approved yet, no library location, or it does not fit" }
+        "502": { description: The other server did not answer }
   /peer-requests:
     post:
       tags: [Library]
@@ -8312,6 +8418,24 @@ components:
               playlist: { type: string }
 
   schemas:
+    Peer:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        url: { type: string }
+        server_id: { type: string }
+        status: { type: string, enum: [pending, active, denied, expired] }
+        last_cursor: { type: integer, description: "The highest track id of the other server a full import has fetched" }
+        last_seen_at: { type: string, format: date-time, nullable: true }
+    PeerImportRequest:
+      type: object
+      properties:
+        artist: { type: string, nullable: true }
+        album: { type: string, nullable: true }
+        limit: { type: integer, nullable: true }
+        all: { type: boolean, nullable: true, description: Ignore the cursor of an earlier full import }
+        owner_id: { type: integer, nullable: true, description: The profile whose library gets the tracks }
     Owner:
       type: object
       properties:

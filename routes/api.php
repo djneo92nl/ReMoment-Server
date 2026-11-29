@@ -466,6 +466,14 @@ Route::middleware('admin.token')->group(function () {
     Route::put('/admin/owners/{owner}', [\App\Http\Controllers\Api\OwnerController::class, 'update'])->whereNumber('owner');
     Route::delete('/admin/owners/{owner}', [\App\Http\Controllers\Api\OwnerController::class, 'destroy'])->whereNumber('owner');
 
+    // Other ReMoment servers as an import source: add (handshake), refresh, plan, import (docs/api/import.md)
+    Route::get('/admin/peers', [\App\Http\Controllers\Api\PeerController::class, 'index']);
+    Route::post('/admin/peers', [\App\Http\Controllers\Api\PeerController::class, 'store']);
+    Route::post('/admin/peers/{peer}/refresh', [\App\Http\Controllers\Api\PeerController::class, 'refresh'])->whereNumber('peer');
+    Route::post('/admin/peers/{peer}/plan', [\App\Http\Controllers\Api\PeerController::class, 'plan'])->whereNumber('peer');
+    Route::post('/admin/peers/{peer}/import', [\App\Http\Controllers\Api\PeerController::class, 'import'])->whereNumber('peer');
+    Route::delete('/admin/peers/{peer}', [\App\Http\Controllers\Api\PeerController::class, 'destroy'])->whereNumber('peer');
+
     // Requests of other ReMoment servers for access to import from this one (docs/api/peer-requests.md)
     Route::get('/admin/peer-requests', [\App\Http\Controllers\Api\PeerRequestController::class, 'index']);
     Route::post('/admin/peer-requests/{id}/approve', [\App\Http\Controllers\Api\PeerRequestController::class, 'approve']);

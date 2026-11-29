@@ -39,7 +39,7 @@ A DIDL item can carry several `res`: the original and the server's own transcode
 
 ## Import from another ReMoment server
 
-Part B of the plan, built through the command line (no web UI, REST or MCP for the peers yet). Pair once with the **approval handshake** ([peer-requests.md](peer-requests.md)), then import; the source side is [library-export.md](library-export.md).
+Part B of the plan: the command line, REST (`GET|POST /api/admin/peers`, `POST /api/admin/peers/{id}/refresh|plan|import`, `DELETE /api/admin/peers/{id}`; same body `artist`, `album`, `limit`, `all`, `owner_id`) and the MCP actions `peers`, `add_peer`, `refresh_peer`, `plan_peer`, `import_peer`, `remove_peer` of `import_library`. There is no web page for peers yet; follow a batch with `GET /api/admin/import/batches/{batch}`. Pair once with the **approval handshake** ([peer-requests.md](peer-requests.md)), then import; the source side is [library-export.md](library-export.md).
 
 ```
 php artisan peer:add http://192.168.1.20:8080 --wait=120     # the other admin approves under Settings > Admin & Apps
@@ -59,4 +59,4 @@ Unverified between two real servers; tested with a faked source built from the r
 
 ## Not built yet
 
-"Copy to local library" on album and artist pages, a web UI, REST and MCP for peers and the remote import, playlists and the optional favorites, wants and history, a nightly keep-in-sync, the `import.failed` alert, progress in `StorageTasks`, and the `res` list stored by the scanner (`dlna_res`): the importer browses the server itself. Everything is unverified on real hardware (MiniDLNA, Synology Media Server).
+"Copy to local library" on album and artist pages, a web page for peers, playlists and the optional favorites, wants and history, a nightly keep-in-sync, the `import.failed` alert, progress in `StorageTasks`, and the `res` list stored by the scanner (`dlna_res`): the importer browses the server itself. Everything is unverified on real hardware (MiniDLNA, Synology Media Server).
