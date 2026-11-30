@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * The object tree a DLNA client browses: `0` root, `ar` Artists, `al` Albums, `ge` Genres, `pl` Playlists, `rc` Recently
+ * The object tree a DLNA client browses: `0` root, `ar` Artists, `al` Albums, `tk` Tracks (every local track), `ge` Genres, `pl` Playlists, `rc` Recently
  * added, and below them `ar:{id}`, `al:{id}`, `ge:{id}`, `pl:{id}` and the tracks `tr:{id}`. Ids are strings made from
  * the database id, so they stay stable between browses.
  *
@@ -32,7 +32,7 @@ final class ContentTree
     public const MAX_PAGE = 1000;
 
     private const ROOT = [
-        'ar' => 'Artists', 'al' => 'Albums', 'ge' => 'Genres', 'pl' => 'Playlists', 'rc' => 'Recently added', 'rd' => 'Rediscover', 'ra' => 'Random albums',
+        'ar' => 'Artists', 'al' => 'Albums', 'tk' => 'Tracks', 'ge' => 'Genres', 'pl' => 'Playlists', 'rc' => 'Recently added', 'rd' => 'Rediscover', 'ra' => 'Random albums',
     ];
 
     /** Albums on a shelf of `ra` (a fresh random pick each time it is browsed) and `rd:{section}`. */
@@ -93,6 +93,7 @@ final class ContentTree
         return match (true) {
             $id === 'ar' => $this->page($sorted($this->artists(), 'artist'), $start, $count, fn (Artist $a) => $this->artistObject($a)),
             $id === 'al' => $this->page($sorted($this->albums()->with('artist'), 'album'), $start, $count, fn (Album $a) => $this->albumObject($a, 'al')),
+            $id === 'tk' => $this->page($sorted($this->localTracks()->with('album', 'artist')->orderBy('tracks.name'), 'track'), $start, $count, fn (Track $t) => $this->trackObject($t, 'tk')),
             $id === 'ge' => $this->page(Genre::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name'), $start, $count,
                 fn (Genre $g) => $this->container('ge:'.$g->id, 'ge', $g->name, $this->localTracks()->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $g->id))->count())),
             $id === 'pl' => $this->page(Playlist::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name'), $start, $count, fn (Playlist $p) => $this->playlistObject($p)),
@@ -273,6 +274,7 @@ final class ContentTree
         return match ($root) {
             'ar' => $this->artists()->count(),
             'al' => $this->albums()->count(),
+            'tk' => $this->localTracks()->count(),
             'ge' => Genre::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->count(),
             'pl' => Playlist::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->count(),
             'rc' => min(100, $this->localTracks()->count()),

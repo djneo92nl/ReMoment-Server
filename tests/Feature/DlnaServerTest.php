@@ -106,8 +106,8 @@ class DlnaServerTest extends TestCase
 
         [$didl, $returned, $total] = $this->didl('0');
 
-        $this->assertSame(7, $total);
-        $this->assertSame(['Artists', 'Albums', 'Genres', 'Playlists', 'Recently added', 'Rediscover', 'Random albums'], array_map(fn ($c) => (string) $c->children('http://purl.org/dc/elements/1.1/')->title, iterator_to_array($didl->container, false)));
+        $this->assertSame(8, $total);
+        $this->assertSame(['Artists', 'Albums', 'Tracks', 'Genres', 'Playlists', 'Recently added', 'Rediscover', 'Random albums'], array_map(fn ($c) => (string) $c->children('http://purl.org/dc/elements/1.1/')->title, iterator_to_array($didl->container, false)));
     }
 
     public function test_browse_sorts_a_list_and_refuses_an_unknown_sort_property(): void
@@ -223,6 +223,9 @@ class DlnaServerTest extends TestCase
 
         [$didl] = $this->didl('rc');
         $this->assertSame('New', (string) $didl->item[0]->children('http://purl.org/dc/elements/1.1/')->title);
+
+        [$didl] = $this->didl('tk');
+        $this->assertSame(['New', 'Old'], array_map(fn ($i) => (string) $i->children('http://purl.org/dc/elements/1.1/')->title, iterator_to_array($didl->item, false)));
 
         $before = DlnaServerSettings::updateId();
         $this->soap('GetSystemUpdateID', [])[0]->assertOk()->assertSee('<Id>'.$before.'</Id>', false);
