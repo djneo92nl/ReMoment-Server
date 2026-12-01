@@ -12,6 +12,7 @@ use App\Domain\DlnaServer\SortCriteria;
 use App\Models\File;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
 
 /**
  * ReMoment as a DLNA MediaServer (docs/architecture/import-and-dlna-server.md, part C): the device description, the two
@@ -53,7 +54,7 @@ class DlnaServerController extends Controller
         $service = Descriptions::CONTENT_DIRECTORY;
         $args = $call['args'];
 
-        return match ($call['action']) {
+        $response = match ($call['action']) {
             'Browse' => $this->browse($args, $service, $this->lacksFlac($request)),
             'Search' => $this->search($args, $service, $this->lacksFlac($request)),
             'GetSearchCapabilities' => $this->soap(Soap::response('GetSearchCapabilities', $service, ['SearchCaps' => 'dc:title,dc:creator,upnp:artist,upnp:album,upnp:genre,upnp:class'])),
@@ -61,6 +62,24 @@ class DlnaServerController extends Controller
             'GetSystemUpdateID' => $this->soap(Soap::response('GetSystemUpdateID', $service, ['Id' => DlnaServerSettings::updateId()])),
             default => $this->soap(Soap::fault(401, 'Invalid Action'), 500),
         };
+        $this->logCall($request, $call['action'], $args, $response);
+
+        return $response;
+    }
+
+    /** One line per call in storage/logs/dlna-*.log: who asked what, and how much came back. */
+    private function logCall(Request $request, string $action, array $args, Response $response): void
+    {
+        $body = (string) $response->getContent();
+        $count = fn (string $tag) => preg_match('/<'.$tag.'>(\d+)</', $body, $m) ? (int) $m[1] : null;
+        Log::channel('dlna')->info($action, [
+            'client' => $request->ip(),
+            'agent' => $request->userAgent(),
+            'args' => array_diff_key($args, ['Filter' => true]),
+            'status' => $response->getStatusCode(),
+            'returned' => $count('NumberReturned'),
+            'total' => $count('TotalMatches'),
+        ]);
     }
 
     public function connectionManager(Request $request): Response

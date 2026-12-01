@@ -73,6 +73,16 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Every ContentDirectory call a DLNA client makes (ReMoment as a DLNA server): to see how a client
+        // such as B&O's Moment base harvests the library. DLNA_LOG=false switches it off.
+        'dlna' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/dlna.log'),
+            'level' => env('DLNA_LOG', true) ? 'debug' : 'emergency',
+            'days' => 7,
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

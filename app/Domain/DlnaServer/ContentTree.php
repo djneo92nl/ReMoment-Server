@@ -402,7 +402,9 @@ final class ContentTree
     {
         $albums = $this->albums()->where('albums.artist_id', $artist->id)->count();
 
-        return $this->container('ar:'.$artist->id, 'ar', $artist->name, $albums, ['class' => 'object.container.person.musicArtist']);
+        return $this->container('ar:'.$artist->id, 'ar', $artist->name, $albums, [
+            'class' => 'object.container.person.musicArtist', 'art' => $this->proxied($artist->photoUrl()),
+        ]);
     }
 
     private function albumObject(Album $album, string $parent): array
@@ -444,7 +446,12 @@ final class ContentTree
     /** The cover as a client can fetch it: our processed proxy, never the original URL; null until it is processed. */
     private function art(?array $images): ?string
     {
-        $url = $images[0]['url'] ?? null;
+        return $this->proxied($images[0]['url'] ?? null);
+    }
+
+    /** An image URL as a client can fetch it (see art()); null until it is processed. */
+    private function proxied(?string $url): ?string
+    {
         $proxy = $url ? LibraryItemArtwork::proxy($url, 320) : null;
 
         return $proxy ? (StreamUrl::storage($proxy) ?? $proxy) : null;
