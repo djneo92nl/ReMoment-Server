@@ -16,9 +16,9 @@ use App\Models\DeviceMeta;
  */
 final class AseFeatureGate
 {
-    /** Every key a model list or an override may name. Most are also capability names. */
+    /** Every key a model list or an override may name. Most are also capability names. Queue jump, seek, shuffle and repeat are not here: all ASE music players have them. */
     public const FEATURES = [
-        'queue_jump', 'seek', 'shuffle', 'repeat', 'vote',
+        'vote',
         'device_content', 'streaming_accounts', 'secure_wifi', 'device_media_server',
         'default_volume', 'regional_settings', 'power_timeouts', 'line_in_sensitivity',
         'linked_products', 'association', 'software_update', 'terms_acknowledgement', 'log_reporting',

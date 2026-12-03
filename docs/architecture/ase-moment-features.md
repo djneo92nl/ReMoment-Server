@@ -43,16 +43,16 @@ Every capability below is implemented in the shared ASE `MusicPlayerDriver` (one
    ```php
    'BeoSound Moment' => [
        // ...
-       'ase_features' => ['queue_jump', 'seek', 'shuffle', 'repeat', 'vote', 'device_content',
+       'ase_features' => ['vote', 'device_content',
                           'streaming_accounts', 'default_volume', 'device_media_server', ...],
    ],
    ```
 
-> **Built (phase 1):** `Ase\AseFeatureGate` (feature keys, model list, override, `assert()`), `HardwareFeatures` `contains` entries for `queue_jump seek shuffle repeat vote device_content streaming_accounts device_media_server default_volume regional_settings power_timeouts line_in_sensitivity`, `ase:feature`, `ase_features_override` in the device list/detail JSON, `tests/Feature/AseFeatureGateTest.php`. The Moment's list holds the four keys probed on hardware: `queue_jump`, `seek`, `shuffle`, `repeat`. They report nothing until phase 2 gives the driver the contracts. The gate applies to the music, video and converter ASE drivers.
+> **Built (phase 1):** `Ase\AseFeatureGate` (feature keys, model list, override, `assert()`), `HardwareFeatures` `contains` entries for `vote device_content streaming_accounts device_media_server default_volume regional_settings power_timeouts line_in_sensitivity`, `ase:feature`, `ase_features_override` in the device list/detail JSON, `tests/Feature/AseFeatureGateTest.php`. No model lists anything yet. **Queue jump, seek, shuffle and repeat are not gated** (decided 2026-12-03: every ASE music player has them, so they come from the driver's contracts alone, and stay off the V1 and the converter because those use other driver classes). The gate applies to the music, video and converter ASE drivers.
 
-2. **`HardwareFeatures`:** `REQUIRES` gets entries of a new form, `'seek' => ['ase_features', 'seek', 'contains']`, so `has()` checks list membership. The check applies only to ASE drivers (`is_a($device->device_driver, Ase\MusicPlayerDriver::class, true)` and the video driver). Otherwise Sonos and Spotify would lose `seek`, `shuffle` and `repeat`. A test covers that: Sonos and Spotify keep their capabilities.
+2. **`HardwareFeatures`:** `REQUIRES` gets entries of a new form, `'vote' => ['ase_features', 'vote', 'contains']`, so `has()` checks list membership. The check applies only to ASE drivers (`is_a($device->device_driver, Ase\MusicPlayerDriver::class, true)` and the video driver). Otherwise Sonos and Spotify would lose `seek`, `shuffle` and `repeat`. A test covers that: Sonos and Spotify keep their capabilities.
 3. **Per-device override for testing other models**, so no config edit or deploy is needed. Add `php artisan ase:feature {device} {feature} --on|--off|--reset`, an admin command that writes `device_meta` key `ase_features_override` (JSON `{feature: bool}`). `HardwareFeatures` reads the override before the model list. The device page and `GET /api/devices/{id}` show `ase_features_override` so a test state is never invisible. Overrides are for the device lab. A feature goes into the model list only once it has been verified.
-4. **Driver-side guard as well:** each new connector method starts with `AseFeatureGate::assert($this->device, 'seek')`, which throws `UnsupportedOperationException` (and so the API answers `422 unsupported`). This covers paths that skip `DeviceCapabilities` (MCP, scenes, the feature engine's PHP features).
+4. **Driver-side guard as well:** each new connector method starts with `AseFeatureGate::assert($this->device, 'vote')`, which throws `UnsupportedOperationException` (and so the API answers `422 unsupported`). This covers paths that skip `DeviceCapabilities` (MCP, scenes, the feature engine's PHP features).
 
 Model names are matched on `device_product_type` as today (`BEOSOUND_MOMENT_SOUNDHEART` → "BeoSound Moment").
 
@@ -203,7 +203,7 @@ Consequences for the later phases: phase 2's "PUT `/relation/modify`" is replace
 ## Phases
 
 0. **Probe (read-only plus single deliberate writes, on the Moment).** Re-run `ase:map` while something plays, to see the PlayQueue item links (`/relation/modify`, `/relation/vote`, `/relation/move`, `/relation/insert`). Capture one `playQueueItem` per kind from a browse result. Test one PlayPointer jump and one seek (seconds or ms). Do one `random` and one `repeat` PUT. Do one `BeoSecurity/Sessions` POST (no credential write). Record the results here. Build nothing that depends on an unanswered item.
-1. **Gate infrastructure:** `ase_features`, the `contains` rule in `HardwareFeatures`, `ase:feature` override command, `AseFeatureGate`, and tests (Moment gets them, Essence does not, Sonos/Spotify unaffected, override wins, unknown key rejected).
+1. **Gate infrastructure:** `ase_features`, the `contains` rule in `HardwareFeatures`, `ase:feature` override command, `AseFeatureGate`, and tests (a listed model gets the feature, another does not, Sonos/Spotify unaffected, override wins, unknown key rejected). Queue jump, seek, shuffle and repeat are left out of the gate: all ASE music players have them.
 2. **A: queue jump, seek, shuffle/repeat (+ listener modes), vote, link-based insert/move.** These are the biggest everyday wins and need no new UI beyond enabling existing controls.
 3. **B: device content** (contract, browser, REST, MCP, web browser, notifications).
 4. **C: secure session and streaming accounts,** then secure Wi-Fi.
@@ -220,7 +220,7 @@ Expectations come from the recorded maps; "?" = not mapped or unknown.
 
 | Feature key | Moment | Essence Mk2 | M3 | M5 | V1 | Converter |
 |---|---|---|---|---|---|---|
-| `queue_jump`, `seek` | expected (PlayPointer in map) | ? (PlayQueue present) | ? | ? | no (`PlayQueue` 500) | no (501) |
+| `queue_jump`, `seek` (**not gated**: all ASE music players, per the owner) | works (probed 2026-12-03) | ? (PlayQueue present) | ? | ? | no (`PlayQueue` 500) | no (501) |
 | `shuffle`, `repeat` | expected (`random`/`repeat` in PlayQueue) | ? (has `List` toggles) | ? | ? | no | no |
 | `vote` | Deezer Flow only | ? | ? | ? | no | no |
 | `device_content` | expected (deezer, dlna, moodWheel, netRadio) | ? deezer + netRadio | ? | ? (tuneIn) | dvb/stb only, out of scope | no |

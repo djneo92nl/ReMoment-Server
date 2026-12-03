@@ -51,7 +51,7 @@ php artisan device:sync-sources
 # Map a B&O ASE device's (or NetworkLink/MasterLink converter's) REST API — GET-only crawl; --compare diffs two devices
 php artisan ase:map {device id|ip} [--seed=BeoZone/Zone/Video] [--compare=storage/app/ase-maps/other.json]
 
-# Try an ASE tablet-app feature (queue_jump, seek, shuffle, repeat, vote, ...) on one device before its model lists it in config/devices.php `ase_features`: writes a test override into device_meta `ase_features_override` (shown by GET /api/devices/{id}); without a feature it lists model setting, override and effective state; see docs/architecture/ase-moment-features.md
+# Try an ASE tablet-app feature (vote, device_content, ...) on one device before its model lists it in config/devices.php `ase_features`: writes a test override into device_meta `ase_features_override` (shown by GET /api/devices/{id}); without a feature it lists model setting, override and effective state; see docs/architecture/ase-moment-features.md
 php artisan ase:feature {device id|ip} [{feature} --on|--off|--reset]
 
 # Ask a WiiM the read-only commands of its HTTP API (getStatusEx, getPlayerStatus, getMetaInfo, getPresetInfo, EQ list ...), GET only, and record the answers to storage/app/wiim-probes; see docs/architecture/wiim.md

@@ -20,11 +20,7 @@ final class HardwareFeatures
         'wireless_speakers' => ['wisa', true],
         'wired_speakers' => ['speaker', 'external'],
         // The form [key, value, 'contains'] is a list membership, and applies to ASE devices only (AseFeatureGate): the
-        // same capability on Sonos, Spotify or UPnP is the driver's own business. docs/architecture/ase-moment-features.md.
-        'queue_jump' => ['ase_features', 'queue_jump', 'contains'],
-        'seek' => ['ase_features', 'seek', 'contains'],
-        'shuffle' => ['ase_features', 'shuffle', 'contains'],
-        'repeat' => ['ase_features', 'repeat', 'contains'],
+        // same capability on Sonos, Spotify or UPnP is the driver's own business. Queue jump, seek, shuffle and repeat are not listed: every ASE music player has them. docs/architecture/ase-moment-features.md.
         'vote' => ['ase_features', 'vote', 'contains'],
         'device_content' => ['ase_features', 'device_content', 'contains'],
         'streaming_accounts' => ['ase_features', 'streaming_accounts', 'contains'],
