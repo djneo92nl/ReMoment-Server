@@ -6,6 +6,7 @@ use App\Domain\Device\Cache\Battery;
 use App\Domain\Device\Cache\MultiRoom;
 use App\Domain\Device\DeviceCapabilities;
 use App\Domain\Device\VolumeLimits;
+use App\Integrations\BangOlufsen\Ase\AseFeatureGate;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,6 +24,8 @@ class DeviceListResource extends JsonResource
             'state' => $this->state?->value,
             'last_seen' => $this->last_seen,
             'capabilities' => DeviceCapabilities::for($this->resource),
+            // A feature switched on or off by hand for testing (`ase:feature`), so a test state is never invisible; absent otherwise.
+            'ase_features_override' => $this->when(AseFeatureGate::overrides($this->resource) !== [], fn () => AseFeatureGate::overrides($this->resource)),
             'room' => $this->room ? ['id' => $this->room->id, 'name' => $this->room->name] : null,
             'volume_limit' => VolumeLimits::capFor($this->resource),
             'battery' => Battery::get($this->id)?->toArray(),

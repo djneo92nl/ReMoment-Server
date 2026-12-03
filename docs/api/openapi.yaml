@@ -9906,6 +9906,7 @@ components:
         capabilities:
           type: array
           items: { $ref: "#/components/schemas/Capability" }
+        ase_features_override: { type: object, additionalProperties: { type: boolean }, description: "Only on a B&O ASE device with a hand-set test override (`php artisan ase:feature`): feature key to on/off. A feature in `capabilities` for an ASE device comes from its model list in config/devices.php or from this override." }
         room: { type: object, nullable: true, description: "The room the device is in (null: none); see /rooms", properties: { id: { type: integer }, name: { type: string } } }
         volume_limit: { type: integer, nullable: true, description: "The volume limit that applies now (null: none); a volume above it is lowered to it" }
         battery: { $ref: "#/components/schemas/Battery" }
