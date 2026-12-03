@@ -78,13 +78,23 @@ class AsePlayQueueTest extends TestCase
         $driver->moveInQueue(2, 1);
         $driver->clearQueue();
 
+        // The move appends the new order (unknown, 2, 1: plid-13 now before plid-12) and then deletes the old tail.
         $this->assertSame([
             'DELETE BeoZone/Zone/PlayQueue/plid-12',
-            'PUT BeoZone/Zone/PlayQueue/plid-13?id=plid-12',
+            'POST BeoZone/Zone/PlayQueue',
+            'POST BeoZone/Zone/PlayQueue',
+            'POST BeoZone/Zone/PlayQueue',
+            'DELETE BeoZone/Zone/PlayQueue/plid-11',
+            'DELETE BeoZone/Zone/PlayQueue/plid-12',
+            'DELETE BeoZone/Zone/PlayQueue/plid-13',
             'DELETE BeoZone/Zone/PlayQueue/plid-11',
             'DELETE BeoZone/Zone/PlayQueue/plid-12',
             'DELETE BeoZone/Zone/PlayQueue/plid-13',
         ], array_values(array_filter($api->requests, fn ($r) => !str_starts_with($r, 'GET'))));
+        $this->assertSame(
+            ['http://dlna.test/unknown.flac', 'http://dlna.test/2.flac', 'http://dlna.test/1.flac'],
+            array_values(array_map(fn ($b) => $b['playQueueItem']['track']['dlna']['url'], array_filter($api->bodies, fn ($b) => isset($b['playQueueItem'])))),
+        );
     }
 
     public function test_a_stale_expectation_or_position_is_refused_before_anything_is_deleted(): void
@@ -103,7 +113,7 @@ class AsePlayQueueTest extends TestCase
         $this->assertSame([], array_values(array_filter($api->requests, fn ($r) => !str_starts_with($r, 'GET'))));
     }
 
-    public function test_play_next_inserts_before_the_item_that_follows_the_playing_one_and_add_appends(): void
+    public function test_play_next_never_uses_the_replacing_insert_link_and_add_appends(): void
     {
         $one = $this->track('One', 'http://dlna.test/1.flac');
         $two = $this->track('Two', 'http://dlna.test/2.flac');
@@ -112,7 +122,16 @@ class AsePlayQueueTest extends TestCase
         $driver->playNext(collect([$one, $two]));
         $driver->addToQueue(collect([$two]));
 
-        $this->assertSame(['POST BeoZone/Zone/PlayQueue?id=plid-12', 'POST BeoZone/Zone/PlayQueue?id=plid-12', 'POST BeoZone/Zone/PlayQueue'], array_values(array_filter($api->requests, fn ($r) => !str_starts_with($r, 'GET'))));
+        // The speaker's `PlayQueue?id=N` insert replaces the queue from N on, so: append One, Two and the old tail, delete the old tail, then add appends.
+        $this->assertSame(
+            ['POST BeoZone/Zone/PlayQueue', 'POST BeoZone/Zone/PlayQueue', 'POST BeoZone/Zone/PlayQueue', 'DELETE BeoZone/Zone/PlayQueue/plid-12', 'POST BeoZone/Zone/PlayQueue'],
+            array_values(array_filter($api->requests, fn ($r) => !str_starts_with($r, 'GET'))),
+        );
+        $this->assertSame(
+            ['http://dlna.test/1.flac', 'http://dlna.test/2.flac', 'http://dlna.test/1.flac', 'http://dlna.test/2.flac'],
+            array_values(array_map(fn ($b) => $b['playQueueItem']['track']['dlna']['url'], array_filter($api->bodies, fn ($b) => isset($b['playQueueItem'])))),
+        );
+        $this->assertNotContains(true, array_map(fn ($r) => str_contains($r, '?id='), $api->requests));
     }
 
     public function test_stored_music_without_images_gets_the_library_cover(): void

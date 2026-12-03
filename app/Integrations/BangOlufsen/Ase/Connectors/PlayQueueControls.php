@@ -82,9 +82,10 @@ trait PlayQueueControls
     }
 
     /**
-     * Puts tracks right after the playing one. The queue's `insert` link (`PlayQueue?id=plid-N`) inserts before
-     * item N, so each track goes in before the item that followed the playing one; with nothing after it they are
-     * appended. Not verified on hardware yet (docs/architecture/refactor-hardware-check.md).
+     * Puts tracks right after the playing one. The speaker has no insert: its `insert` and `move` links (`PlayQueue?id=N`,
+     * `PlayQueue/plid-X?id=N`) **replace the queue from item N to the end** (probed on a BeoSound Moment 2026-12-03,
+     * docs/architecture/ase-moment-features.md), so they are never used. Instead the tracks and then the old tail are
+     * appended, and the old tail deleted (see rewriteTail()).
      */
     public function playNext(Collection $tracks): void
     {
@@ -94,20 +95,18 @@ trait PlayQueueControls
             throw new \InvalidArgumentException('None of these tracks have a playable DLNA stream.');
         }
 
-        $before = $this->queueEntries(1)[0]['id'] ?? null;
+        $tail = $this->queueEntries(1000);
+        $new = $playable->map(fn (Track $track) => ['url' => $track->getDlnaUrl(), 'track' => $track])->all();
 
-        foreach ($playable as $track) {
-            if ($before === null) {
-                $this->enqueueDlna($track->getDlnaUrl(), $track);
-
-                continue;
+        if ($tail === []) {
+            foreach ($new as $item) {
+                $this->enqueueDlna($item['url'], $item['track']);
             }
 
-            $this->deviceApiClient()->postStrict('BeoZone/Zone/PlayQueue?id='.$before, ['playQueueItem' => [
-                'behaviour' => 'impulsive',
-                'track' => ['dlna' => ['url' => $track->getDlnaUrl()]],
-            ]]);
+            return;
         }
+
+        $this->rewriteTail($tail, [...$new, ...array_map(fn ($entry) => ['url' => $entry['url'], 'track' => null], $tail)]);
     }
 
     public function removeFromQueue(int $position, ?string $expect = null): void
@@ -118,9 +117,9 @@ trait PlayQueueControls
     }
 
     /**
-     * Moves an item through the queue's `move` link (`PlayQueue/plid-N?id=<move before this id>`), so it needs the
-     * item it ends up in front of: moving to the very end is not known to work and is refused. Not verified on
-     * hardware yet.
+     * Moves an item so it ends up at the position of the one at `$to` (before it when moving up, after it when moving
+     * down). The speaker's own `move` link replaces the queue from the target on (see playNext()), so the queue after the
+     * playing item is rewritten in the new order instead.
      */
     public function moveInQueue(int $from, int $to, ?string $expect = null): void
     {
@@ -131,25 +130,43 @@ trait PlayQueueControls
             return;
         }
 
-        if ($to < $from) {
-            $before = $target['id'];
-        } else {
-            $entries = $this->queueEntries(1000);
-            $index = array_search($target['id'], array_column($entries, 'id'), true);
-            $before = $entries[$index + 1]['id'] ?? null;
+        $tail = $this->queueEntries(1000);
+        $rest = array_values(array_filter($tail, fn ($e) => $e['id'] !== $entry['id']));
+        $at = array_search($target['id'], array_column($rest, 'id'), true) + ($to < $from ? 0 : 1);
+        array_splice($rest, $at, 0, [$entry]);
 
-            if ($before === null) {
-                throw new UnsupportedOperationException('This speaker cannot move an item to the end of its queue.');
-            }
-        }
-
-        $this->deviceApiClient()->putStrict('BeoZone/Zone/PlayQueue/'.$entry['id'].'?id='.$before);
+        $this->rewriteTail($tail, array_map(fn ($e) => ['url' => $e['url'], 'track' => null], $rest));
     }
 
     /** Empties the queue after the playing item. */
     public function clearQueue(): void
     {
         foreach ($this->queueEntries(1000) as $entry) {
+            $this->deviceApiClient()->deleteStrict('BeoZone/Zone/PlayQueue/'.$entry['id']);
+        }
+    }
+
+    /**
+     * Gives the queue after the playing item a new order. Appending is the one write that is safe, so the new order is
+     * appended first and the old items are deleted after: a failure halfway leaves duplicates, never a lost track. An item
+     * with no DLNA url (Deezer, radio) cannot be put back, so it is refused before anything is written.
+     *
+     * @param  array<int, array{id: string, url: ?string}>  $tail  the items after the playing one, as listed now
+     * @param  list<array{url: string, track: ?Track}>  $order  what the queue after the playing item becomes
+     */
+    private function rewriteTail(array $tail, array $order): void
+    {
+        foreach ($tail as $entry) {
+            if (!$entry['url']) {
+                throw new UnsupportedOperationException('The queue holds an item that is not a plain DLNA stream, so it cannot be reordered safely.');
+            }
+        }
+
+        foreach ($order as $item) {
+            $this->enqueueDlna($item['url'], $item['track']);
+        }
+
+        foreach ($tail as $entry) {
             $this->deviceApiClient()->deleteStrict('BeoZone/Zone/PlayQueue/'.$entry['id']);
         }
     }

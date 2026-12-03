@@ -3,9 +3,11 @@
 namespace App\Integrations\BangOlufsen\Ase\Services;
 
 use App\Domain\Artwork\LibraryArtwork;
+use App\Domain\Device\Cache\Modes;
 use App\Domain\Device\Cache\MultiRoom;
 use App\Domain\Device\DeviceCache;
 use App\Domain\Device\ListenerStatus;
+use App\Domain\Device\PlaybackModes;
 use App\Domain\Device\State;
 use App\Domain\Library\LibraryIdentity;
 use App\Domain\Media\AlbumData;
@@ -17,8 +19,10 @@ use App\Domain\Media\TrackData;
 use App\Events\Device\MultiRoomUpdated;
 use App\Events\Device\NowPlayingEnded;
 use App\Events\Device\NowPlayingUpdated;
+use App\Events\Device\PlaybackModesUpdated;
 use App\Events\Device\ProgressUpdated;
 use App\Events\Device\VolumeUpdated;
+use App\Integrations\BangOlufsen\Ase\MusicPlayerDriver;
 use App\Integrations\Common\ListenerBackoff;
 use App\Integrations\Contracts\DeviceListenerInterface;
 use App\Integrations\Contracts\MultiRoomStatusInterface;
@@ -70,6 +74,7 @@ class DeviceListener implements DeviceListenerInterface
                 $buffer = '';
                 $lastMultiRoomCheck = 0;
                 $this->refreshMultiRoom($deviceId);
+                $this->refreshModes($deviceId);
 
                 while (!$body->eof()) {
                     $chunk = $body->read(1024);
@@ -144,6 +149,35 @@ class DeviceListener implements DeviceListenerInterface
         }
     }
 
+    /**
+     * Reads shuffle and repeat from the play queue and announces them when they changed (the speaker reports them only
+     * there, and signals every change, also a toggle, with PLAY_QUEUE_CHANGED). A model whose driver has no play queue is skipped.
+     */
+    protected function refreshModes(string $deviceId): void
+    {
+        try {
+            $driver = $this->driverFor($deviceId);
+            if (!($driver instanceof MusicPlayerDriver)) {
+                return;
+            }
+
+            $read = $driver->getPlaybackModes();
+            $current = Modes::get((int) $deviceId);
+            $modes = new PlaybackModes($read->shuffle, $read->repeat, $current->liked);
+
+            if (!$modes->equals($current)) {
+                event(new PlaybackModesUpdated(deviceId: $deviceId, modes: $modes));
+            }
+        } catch (\Throwable $e) {
+            Log::debug("ASE listener [{$deviceId}] play queue modes failed: {$e->getMessage()}");
+        }
+    }
+
+    protected function driverFor(string $deviceId): mixed
+    {
+        return Device::find($deviceId)?->driver;
+    }
+
     protected function applyNotification(array $payload, string $deviceId): void
     {
         $n = $payload['notification'];
@@ -188,6 +222,9 @@ class DeviceListener implements DeviceListenerInterface
                         sourceType: 'media',
                     ));
                 }
+                break;
+            case 'PLAY_QUEUE_CHANGED':
+                $this->refreshModes($deviceId);
                 break;
             case 'PROGRESS_INFORMATION':
                 if (($data['state'] ?? '') === 'stop') {

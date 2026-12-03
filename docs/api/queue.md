@@ -5,9 +5,9 @@ Add, play next, remove, move and clear on a device's queue. Reading the queue (`
 | Capability | Endpoint | Sonos | UPnP / ReMoment | B&O ASE | Spotify | Mozart |
 |---|---|---|---|---|---|---|
 | `queue_add` | `POST /queue` | yes | yes | yes | yes (end of Spotify's queue) | yes |
-| `queue_next` | `POST /queue` with `next: true` | yes | yes | yes, unverified | no | yes, unverified |
+| `queue_next` | `POST /queue` with `next: true` | yes | yes | yes (verified on a Moment, by rewriting the queue) | no | yes, unverified |
 | `queue_remove` | `DELETE /queue/{position}` | yes | yes | yes | no | no |
-| `queue_move` | `PUT /queue/{position}` | yes | yes | unverified, not to the end | no | no |
+| `queue_move` | `PUT /queue/{position}` | yes | yes | yes (by rewriting the queue; a queue with a non-DLNA item is refused) | no | no |
 | `queue_clear` | `DELETE /queue` | yes | yes | yes | no | yes |
 
 Check `capabilities` first: an action the device lacks is `422 unsupported`. While Spotify is routed to a speaker the five contracts are delegated like the other queue ones (`SpotifyRouting::DELEGATED_CONTRACTS`), except for a Sonos, which keeps its own driver.
@@ -34,7 +34,7 @@ DELETE /api/devices/{id}/queue                                                  
 - `Http\Controllers\Api\QueueController` (REST) and `Http\Controllers\QueueController` (web buttons, flash messages) share `Domain\Library\QueueTracks` (type + id → tracks).
 - Server-kept queues (UPnP renderer, ReMoment player): `Common\EditsDeviceQueue` over `DeviceQueue::append/insertNext/remove/move/clear`. After an edit that changes the next track the UPnP driver refreshes the renderer's gapless preload.
 - Sonos: `duncan3dc` queue `addTracks($tracks, $position)` / `removeTrack` (zero-based, the playing track is `getStateDetails()->getNumber()`) and a raw `ReorderTracksInQueue` for a move (`InsertBefore` counts from one on the queue as it is now).
-- ASE (`PlayQueueControls`): `POST PlayQueue` (append), `DELETE PlayQueue/{plid}`; play next and move use the queue's `insert` / `move` links (`PlayQueue?id=<before>`, `PlayQueue/{plid}?id=<before>`) which no device has confirmed. Positions count what `getUpNext()` lists, which leaves out items the library doesn't know, so the driver maps a position to the `plid` of the same listing.
+- ASE (`PlayQueueControls`): `POST PlayQueue` (append), `DELETE PlayQueue/{plid}`. **The speaker's `insert` and `move` links must not be used**: on a BeoSound Moment (fw 2.2.29827, probed 2026-12-03) `POST PlayQueue?id=N` and `POST PlayQueue/{plid}?id=N` keep the new or moved item and **drop item N and everything after it** (`[2,3,4,5]` + `?id=3` gives `[2,new]`), and `PUT` or `?movebeforeid=` are refused (400/404). So play next and move rewrite the queue after the playing item: the new order is appended first and the old items deleted after (a failure halfway leaves duplicates, never a lost track); the old items are put back by their DLNA url, so a queue holding an item without one (Deezer, radio) is refused with `422`. Positions count what `getUpNext()` lists, which leaves out items the library doesn't know, so the driver maps a position to the `plid` of the same listing.
 - Spotify: `POST /v1/me/player/queue` per track; the Web API has no remove, move or play next. The queue Spotify returns also holds its own autoplay tracks after the user's.
 - Mozart: add and clear are in the spec; play next is `PlayQueueItem.index`, whose meaning the spec doesn't describe (unverified). The spec has no queue read, remove or move, so those contracts (and `queue`, `queue_jump`) are not implemented until a device shows how: see `docs/architecture/refactor-hardware-check.md`.
 
