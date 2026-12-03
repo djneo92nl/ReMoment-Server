@@ -62,6 +62,7 @@ class ReMomentServer extends Server
         Tools\Rips::class,
         Tools\ImportLibrary::class,
         Tools\DlnaServer::class,
+        Tools\DeviceMediaServer::class,
         Tools\Owners::class,
         Tools\Tags::class,
         Tools\Scenes::class,

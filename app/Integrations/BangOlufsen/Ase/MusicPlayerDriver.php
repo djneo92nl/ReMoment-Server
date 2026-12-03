@@ -8,6 +8,7 @@ use App\Integrations\BangOlufsen\Ase\Connectors\DeviceControls;
 use App\Integrations\BangOlufsen\Ase\Connectors\DeviceInfoControls;
 use App\Integrations\BangOlufsen\Ase\Connectors\LibraryPlayback;
 use App\Integrations\BangOlufsen\Ase\Connectors\MediaControls;
+use App\Integrations\BangOlufsen\Ase\Connectors\MediaServerControls;
 use App\Integrations\BangOlufsen\Ase\Connectors\MultiRoomControls;
 use App\Integrations\BangOlufsen\Ase\Connectors\NetworkControls;
 use App\Integrations\BangOlufsen\Ase\Connectors\PlaybackModeControls;
@@ -21,6 +22,7 @@ use App\Integrations\BangOlufsen\Ase\Connectors\WirelessSpeakerControls;
 use App\Integrations\Common\HttpConnector;
 use App\Integrations\Contracts\BluetoothInterface;
 use App\Integrations\Contracts\DeviceInfoInterface;
+use App\Integrations\Contracts\DeviceMediaServerInterface;
 use App\Integrations\Contracts\LibraryPlaybackInterface;
 use App\Integrations\Contracts\MediaControlsInterface;
 use App\Integrations\Contracts\MultiRoomInterface;
@@ -52,7 +54,7 @@ use App\Integrations\Contracts\WirelessSpeakersInterface;
 use App\Models\Device;
 use App\Models\RadioStation;
 
-class MusicPlayerDriver implements BluetoothInterface, DeviceInfoInterface, LibraryPlaybackInterface, MediaControlsInterface, MultiRoomInterface, MultiRoomStatusInterface, MusicPlayerDriverInterface, NetworkSettingsInterface, PlayStreamUrlInterface, PowerInterface, QueueAddInterface, QueueClearInterface, QueueInterface, QueueJumpInterface, QueueMoveInterface, QueuePlayNextInterface, QueueRemoveInterface, RadioControlInterface, RepeatInterface, ReportsActiveSource, SeekInterface, SessionHostInterface, ShuffleInterface, SleepTimerInterface, SoundAdjustmentInterface, SourceActivationInterface, SourcesInterface, VolumeControlInterface, WiredSpeakersInterface, WirelessSpeakersInterface
+class MusicPlayerDriver implements BluetoothInterface, DeviceInfoInterface, DeviceMediaServerInterface, LibraryPlaybackInterface, MediaControlsInterface, MultiRoomInterface, MultiRoomStatusInterface, MusicPlayerDriverInterface, NetworkSettingsInterface, PlayStreamUrlInterface, PowerInterface, QueueAddInterface, QueueClearInterface, QueueInterface, QueueJumpInterface, QueueMoveInterface, QueuePlayNextInterface, QueueRemoveInterface, RadioControlInterface, RepeatInterface, ReportsActiveSource, SeekInterface, SessionHostInterface, ShuffleInterface, SleepTimerInterface, SoundAdjustmentInterface, SourceActivationInterface, SourcesInterface, VolumeControlInterface, WiredSpeakersInterface, WirelessSpeakersInterface
 {
     use BluetoothControls;
     use ContentControls;
@@ -60,6 +62,7 @@ class MusicPlayerDriver implements BluetoothInterface, DeviceInfoInterface, Libr
     use DeviceInfoControls;
     use LibraryPlayback;
     use MediaControls;
+    use MediaServerControls;
     use MultiRoomControls;
     use NetworkControls;
     use PlaybackModeControls;

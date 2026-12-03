@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Concerns\GuardsDeviceAccess;
 use App\Http\Controllers\Controller;
 use App\Integrations\Contracts\BluetoothInterface;
 use App\Integrations\Contracts\DeviceInfoInterface;
+use App\Integrations\Contracts\DeviceMediaServerInterface;
 use App\Integrations\Contracts\DigitsInterface;
 use App\Integrations\Contracts\NetworkSettingsInterface;
 use App\Integrations\Contracts\SleepTimerInterface;
@@ -175,6 +176,32 @@ class DeviceSettingsController extends Controller
             $driver->joinWifi($data['ssid'], $data['passphrase'] ?? null, $data['security'] ?? null);
 
             return $this->networkChanged();
+        });
+    }
+
+    public function getMediaServers(Device $device): JsonResponse
+    {
+        return $this->withDriver($device, DeviceMediaServerInterface::class, 'device_media_server',
+            fn (DeviceMediaServerInterface $driver) => $driver->getMediaServers()->toArray());
+    }
+
+    public function selectMediaServer(Request $request, Device $device, string $server): JsonResponse
+    {
+        $request->validate(['selected' => ['required', 'accepted']]);
+
+        return $this->withDriver($device, DeviceMediaServerInterface::class, 'device_media_server', function (DeviceMediaServerInterface $driver) use ($server) {
+            $driver->selectMediaServer($server);
+
+            return $driver->getMediaServers()->toArray();
+        });
+    }
+
+    public function harvestMediaServer(Device $device, string $server): JsonResponse
+    {
+        return $this->withDriver($device, DeviceMediaServerInterface::class, 'device_media_server', function (DeviceMediaServerInterface $driver) use ($server) {
+            $driver->harvestMediaServer($server);
+
+            return $driver->getMediaServers()->toArray();
         });
     }
 

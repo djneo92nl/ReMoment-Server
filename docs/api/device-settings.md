@@ -150,6 +150,23 @@ PUT /api/devices/{id}/wired-speakers/{id}      body: { "type": "Beolab 4" }   an
 - The Essence reports an empty list of types (its own web UI still offers a choice), so the driver falls back to the 34 names a Moment lists. **Unverified on an Essence:** whether it accepts those names.
 - **Verified on a Moment:** the body `PUT …/SpeakerWiredSetup/{id}` with `{"speaker": {"type": …}}` (a bad type: `Invalid speaker type`, a bad sound: `Invalid SpeakerSound`), and a real change of the left output to `Beolab 4`.
 
+## DLNA servers — `device_media_server` (admin token)
+
+Which DLNA server the speaker takes its own library from (BeoSound Moment; other ASE models once switched on with `ase:feature`). Selecting ReMoment makes the speaker walk our DLNA tree (`docs/architecture/dlna-server.md`).
+
+```
+GET  /api/devices/{id}/media-servers
+→ { "expert_mode": true, "browse_for_artist_images": true,
+    "servers": [ { "id": "8747878b-…", "name": "ReMoment", "ip": "192.168.1.242", "selected": true, "status": "harvestDone",
+                   "scanning": false, "can_harvest": true, "this_server": true }, … ] }
+PUT  /api/devices/{id}/media-servers/{server}          body: { "selected": true }
+POST /api/devices/{id}/media-servers/{server}/harvest  (no body)
+```
+
+- `{server}` is the UUID without `uuid:`. Both writes answer the new state. Selecting deselects the others and the speaker scans the new one (`scanning`); a speaker that does not switch is `502`. Selecting the selected one writes nothing.
+- A harvest is only offered for the selected server (`can_harvest`); another is `422 unsupported`. An unknown id is `422 invalid`.
+- MCP: `device_media_server` (ADMIN). Verified on a Moment (fw 2.2.29827), see `docs/architecture/ase-moment-features.md`.
+
 ## ASE notes
 - `BeoDevice/bluetoothSettings/deviceSettings` rejects partial bodies (`A string was expected. Key: deviceName`) and demands `bluetoothOn` although it is read-only, so the driver reads, merges and writes the whole object.
 - `Sound/Adjustment` takes `{"adjustment": {bass, treble, loudness}}`.

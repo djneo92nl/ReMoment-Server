@@ -5,6 +5,7 @@ namespace App\Domain\Device;
 use App\Integrations\Contracts\BatteryInterface;
 use App\Integrations\Contracts\BluetoothInterface;
 use App\Integrations\Contracts\DeviceInfoInterface;
+use App\Integrations\Contracts\DeviceMediaServerInterface;
 use App\Integrations\Contracts\DigitsInterface;
 use App\Integrations\Contracts\LibraryPlaybackInterface;
 use App\Integrations\Contracts\LikeInterface;
@@ -68,6 +69,7 @@ final class Capabilities
         'wireless_speakers' => WirelessSpeakersInterface::class,
         'wired_speakers' => WiredSpeakersInterface::class,
         'sleep_timer' => SleepTimerInterface::class,
+        'device_media_server' => DeviceMediaServerInterface::class,
         'digits' => DigitsInterface::class,
         'remote_control' => RemoteControlInterface::class,
         'stream_url' => PlayStreamUrlInterface::class,

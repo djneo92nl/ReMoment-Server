@@ -2573,6 +2573,49 @@ paths:
         "409": { description: "`not_available`: no stems service is configured", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "502": { description: "`driver_error`: the service answered wrongly", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "`unreachable`: the stems service does not answer", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /devices/{device}/media-servers:
+    parameters: [{ $ref: "#/components/parameters/device" }]
+    get:
+      tags: [Devices]
+      summary: The DLNA servers a speaker can harvest (capability device_media_server, admin)
+      description: "Admin token. BeoSound Moment (other ASE models by `ase:feature`). `this_server` marks ReMoment itself; `scanning` is true while the speaker harvests; `can_harvest` only on the selected server. See docs/api/device-settings.md, \"DLNA servers\"."
+      operationId: getDeviceMediaServers
+      security: [{ adminToken: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MediaServers" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/DeviceError" }
+  /devices/{device}/media-servers/{server}:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+      - { name: server, in: path, required: true, schema: { type: string }, description: "Server id: the UUID without `uuid:`" }
+    put:
+      tags: [Devices]
+      summary: Make a server the speaker's own library source (it then scans it; admin)
+      description: "Admin token. Selecting a server deselects the others and starts a full scan of the new one. Body `{selected: true}` (deselecting is not possible: select another). Answers the new state like GET."
+      operationId: selectDeviceMediaServer
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [selected], properties: { selected: { type: boolean, enum: [true] } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MediaServers" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/DeviceError" }
+  /devices/{device}/media-servers/{server}/harvest:
+    parameters:
+      - { $ref: "#/components/parameters/device" }
+      - { name: server, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Devices]
+      summary: Make the speaker harvest its selected server again (admin)
+      description: "Admin token. No body. Only the selected server can be harvested (`422 unsupported` otherwise). Progress shows as `scanning` in GET."
+      operationId: harvestDeviceMediaServer
+      security: [{ adminToken: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MediaServers" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/DeviceError" }
   /library/tracks/{track}/stems:
     parameters:
       - { name: track, in: path, required: true, schema: { type: integer }, description: "Library track id (a merged id resolves to the survivor)" }
@@ -8454,6 +8497,24 @@ components:
               playlist: { type: string }
 
   schemas:
+    MediaServers:
+      type: object
+      properties:
+        expert_mode: { type: boolean }
+        browse_for_artist_images: { type: boolean }
+        servers:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              ip: { type: [string, "null"] }
+              selected: { type: boolean }
+              status: { type: string, description: "available, harvestDone, harvestFullScanInProgress, harvestRescanInProgress" }
+              scanning: { type: boolean }
+              can_harvest: { type: boolean }
+              this_server: { type: boolean, description: "ReMoment's own DLNA server" }
     Peer:
       type: object
       properties:
@@ -9751,7 +9812,7 @@ components:
       enum: [off, all, one]
     Capability:
       type: string
-      enum: [media_controls, volume_control, radio_control, source_control, source_activation, multi_room, library_playback, seek, queue, queue_jump, queue_add, queue_next, queue_remove, queue_move, queue_clear, shuffle, repeat, like, power, sound_adjustment, bluetooth, device_info, battery, network_settings, wireless_speakers, wired_speakers, sleep_timer, digits, remote_control, stream_url, source_controls, move_playback, sync_group, sub_devices]
+      enum: [media_controls, volume_control, radio_control, source_control, source_activation, multi_room, library_playback, seek, queue, queue_jump, queue_add, queue_next, queue_remove, queue_move, queue_clear, shuffle, repeat, like, power, sound_adjustment, bluetooth, device_info, battery, network_settings, wireless_speakers, wired_speakers, sleep_timer, device_media_server, digits, remote_control, stream_url, source_controls, move_playback, sync_group, sub_devices]
     Battery:
       type: object
       nullable: true

@@ -48,6 +48,8 @@ return [
             'driver' => \App\Integrations\BangOlufsen\Ase\MusicPlayerDriver::class,
             'speaker' => 'external',
             'wisa' => true,
+            // Tablet-app features verified on this model (docs/architecture/ase-moment-features.md); the other models try one with `php artisan ase:feature`.
+            'ase_features' => ['device_media_server'],
         ],
         'Beoplay M5' => [
             'driver_name' => 'ASE',

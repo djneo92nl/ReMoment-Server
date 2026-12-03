@@ -343,6 +343,11 @@ Route::middleware('admin.token')->group(function () {
     Route::put('/devices/{device}/network/wired', [DeviceSettingsController::class, 'setWiredNetwork']);
     Route::put('/devices/{device}/network/wifi', [DeviceSettingsController::class, 'joinWifi']);
 
+    // The DLNA server a B&O speaker harvests its own library from: admin token (selecting starts a full scan of that server; docs/api/device-settings.md)
+    Route::get('/devices/{device}/media-servers', [DeviceSettingsController::class, 'getMediaServers']);
+    Route::put('/devices/{device}/media-servers/{server}', [DeviceSettingsController::class, 'selectMediaServer'])->where('server', '[A-Za-z0-9-]+');
+    Route::post('/devices/{device}/media-servers/{server}/harvest', [DeviceSettingsController::class, 'harvestMediaServer'])->where('server', '[A-Za-z0-9-]+');
+
     // Audio analysis status and actions: the data of /settings/analysis (docs/api/admin-analysis.md)
     Route::get('/admin/analysis', [\App\Http\Controllers\Api\AdminAnalysisController::class, 'show']);
     Route::get('/admin/analysis/problems', [\App\Http\Controllers\Api\AdminAnalysisController::class, 'problems']);
