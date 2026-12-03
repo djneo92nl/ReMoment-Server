@@ -233,7 +233,8 @@ Expectations come from the recorded maps; "?" = not mapped or unknown.
 
 ## Open questions
 
-- Seek unit (s vs ms) and whether PlayPointer needs `playQueueItemId` on a seek or takes the current item.
+- **TODO (owner, 2026-12-03): check whether the BeoPlay V1 (`VideoPlayerDriver`) and the converter should get queue jump, seek, shuffle and repeat.** The owner expects the video driver to reuse the audio driver's objects. It does share traits (`ContentControls`, `MediaControls`, `VolumeControls`, ...) but not `PlayQueueControls`, and the maps say the endpoints are not there: V1 `PlayQueue` unmapped, `Stream` and `List` 500; converter `PlayQueue` 501. Until someone tries it on the V1 (`ase:map` while it plays, then the PlayPointer/seek probes of phase 0), the four are offered by the music driver only.
+- (Answered, phase 0) Seek unit: seconds, with the current item's id.
 - The encrypted-password field name and base64 line wrapping in the credential body.
 - Whether `PlayQueue`'s `/relation/modify` exists on the Moment while playing (the map only saw an empty queue).
 - What `spotify` and `beoCloud` credentials do on the Moment, and whether the Moment still reaches Deezer's and TuneIn's back ends at all in 2026: browsing may fail at the service, not at the speaker.
