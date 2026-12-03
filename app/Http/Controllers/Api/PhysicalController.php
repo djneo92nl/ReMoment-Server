@@ -6,6 +6,7 @@ use App\Domain\Catalogue\PhysicalImport;
 use App\Domain\Catalogue\PhysicalItems;
 use App\Http\Controllers\Controller;
 use App\Models\Media\PhysicalItem;
+use App\Services\MusicBrainz\MusicBrainzClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -52,7 +53,7 @@ class PhysicalController extends Controller
         try {
             return response()->json(['data' => PhysicalItems::lookupBarcode((string) $request->query('barcode'))]);
         } catch (\Throwable $e) {
-            return response()->json(['error' => 'driver_error', 'message' => 'MusicBrainz did not answer: '.$e->getMessage()], 502);
+            return response()->json(['error' => 'driver_error', 'message' => MusicBrainzClient::failureMessage($e)], 502);
         }
     }
 

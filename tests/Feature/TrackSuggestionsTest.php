@@ -117,6 +117,6 @@ class TrackSuggestionsTest extends TestCase
         Livewire::test(StorageFiles::class)
             ->call('startEdit', File::firstOrFail()->id)
             ->call('suggest')
-            ->assertSee('MusicBrainz did not answer');
+            ->assertSee('MusicBrainz is busy');
     }
 }

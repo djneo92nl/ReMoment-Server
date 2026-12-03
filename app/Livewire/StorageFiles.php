@@ -8,6 +8,7 @@ use App\Domain\Storage\TagEditor;
 use App\Domain\Storage\TrackSuggestions;
 use App\Models\File;
 use App\Models\StorageLocation;
+use App\Services\MusicBrainz\MusicBrainzClient;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -127,7 +128,7 @@ class StorageFiles extends Component
             $this->suggestions['musicbrainz'] = $suggestions->musicbrainz($this->cueTitle, $this->cueArtist);
         } catch (\Throwable $e) {
             $this->suggestions['musicbrainz'] = [];
-            $this->suggestions['error'] = 'MusicBrainz did not answer: '.$e->getMessage();
+            $this->suggestions['error'] = MusicBrainzClient::failureMessage($e);
         }
         $this->suggestions['searched'] = true;
     }

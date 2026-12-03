@@ -2,9 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Domain\Library\AlbumArtworkDiagnosis;
 use App\Domain\Storage\AlbumSuggestions;
 use App\Domain\Storage\TagEditor;
 use App\Models\Media\Album;
+use App\Services\MusicBrainz\MusicBrainzClient;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -78,7 +80,7 @@ class AlbumTagEditor extends Component
         try {
             $this->suggestions = $suggestions->lookup(trim($this->fields['album_artist'] ?? '') ?: $this->cueArtist, $this->cueAlbum) + ['searched' => true, 'error' => null];
         } catch (\Throwable $e) {
-            $this->suggestions = ['releases' => [], 'artist' => null, 'searched' => true, 'error' => 'MusicBrainz did not answer: '.$e->getMessage()];
+            $this->suggestions = ['releases' => [], 'artist' => null, 'searched' => true, 'error' => MusicBrainzClient::failureMessage($e)];
         }
     }
 
@@ -118,7 +120,7 @@ class AlbumTagEditor extends Component
             $this->coverResults = $suggestions->searchReleases($artist, $album);
         } catch (\Throwable $e) {
             $this->coverResults = [];
-            $this->coverSearchError = 'The search failed: '.$e->getMessage();
+            $this->coverSearchError = MusicBrainzClient::failureMessage($e);
         }
     }
 
@@ -197,7 +199,7 @@ class AlbumTagEditor extends Component
 
     public function render()
     {
-        return view('livewire.album-tag-editor', ['albumName' => $this->album()->name, 'artworkReasons' => \App\Domain\Library\AlbumArtworkDiagnosis::reasons($this->album())]);
+        return view('livewire.album-tag-editor', ['albumName' => $this->album()->name, 'artworkReasons' => AlbumArtworkDiagnosis::reasons($this->album())]);
     }
 
     /** Reports what happened and reloads: the album may be another record now (a new name), so the page follows it. */

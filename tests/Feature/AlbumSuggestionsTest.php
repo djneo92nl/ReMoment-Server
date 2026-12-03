@@ -51,6 +51,15 @@ class AlbumSuggestionsTest extends TestCase
         Http::fake(['*' => Http::response('', 503)]);
 
         Livewire::actingAs(User::factory()->create())->test(AlbumTagEditor::class, ['album' => $this->album()])
+            ->call('lookup')->assertSet('suggestions.error', fn ($e) => str_contains((string) $e, 'MusicBrainz is busy'));
+    }
+
+    public function test_an_outage_other_than_busy_is_reported_with_its_error(): void
+    {
+        Sleep::fake();
+        Http::fake(['*' => Http::response('', 500)]);
+
+        Livewire::actingAs(User::factory()->create())->test(AlbumTagEditor::class, ['album' => $this->album()])
             ->call('lookup')->assertSet('suggestions.error', fn ($e) => str_contains((string) $e, 'MusicBrainz did not answer'));
     }
 

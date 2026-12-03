@@ -3,11 +3,16 @@
 namespace App\Services\MusicBrainz;
 
 use App\Services\MetadataHttp;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Sleep;
 
 /**
- * MusicBrainz web service, one instance per job: calls made by the same instance are a second apart
- * (the service allows about one request per second; the `musicbrainz` rate limiter spaces the jobs).
+ * MusicBrainz web service. MusicBrainz allows about one request per second per IP and answers 503 to
+ * everything above that, so every request of every process (queue workers, web requests) waits for one
+ * shared slot (`waitForSlot()`, a cache lock plus the time of the next free slot). The `musicbrainz`
+ * job limiter only keeps workers from piling up behind that slot; it counts jobs, not requests.
  */
 class MusicBrainzClient
 {
@@ -36,24 +41,71 @@ class MusicBrainzClient
         'youtube.com' => 'youtube',
     ];
 
-    private bool $requested = false;
+    /** Milliseconds between two requests of this server, a little over MusicBrainz's one per second. */
+    public const SPACING_MS = 1100;
+
+    /** How often a 503 ("busy", MusicBrainz's rate limit answer) is retried before it throws. */
+    private const BUSY_RETRIES = 2;
+
+    private const SLOT_LOCK = 'musicbrainz:slot';
+
+    private const NEXT_SLOT = 'musicbrainz:next-slot';
 
     /**
-     * A decoded response, or null when there is nothing (404, bad query). A rate limit or outage
-     * throws, so the calling job is retried.
+     * A decoded response, or null when there is nothing (404, bad query). A 503 is retried twice
+     * (after 2 and 4 s); a rate limit or outage that remains throws, so the calling job is retried.
      *
      * @return array<string, mixed>|null
      */
     public function get(string $path, array $query = []): ?array
     {
-        if ($this->requested) {
-            Sleep::for(1)->second();
+        for ($attempt = 0; ; $attempt++) {
+            self::waitForSlot();
+
+            try {
+                $response = MetadataHttp::get("https://musicbrainz.org/ws/2/{$path}", $query + ['fmt' => 'json'], ['Accept' => 'application/json']);
+            } catch (RequestException $e) {
+                if ($e->response->status() === 503 && $attempt < self::BUSY_RETRIES) {
+                    Sleep::for(2 * ($attempt + 1))->seconds();
+
+                    continue;
+                }
+                throw $e;
+            }
+
+            return $response->ok() ? $response->json() : null;
         }
-        $this->requested = true;
+    }
 
-        $response = MetadataHttp::get("https://musicbrainz.org/ws/2/{$path}", $query + ['fmt' => 'json'], ['Accept' => 'application/json']);
+    /**
+     * Blocks until this server may send its next MusicBrainz request, shared by every process through
+     * the cache (Redis in production). Throws LockTimeoutException after a minute in the queue.
+     */
+    public static function waitForSlot(): void
+    {
+        Cache::lock(self::SLOT_LOCK, 10)->block(60, function () {
+            $wait = (int) Cache::get(self::NEXT_SLOT, 0) - self::nowMs();
+            if ($wait > 0) {
+                Sleep::for($wait)->milliseconds();
+            }
+            Cache::put(self::NEXT_SLOT, self::nowMs() + self::SPACING_MS, 60);
+        });
+    }
 
-        return $response->ok() ? $response->json() : null;
+    /** A message for a person when a MusicBrainz call failed: "busy" for its rate limit, else the error. */
+    public static function failureMessage(\Throwable $e): string
+    {
+        $busy = $e instanceof LockTimeoutException
+            || ($e instanceof RequestException && in_array($e->response->status(), [429, 503], true));
+
+        return $busy
+            ? 'MusicBrainz is busy (it allows one request a second, and the library enrichment is using them). Try again in a minute.'
+            : 'MusicBrainz did not answer: '.$e->getMessage();
+    }
+
+    private static function nowMs(): int
+    {
+        return (int) floor(microtime(true) * 1000);
     }
 
     /**

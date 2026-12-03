@@ -12,6 +12,7 @@ use App\Models\Media\CatalogueAlbum;
 use App\Models\Media\CatalogueArtist;
 use App\Models\Media\Track;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
@@ -120,10 +121,10 @@ class CatalogueSyncTest extends TestCase
     public function test_unknown_artist_is_not_found_and_an_outage_throws_without_writing(): void
     {
         $artist = $this->artist();
-        Http::fake(['musicbrainz.org/*' => Http::sequence()->push(['error' => 'Not Found'], 404)->push('busy', 503)]);
+        Http::fake(['musicbrainz.org/*' => Http::sequence()->push(['error' => 'Not Found'], 404)->whenEmpty(Http::response('busy', 503))]);
         $this->assertSame('not_found', (new ArtistCatalogueSync)->sync($artist));
 
-        $this->expectException(\Illuminate\Http\Client\RequestException::class);
+        $this->expectException(RequestException::class);
         (new ArtistCatalogueSync)->sync($artist);
     }
 
