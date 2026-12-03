@@ -24,6 +24,16 @@ Rules: only **present, non-hidden files of our own** are listed (no Spotify, no 
 
 `Browse` honours `SortCriteria` (`dc:title`, `upnp:artist`, `upnp:album`, `dc:date`) on Artists, Albums and a genre's tracks; the other containers keep their order. An unsupported property answers 709. Apps read and change on/off and the name with `GET`/`PUT /api/admin/dlna-server` (admin token) or the MCP tool `dlna_server`.
 
+## The call log and what the Moment does (read 2026-12-03)
+
+Every ContentDirectory call is one line in `storage/logs/dlna-*.log` (client, user agent, arguments incl. `Filter`, status, `returned`/`total`, `ms`; `DLNA_LOG=false` switches it off). On production the files are in `/opt/remoment/storage/logs/` on the host. Read from the first two days (206 lines):
+
+- **Callers.** The BeoSound Moment speaker (192.168.1.84) and a second B&O device (.93) both identify as `Twonky-NMC/8.4.1`; they run the same sequence in lock step. Others: `dLeyna/0.6.0 GUPnP` (a Linux client; its `GetSortExtensionCapabilities` and `GetFeatureList` get a correct `401` fault), a `Linux2.6` UPnP stack (capabilities only) and a `BangOluf…` tablet app (only `Browse` of `0`, `ar` and one artist).
+- **Order.** `GetSystemUpdateID`, `GetSearchCapabilities`, `GetSortCapabilities`, then `Browse 0` (8 children) and, for every container it shows, a `BrowseMetadata` of the container and of its parent followed by `BrowseDirectChildren StartingIndex=0 RequestedCount=50 SortCriteria=""`. It reads the root shelves `ar`, `al`, `tk`, `ge`, `pl`, `rc`, `rd` one by one and descends into single artists and albums. This is how the tablet's browsing works.
+- **Playlists.** It does reach `pl` (`BrowseDirectChildren` answers 2) and then asks `Search ContainerID=0 SearchCriteria='upnp:class derivedfrom "object.container.playlistContainer"'`. **We answered 0**: `search()` knew only tracks, albums and artists, so a playlist class fell through to the track kind. And every container was written with the class `object.container` (`container()` merged its extras with `+`, which keeps the left value), so an artist, album and playlist were indistinguishable from a folder. Both fixed; a test uses the speaker's exact criteria.
+- **Never seen:** a page past `StartingIndex=0` (so only the first 50 of 604 artists, 786 albums and 3675 tracks were requested), a `Search` other than the playlist one, and a browse of a playlist's tracks. No errors, no call stops early. The old log had no timing; `ms` is new.
+- **Not answered yet:** the MP3 second `res` cannot be judged from the log (nothing in it shows the `res` list; check on the speaker whether it plays), and whether the speaker's own library (`BeoContent/music/dlnaProfile`) fills from this walk is a speaker-side question (phase 5 of `ase-moment-features.md`).
+
 ## Lossy second `res`
 
 A client whose User-Agent or `X-AV-Client-Info` contains an entry of `no_flac_clients` (`config/dlna_server.php`, env `DLNA_SERVER_NO_FLAC_CLIENTS`) gets, next to the original, a second `<res>` with the `mp3-mid` proxy (`audio/mpeg`, `DLNA.ORG_CI=1`), when proxies are enabled and the file is not already MP3/AAC. The default list is a guess and unverified on hardware.

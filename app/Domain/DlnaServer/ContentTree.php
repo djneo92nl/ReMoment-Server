@@ -96,7 +96,7 @@ final class ContentTree
             $id === 'tk' => $this->page($sorted($this->localTracks()->with('album', 'artist')->orderBy('tracks.name'), 'track'), $start, $count, fn (Track $t) => $this->trackObject($t, 'tk')),
             $id === 'ge' => $this->page(Genre::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name'), $start, $count,
                 fn (Genre $g) => $this->container('ge:'.$g->id, 'ge', $g->name, $this->localTracks()->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $g->id))->count())),
-            $id === 'pl' => $this->page(Playlist::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name'), $start, $count, fn (Playlist $p) => $this->playlistObject($p)),
+            $id === 'pl' => $this->page($this->playlists(), $start, $count, fn (Playlist $p) => $this->playlistObject($p)),
             $id === 'rc' => $this->recentlyAdded($start, $count),
             $id === 'ra' => $this->randomAlbums($start, $count),
             $id === 'rd' => $this->rediscoverShelves($start, $count),
@@ -133,16 +133,23 @@ final class ContentTree
         $kind = match (true) {
             str_contains($class, 'musicAlbum') || str_contains($class, 'container.album') => 'album',
             str_contains($class, 'musicArtist') || str_contains($class, 'person') => 'artist',
+            str_contains($class, 'playlistContainer') => 'playlist',
             default => 'track',
         };
 
         $query = match ($kind) {
             'album' => $this->albums()->with('artist')->reorder(),
             'artist' => $this->artists()->reorder(),
+            'playlist' => $this->playlists()->reorder(),
             default => $this->localTracks()->with('album', 'artist'),
         };
 
-        if ($scopeKind === 'ar') {
+        if ($kind === 'playlist') {
+            // Playlists are one flat list under `pl`; below an artist or album there are none.
+            if (in_array($scopeKind, ['ar', 'al'], true)) {
+                $query->whereRaw('1 = 0');
+            }
+        } elseif ($scopeKind === 'ar') {
             $query->where($kind === 'artist' ? 'artists.id' : ($kind === 'album' ? 'albums.artist_id' : 'tracks.artist_id'), $scopeKey);
         } elseif ($scopeKind === 'al') {
             $query->where($kind === 'album' ? 'albums.id' : 'tracks.album_id', $scopeKey);
@@ -154,6 +161,7 @@ final class ContentTree
         return $this->page($query, $start, $count, fn (Model $m) => match ($kind) {
             'album' => $this->albumObject($m, 'al'),
             'artist' => $this->artistObject($m),
+            'playlist' => $this->playlistObject($m),
             default => $this->trackObject($m, $m->album_id ? 'al:'.$m->album_id : 'al'),
         });
     }
@@ -182,7 +190,7 @@ final class ContentTree
     private function relation(Builder $q, string $property, string $op, string $value, string $kind): void
     {
         if ($property === 'upnp:class') {
-            $mine = ['track' => 'object.item.audioItem.musicTrack', 'album' => 'object.container.album.musicAlbum', 'artist' => 'object.container.person.musicArtist'][$kind];
+            $mine = ['track' => 'object.item.audioItem.musicTrack', 'album' => 'object.container.album.musicAlbum', 'artist' => 'object.container.person.musicArtist', 'playlist' => 'object.container.playlistContainer'][$kind];
             $match = match ($op) {
                 'derivedfrom' => str_starts_with($mine, $value),
                 '=' => $mine === $value,
@@ -205,6 +213,7 @@ final class ContentTree
 
         $applied = match (true) {
             $property === 'dc:title' && $kind === 'track' => $text($q, 'tracks.name'),
+            $property === 'dc:title' && $kind === 'playlist' => $text($q, 'playlists.name'),
             ($property === 'dc:title' || $property === 'upnp:album') && $kind === 'album' => $text($q, 'albums.name'),
             in_array($property, ['dc:title', 'upnp:artist', 'dc:creator'], true) && $kind === 'artist' => $text($q, 'artists.name'),
             in_array($property, ['upnp:artist', 'dc:creator'], true) && $kind !== 'artist' => $q->whereHas('artist', fn ($w) => $text($w, 'artists.name')),
@@ -225,9 +234,12 @@ final class ContentTree
         $artistName = fn (string $column) => Artist::select('name')->whereColumn('artists.id', $column);
         $albumColumn = fn (string $column) => Album::select($column)->whereColumn('albums.id', 'tracks.album_id');
 
-        foreach ($order as [$property, $direction]) {
+        $names = ['track' => 'tracks.name', 'album' => 'albums.name', 'artist' => 'artists.name', 'playlist' => 'playlists.name'];
+        $ids = ['track' => 'tracks.id', 'album' => 'albums.id', 'artist' => 'artists.id', 'playlist' => 'playlists.id'];
+
+        foreach ($kind === 'playlist' ? array_filter($order, fn ($o) => $o[0] === 'dc:title') : $order as [$property, $direction]) {
             match (true) {
-                $property === 'dc:title' => $query->orderBy(['track' => 'tracks.name', 'album' => 'albums.name', 'artist' => 'artists.name'][$kind], $direction),
+                $property === 'dc:title' => $query->orderBy($names[$kind], $direction),
                 $property === 'upnp:artist' => $kind === 'artist' ? $query->orderBy('artists.name', $direction) : $query->orderBy($artistName($kind === 'album' ? 'albums.artist_id' : 'tracks.artist_id'), $direction),
                 $property === 'upnp:album' => $kind === 'track' ? $query->orderBy($albumColumn('name'), $direction) : $query->orderBy($kind === 'album' ? 'albums.name' : 'artists.name', $direction),
                 $property === 'dc:date' => $kind === 'track' ? $query->orderBy($albumColumn('released_at'), $direction) : $query->orderBy($kind === 'album' ? 'albums.released_at' : 'artists.name', $direction),
@@ -236,7 +248,7 @@ final class ContentTree
         }
 
         // A stable order for paging.
-        $query->orderBy(['track' => 'tracks.name', 'album' => 'albums.name', 'artist' => 'artists.name'][$kind])->orderBy(['track' => 'tracks.id', 'album' => 'albums.id', 'artist' => 'artists.id'][$kind]);
+        $query->orderBy($names[$kind])->orderBy($ids[$kind]);
     }
 
     /** Whether the id is a known container (a client that browses an item gets `null` from `children`). */
@@ -264,6 +276,11 @@ final class ContentTree
         return Artist::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name');
     }
 
+    private function playlists(): Builder
+    {
+        return Playlist::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name');
+    }
+
     private function albums(): Builder
     {
         return Album::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name');
@@ -276,7 +293,7 @@ final class ContentTree
             'al' => $this->albums()->count(),
             'tk' => $this->localTracks()->count(),
             'ge' => Genre::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->count(),
-            'pl' => Playlist::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->count(),
+            'pl' => $this->playlists()->count(),
             'rc' => min(100, $this->localTracks()->count()),
             'ra' => min(self::SHELF, $this->albums()->count()),
             'rd' => count($this->rediscoverSections()),
@@ -395,7 +412,8 @@ final class ContentTree
     /** @return array<string, mixed> */
     private function container(string $id, string $parent, string $title, int $childCount, array $extra = []): array
     {
-        return ['id' => $id, 'parent' => $parent, 'kind' => 'container', 'title' => $title, 'class' => 'object.container', 'child_count' => $childCount] + $extra;
+        // $extra wins (array_merge, not +): it carries the real class (musicArtist, musicAlbum, playlistContainer).
+        return array_merge(['id' => $id, 'parent' => $parent, 'kind' => 'container', 'title' => $title, 'class' => 'object.container', 'child_count' => $childCount], $extra);
     }
 
     private function artistObject(Artist $artist): array

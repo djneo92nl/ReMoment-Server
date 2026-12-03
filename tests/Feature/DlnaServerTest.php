@@ -3,13 +3,18 @@
 namespace Tests\Feature;
 
 use App\Domain\DlnaServer\DlnaServerSettings;
+use App\Domain\Library\Rediscover;
 use App\Models\File;
 use App\Models\Media\Album;
 use App\Models\Media\Artist;
 use App\Models\Media\Metadata;
+use App\Models\Media\Playlist;
 use App\Models\Media\Track;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\MakesLibraryTracks;
 use Tests\TestCase;
 
@@ -35,7 +40,7 @@ class DlnaServerTest extends TestCase
         Metadata::create(['metadatable_type' => Track::class, 'metadatable_id' => $track->id, 'key' => 'track_number', 'value' => (string) $n, 'type' => 'int', 'source' => 'files']);
     }
 
-    /** @return array{0: \Illuminate\Testing\TestResponse, 1: \SimpleXMLElement|null} */
+    /** @return array{0: TestResponse, 1: \SimpleXMLElement|null} */
     private function soap(string $action, array $args, string $service = 'ContentDirectory', array $server = []): array
     {
         $inner = '';
@@ -240,7 +245,7 @@ class DlnaServerTest extends TestCase
 
     public function test_the_settings_page_switches_the_server_on_and_names_it(): void
     {
-        $this->actingAs(\App\Models\User::factory()->create());
+        $this->actingAs(User::factory()->create());
 
         $this->get('/settings/dlna')->assertOk()->assertSee('ReMoment as a DLNA server')->assertSee('/upnp/description.xml');
 
@@ -310,6 +315,40 @@ class DlnaServerTest extends TestCase
         $this->assertSame(['Hysteria'], $this->titles($didl));
     }
 
+    public function test_search_finds_playlists_the_way_the_moment_asks_for_them(): void
+    {
+        $this->enable();
+        $album = $this->album();
+        $yellow = $this->makeAnalysedTrack($album, 'Yellow');
+        $nas = $this->makeLibraryTrack($album, 'Only on the NAS', true, null, null, 'dlna:1');
+        $road = Playlist::create(['name' => 'Road trip', 'source' => 'local']);
+        $road->tracks()->attach($yellow->id, ['position' => 1]);
+        Playlist::create(['name' => 'Empty', 'source' => 'local']);
+        $nasOnly = Playlist::create(['name' => 'NAS only', 'source' => 'local']);
+        $nasOnly->tracks()->attach($nas->id, ['position' => 1]);
+
+        // Exactly what the speaker sent on 2026-12-01: it must find the same playlists Browse "pl" lists.
+        [$didl, $total] = $this->search('upnp:class derivedfrom "object.container.playlistContainer"', '', '0', 0, 50);
+        $this->assertSame([1, ['Road trip']], [$total, $this->titles($didl, 'container')]);
+        $this->assertSame('object.container.playlistContainer', (string) $didl->container[0]->children('urn:schemas-upnp-org:metadata-1-0/upnp/')->class);
+        $this->assertSame('pl:'.$road->id, (string) $didl->container[0]['id']);
+
+        [$browsedDidl, $browsed] = $this->didl('pl');
+        $this->assertSame('object.container.playlistContainer', (string) $browsedDidl->container[0]->children('urn:schemas-upnp-org:metadata-1-0/upnp/')->class);
+        [$artistsDidl] = $this->didl('ar');
+        $this->assertSame('object.container.person.musicArtist', (string) $artistsDidl->container[0]->children('urn:schemas-upnp-org:metadata-1-0/upnp/')->class);
+        $this->assertSame($total, $browsed);
+
+        [$didl] = $this->search('upnp:class = "object.container.playlistContainer" and dc:title contains "road"', '-dc:title', 'pl');
+        $this->assertSame(['Road trip'], $this->titles($didl, 'container'));
+
+        [, $none] = $this->search('upnp:class derivedfrom "object.container.playlistContainer"', '', 'al:'.$album->id);
+        $this->assertSame(0, $none);
+
+        [, $tracks] = $this->search('upnp:class derivedfrom "object.item.audioItem"');
+        $this->assertSame(1, $tracks, 'a track search still returns tracks');
+    }
+
     public function test_search_errors(): void
     {
         $this->enable();
@@ -337,12 +376,12 @@ class DlnaServerTest extends TestCase
 
         [, , $shelves] = $this->didl('rd');
         $this->assertSame(0, $shelves, 'no plays, no favorites: nothing to rediscover yet');
-        [, , $favorites] = $this->didl('rd:'.\App\Domain\Library\Rediscover::FORGOTTEN_FAVORITES);
+        [, , $favorites] = $this->didl('rd:'.Rediscover::FORGOTTEN_FAVORITES);
         $this->assertSame(0, $favorites);
 
         $album->update(['favorited_at' => now()->subYear()]);
-        \Illuminate\Support\Facades\Cache::flush();
-        [$didl, , $favorites] = $this->didl('rd:'.\App\Domain\Library\Rediscover::FORGOTTEN_FAVORITES);
+        Cache::flush();
+        [$didl, , $favorites] = $this->didl('rd:'.Rediscover::FORGOTTEN_FAVORITES);
         $this->assertSame(1, $favorites);
         $this->assertSame(['Parachutes'], $this->titles($didl, 'container'));
     }

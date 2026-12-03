@@ -75,10 +75,11 @@ class DlnaServerController extends Controller
         Log::channel('dlna')->info($action, [
             'client' => $request->ip(),
             'agent' => $request->userAgent(),
-            'args' => array_diff_key($args, ['Filter' => true]),
+            'args' => $args,
             'status' => $response->getStatusCode(),
             'returned' => $count('NumberReturned'),
             'total' => $count('TotalMatches'),
+            'ms' => defined('LARAVEL_START') ? (int) round((microtime(true) - LARAVEL_START) * 1000) : null,
         ]);
     }
 
