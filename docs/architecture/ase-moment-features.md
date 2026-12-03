@@ -198,6 +198,13 @@ Devices: **192.168.1.84** (a BeoSound Moment soundheart, with speakers) and **19
 
 Answered open questions: seek unit (**seconds**, with the item id); `/relation/modify` on the queue (**absent**, shuffle/repeat go through `List/Shuffle` and `List/Repeat`, readable from the queue). Still open: the encrypted-password field name and base64 wrapping, what `spotify`/`beoCloud` credentials do, whether Gracenote moods can work.
 
+### DLNA settings on the speaker, verified by hand on .93 (2026-12-03; for phase 5)
+
+- **Select a server:** `PUT BeoDevice/dlnaSettings/{server id, URL-encoded uuid%3a…}` with `{"dlnaSettings":{"selected":true}}` → `200`. Selecting one **deselects the other** (ReMoment went `selected:false`, `status:available`) and starts a scan: `harvestFullScanInProgress`.
+- **Re-harvest the selected one:** the same URL with `{"dlnaSettings":{"action":"harvest"}}` → `200`, status `harvestRescanInProgress`, then `harvestDone` (ReMoment: 3.5 min for 3657 tracks; Jellyfin: still `harvestFullScanInProgress` after 17 min with 506 tracks). `{"server":{…}}` or a bare `{"action":…}` → `400 Illegal structure ... Key: dlnaSettings`. Editable `action` values `none|harvest|reset` are listed only for the server that offers them (ReMoment yes, Jellyfin only `selected`).
+- **Who harvests:** a speaker also re-scans by itself when the server's update ID changes (a server restart or deploy), as .84 did.
+- **Jellyfin is not better at it.** After 17 min its copy on .93 has 506 tracks, 157 albums, 108 artists, **no genres, no playlists, and no genre, year or mood on the first 300 tracks**, the same gaps as the copy of ReMoment. So the empty genre, year and mood are not caused by our DIDL: this firmware's harvest does not fill them from a DLNA server (the mood wheel, if it works at all, is not filled by harvesting; open: whether a later enrichment step does it, or a cloud service).
+
 Consequences for the later phases: phase 2's "PUT `/relation/modify`" is replaced by read state from `GET PlayQueue`, toggle through the existing `List/*` posts; `RepeatMode::One` stays unsupported on the Moment; seek takes seconds.
 
 ## Phases
