@@ -167,6 +167,27 @@ POST /api/devices/{id}/media-servers/{server}/harvest  (no body)
 - A harvest is only offered for the selected server (`can_harvest`); another is `422 unsupported`. An unknown id is `422 invalid`.
 - MCP: `device_media_server` (ADMIN). Verified on a Moment (fw 2.2.29827), see `docs/architecture/ase-moment-features.md`.
 
+## Speaker settings — `default_volume`, `regional_settings`, `power_timeouts`, `line_in_sensitivity`
+
+What a B&O ASE speaker keeps itself (BeoSound Moment; other models once switched on with `ase:feature`). Reading is open, writing needs the admin token. Every write is read back (`502` when the speaker did not apply it) and a number outside the range the speaker gives is `422 invalid` before anything is sent (the speaker would ignore it and still answer 200).
+
+```
+GET|PUT /api/devices/{id}/default-volume       PUT { "value": 25 }
+→ { "value": 20, "min": 20, "max": 50, "step": 1, "writable": false }
+GET|PUT /api/devices/{id}/regional-settings    PUT { "country"?: "NL", "language"?: "nl_NL", "region"?, "date_time_mode"?: "Automatic"|"Manually" }
+→ { "country": { "value": "NL", "options": ["AD", …], "writable": true }, "language": {…}, "region": {…}, "date_time_mode": {…},
+    "time_zone": "Automatic", "time_zone_offset": "UTC+01:00", "daylight_saving": "Automatic", "in_daylight_saving": false, "date_time": "2026-12-03T23:01:38" }
+GET|PUT /api/devices/{id}/power-timeouts       PUT { "idle"?: 30, "play"?: 24 }   (minutes, 0 = off)
+→ { "idle": { "value": 30, "min": 0, "max": 60, "step": 1, "writable": true }, "play": { "value": 24, "min": 0, "max": 24, … } }
+GET|PUT /api/devices/{id}/line-in-sensitivity  PUT { "sensitivity": "high"|"medium"|"low"|"disabled" }
+→ { "value": "medium", "options": ["high", "medium", "low", "disabled"], "writable": true }
+```
+
+- **Default volume is read-only on a Moment**: `Volume/Speaker/DefaultLevel` lists no `_capabilities` there (it was 20, the bottom of the speaker range). `writable` follows what the speaker says, so a model that lists `defaultLevel` as editable can be written (`{"defaultLevel": N}`, **an unverified guess**); otherwise `422 unsupported`.
+- **Verified on a Moment (fw 2.2.29827), same value written back so nothing changed:** every other write wraps the value twice, `{"idleTimeout":{"timeout":30}}`, `{"language":{"language":"nl_NL"}}`, `{"lineInSettings":{"sensitivity":"medium"}}`; the bare value is a `400 An object is expected`. The `country`, `region` and `date_time_mode` bodies follow the same pattern (their 400 names the same key) but were not written. Time zone and daylight saving are read-only.
+- The speaker's lists (countries, languages, sensitivities, ranges) come from its own `_capabilities`; the play timeout goes to 24, the idle timeout to 60.
+- MCP: the `device_settings` tool takes `default-volume`, `regional-settings`, `power-timeouts` and `line-in-sensitivity` as `setting`.
+
 ## ASE notes
 - `BeoDevice/bluetoothSettings/deviceSettings` rejects partial bodies (`A string was expected. Key: deviceName`) and demands `bluetoothOn` although it is read-only, so the driver reads, merges and writes the whole object.
 - `Sound/Adjustment` takes `{"adjustment": {bass, treble, loudness}}`.

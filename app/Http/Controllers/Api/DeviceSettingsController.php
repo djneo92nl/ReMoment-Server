@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\Concerns\GuardsDeviceAccess;
 use App\Http\Controllers\Controller;
 use App\Integrations\Contracts\BluetoothInterface;
+use App\Integrations\Contracts\DefaultVolumeInterface;
 use App\Integrations\Contracts\DeviceInfoInterface;
 use App\Integrations\Contracts\DeviceMediaServerInterface;
 use App\Integrations\Contracts\DigitsInterface;
+use App\Integrations\Contracts\LineInSensitivityInterface;
 use App\Integrations\Contracts\NetworkSettingsInterface;
+use App\Integrations\Contracts\PowerTimeoutsInterface;
+use App\Integrations\Contracts\RegionalSettingsInterface;
 use App\Integrations\Contracts\SleepTimerInterface;
 use App\Integrations\Contracts\SoundAdjustmentInterface;
 use App\Integrations\Contracts\WiredSpeakersInterface;
@@ -202,6 +206,77 @@ class DeviceSettingsController extends Controller
             $driver->harvestMediaServer($server);
 
             return $driver->getMediaServers()->toArray();
+        });
+    }
+
+    public function getDefaultVolume(Device $device): JsonResponse
+    {
+        return $this->withDriver($device, DefaultVolumeInterface::class, 'default_volume',
+            fn (DefaultVolumeInterface $driver) => $driver->getDefaultVolume()->toArray());
+    }
+
+    public function setDefaultVolume(Request $request, Device $device): JsonResponse
+    {
+        $data = $request->validate(['value' => ['required', 'integer']]);
+
+        return $this->withDriver($device, DefaultVolumeInterface::class, 'default_volume', function (DefaultVolumeInterface $driver) use ($data) {
+            $driver->setDefaultVolume((int) $data['value']);
+
+            return $driver->getDefaultVolume()->toArray();
+        });
+    }
+
+    public function getRegionalSettings(Device $device): JsonResponse
+    {
+        return $this->withDriver($device, RegionalSettingsInterface::class, 'regional_settings',
+            fn (RegionalSettingsInterface $driver) => $driver->getRegionalSettings()->toArray());
+    }
+
+    public function setRegionalSettings(Request $request, Device $device): JsonResponse
+    {
+        $data = $request->validate([
+            'country' => ['sometimes', 'string', 'max:8'], 'language' => ['sometimes', 'string', 'max:16'],
+            'region' => ['sometimes', 'string', 'max:64'], 'date_time_mode' => ['sometimes', 'string', 'max:32'],
+        ]);
+
+        return $this->withDriver($device, RegionalSettingsInterface::class, 'regional_settings', function (RegionalSettingsInterface $driver) use ($data) {
+            $driver->setRegionalSettings($data);
+
+            return $driver->getRegionalSettings()->toArray();
+        });
+    }
+
+    public function getPowerTimeouts(Device $device): JsonResponse
+    {
+        return $this->withDriver($device, PowerTimeoutsInterface::class, 'power_timeouts',
+            fn (PowerTimeoutsInterface $driver) => $driver->getPowerTimeouts()->toArray());
+    }
+
+    public function setPowerTimeouts(Request $request, Device $device): JsonResponse
+    {
+        $data = $request->validate(['idle' => ['sometimes', 'integer'], 'play' => ['sometimes', 'integer']]);
+
+        return $this->withDriver($device, PowerTimeoutsInterface::class, 'power_timeouts', function (PowerTimeoutsInterface $driver) use ($data) {
+            $driver->setPowerTimeouts($data);
+
+            return $driver->getPowerTimeouts()->toArray();
+        });
+    }
+
+    public function getLineInSensitivity(Device $device): JsonResponse
+    {
+        return $this->withDriver($device, LineInSensitivityInterface::class, 'line_in_sensitivity',
+            fn (LineInSensitivityInterface $driver) => $driver->getLineInSensitivity()->toArray());
+    }
+
+    public function setLineInSensitivity(Request $request, Device $device): JsonResponse
+    {
+        $data = $request->validate(['sensitivity' => ['required', 'string', 'max:32']]);
+
+        return $this->withDriver($device, LineInSensitivityInterface::class, 'line_in_sensitivity', function (LineInSensitivityInterface $driver) use ($data) {
+            $driver->setLineInSensitivity($data['sensitivity']);
+
+            return $driver->getLineInSensitivity()->toArray();
         });
     }
 

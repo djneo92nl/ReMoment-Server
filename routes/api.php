@@ -111,6 +111,10 @@ Route::put('/devices/{device}/info', [DeviceSettingsController::class, 'setInfo'
 Route::get('/devices/{device}/sleep', [DeviceSleepController::class, 'show']);
 Route::post('/devices/{device}/sleep', [DeviceSleepController::class, 'start']);
 Route::delete('/devices/{device}/sleep', [DeviceSleepController::class, 'cancel']);
+Route::get('/devices/{device}/default-volume', [DeviceSettingsController::class, 'getDefaultVolume']);
+Route::get('/devices/{device}/regional-settings', [DeviceSettingsController::class, 'getRegionalSettings']);
+Route::get('/devices/{device}/power-timeouts', [DeviceSettingsController::class, 'getPowerTimeouts']);
+Route::get('/devices/{device}/line-in-sensitivity', [DeviceSettingsController::class, 'getLineInSensitivity']);
 Route::get('/devices/{device}/sleep-timer', [DeviceSettingsController::class, 'getSleepTimer']);
 Route::put('/devices/{device}/sleep-timer', [DeviceSettingsController::class, 'setSleepTimer']);
 Route::post('/devices/{device}/digits', [DeviceSettingsController::class, 'sendDigits']);
@@ -347,6 +351,11 @@ Route::middleware('admin.token')->group(function () {
     Route::get('/devices/{device}/media-servers', [DeviceSettingsController::class, 'getMediaServers']);
     Route::put('/devices/{device}/media-servers/{server}', [DeviceSettingsController::class, 'selectMediaServer'])->where('server', '[A-Za-z0-9-]+');
     Route::post('/devices/{device}/media-servers/{server}/harvest', [DeviceSettingsController::class, 'harvestMediaServer'])->where('server', '[A-Za-z0-9-]+');
+    // Device settings the speaker keeps itself (default volume, country/language/clock, power timeouts, line-in): reading is open, writing needs the admin token
+    Route::put('/devices/{device}/default-volume', [DeviceSettingsController::class, 'setDefaultVolume']);
+    Route::put('/devices/{device}/regional-settings', [DeviceSettingsController::class, 'setRegionalSettings']);
+    Route::put('/devices/{device}/power-timeouts', [DeviceSettingsController::class, 'setPowerTimeouts']);
+    Route::put('/devices/{device}/line-in-sensitivity', [DeviceSettingsController::class, 'setLineInSensitivity']);
 
     // Audio analysis status and actions: the data of /settings/analysis (docs/api/admin-analysis.md)
     Route::get('/admin/analysis', [\App\Http\Controllers\Api\AdminAnalysisController::class, 'show']);

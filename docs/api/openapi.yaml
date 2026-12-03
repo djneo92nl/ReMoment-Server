@@ -2616,6 +2616,94 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MediaServers" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "422": { $ref: "#/components/responses/DeviceError" }
+  /devices/{device}/default-volume:
+    parameters: [{ $ref: "#/components/parameters/device" }]
+    get:
+      tags: [Devices]
+      summary: The level the speaker starts at, with the speaker range (capability default_volume)
+      operationId: getDefaultVolume
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NumberSetting" } } } }
+        "422": { $ref: "#/components/responses/DeviceError" }
+    put:
+      tags: [Devices]
+      summary: "Set the default volume (only where `writable`) (admin)"
+      description: "Admin token. A value outside the range or list the device gives is `422 invalid`, one it does not let be set `422 unsupported`; the write is read back (`502` when the device did not apply it). Answers the new state like GET."
+      operationId: setDefaultVolume
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [value], properties: { value: { type: integer } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NumberSetting" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/DeviceError" }
+  /devices/{device}/regional-settings:
+    parameters: [{ $ref: "#/components/parameters/device" }]
+    get:
+      tags: [Devices]
+      summary: Country, language and clock (capability regional_settings)
+      operationId: getRegionalSettings
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RegionalSettings" } } } }
+        "422": { $ref: "#/components/responses/DeviceError" }
+    put:
+      tags: [Devices]
+      summary: "Change country, language, region or date/time mode (admin)"
+      description: "Admin token. A value outside the range or list the device gives is `422 invalid`, one it does not let be set `422 unsupported`; the write is read back (`502` when the device did not apply it). Answers the new state like GET."
+      operationId: setRegionalSettings
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { country: { type: string }, language: { type: string }, region: { type: string }, date_time_mode: { type: string } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RegionalSettings" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/DeviceError" }
+  /devices/{device}/power-timeouts:
+    parameters: [{ $ref: "#/components/parameters/device" }]
+    get:
+      tags: [Devices]
+      summary: Minutes of silence or playing before standby (0 = off) (capability power_timeouts)
+      operationId: getPowerTimeouts
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PowerTimeouts" } } } }
+        "422": { $ref: "#/components/responses/DeviceError" }
+    put:
+      tags: [Devices]
+      summary: "Change the idle and/or play timeout in minutes (admin)"
+      description: "Admin token. A value outside the range or list the device gives is `422 invalid`, one it does not let be set `422 unsupported`; the write is read back (`502` when the device did not apply it). Answers the new state like GET."
+      operationId: setPowerTimeouts
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { idle: { type: integer }, play: { type: integer } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PowerTimeouts" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/DeviceError" }
+  /devices/{device}/line-in-sensitivity:
+    parameters: [{ $ref: "#/components/parameters/device" }]
+    get:
+      tags: [Devices]
+      summary: Line-in sensitivity (capability line_in_sensitivity)
+      operationId: getLineInSensitivity
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ChoiceSetting" } } } }
+        "422": { $ref: "#/components/responses/DeviceError" }
+    put:
+      tags: [Devices]
+      summary: "Set the line-in sensitivity (admin)"
+      description: "Admin token. A value outside the range or list the device gives is `422 invalid`, one it does not let be set `422 unsupported`; the write is read back (`502` when the device did not apply it). Answers the new state like GET."
+      operationId: setLineInSensitivity
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [sensitivity], properties: { sensitivity: { type: string } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ChoiceSetting" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/DeviceError" }
   /library/tracks/{track}/stems:
     parameters:
       - { name: track, in: path, required: true, schema: { type: integer }, description: "Library track id (a merged id resolves to the survivor)" }
@@ -8497,6 +8585,37 @@ components:
               playlist: { type: string }
 
   schemas:
+    NumberSetting:
+      type: object
+      properties:
+        value: { type: integer }
+        min: { type: integer }
+        max: { type: integer }
+        step: { type: integer }
+        writable: { type: boolean }
+    ChoiceSetting:
+      type: object
+      properties:
+        value: { type: [string, "null"] }
+        options: { type: array, items: { type: string } }
+        writable: { type: boolean }
+    PowerTimeouts:
+      type: object
+      properties:
+        idle: { $ref: "#/components/schemas/NumberSetting" }
+        play: { $ref: "#/components/schemas/NumberSetting" }
+    RegionalSettings:
+      type: object
+      properties:
+        country: { $ref: "#/components/schemas/ChoiceSetting" }
+        language: { $ref: "#/components/schemas/ChoiceSetting" }
+        region: { $ref: "#/components/schemas/ChoiceSetting" }
+        date_time_mode: { $ref: "#/components/schemas/ChoiceSetting" }
+        time_zone: { type: [string, "null"] }
+        time_zone_offset: { type: [string, "null"] }
+        daylight_saving: { type: [string, "null"] }
+        in_daylight_saving: { type: [boolean, "null"] }
+        date_time: { type: [string, "null"] }
     MediaServers:
       type: object
       properties:
@@ -9812,7 +9931,7 @@ components:
       enum: [off, all, one]
     Capability:
       type: string
-      enum: [media_controls, volume_control, radio_control, source_control, source_activation, multi_room, library_playback, seek, queue, queue_jump, queue_add, queue_next, queue_remove, queue_move, queue_clear, shuffle, repeat, like, power, sound_adjustment, bluetooth, device_info, battery, network_settings, wireless_speakers, wired_speakers, sleep_timer, device_media_server, digits, remote_control, stream_url, source_controls, move_playback, sync_group, sub_devices]
+      enum: [media_controls, volume_control, radio_control, source_control, source_activation, multi_room, library_playback, seek, queue, queue_jump, queue_add, queue_next, queue_remove, queue_move, queue_clear, shuffle, repeat, like, power, sound_adjustment, bluetooth, device_info, battery, network_settings, wireless_speakers, wired_speakers, sleep_timer, device_media_server, default_volume, regional_settings, power_timeouts, line_in_sensitivity, digits, remote_control, stream_url, source_controls, move_playback, sync_group, sub_devices]
     Battery:
       type: object
       nullable: true

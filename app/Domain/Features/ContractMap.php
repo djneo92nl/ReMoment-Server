@@ -15,7 +15,7 @@ use App\Models\Device;
 final class ContractMap
 {
     /** Contracts that enable no operation of their own (the others are driven by them, or have their own page). */
-    public const NO_FEATURES = ['library_playback', 'stream_url', 'queue', 'queue_add', 'queue_next', 'queue_remove', 'queue_move', 'radio_control', 'source_control', 'multi_room', 'network_settings', 'wireless_speakers', 'wired_speakers', 'battery', 'device_media_server'];
+    public const NO_FEATURES = ['library_playback', 'stream_url', 'queue', 'queue_add', 'queue_next', 'queue_remove', 'queue_move', 'radio_control', 'source_control', 'multi_room', 'network_settings', 'wireless_speakers', 'wired_speakers', 'battery', 'device_media_server', 'default_volume', 'regional_settings', 'power_timeouts', 'line_in_sensitivity'];
 
     /** @return array<string, list<array<string, mixed>>> capability => operations */
     public static function operations(): array

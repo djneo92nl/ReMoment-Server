@@ -4,16 +4,19 @@ namespace App\Domain\Device;
 
 use App\Integrations\Contracts\BatteryInterface;
 use App\Integrations\Contracts\BluetoothInterface;
+use App\Integrations\Contracts\DefaultVolumeInterface;
 use App\Integrations\Contracts\DeviceInfoInterface;
 use App\Integrations\Contracts\DeviceMediaServerInterface;
 use App\Integrations\Contracts\DigitsInterface;
 use App\Integrations\Contracts\LibraryPlaybackInterface;
 use App\Integrations\Contracts\LikeInterface;
+use App\Integrations\Contracts\LineInSensitivityInterface;
 use App\Integrations\Contracts\MediaControlsInterface;
 use App\Integrations\Contracts\MultiRoomInterface;
 use App\Integrations\Contracts\NetworkSettingsInterface;
 use App\Integrations\Contracts\PlayStreamUrlInterface;
 use App\Integrations\Contracts\PowerInterface;
+use App\Integrations\Contracts\PowerTimeoutsInterface;
 use App\Integrations\Contracts\QueueAddInterface;
 use App\Integrations\Contracts\QueueClearInterface;
 use App\Integrations\Contracts\QueueInterface;
@@ -22,6 +25,7 @@ use App\Integrations\Contracts\QueueMoveInterface;
 use App\Integrations\Contracts\QueuePlayNextInterface;
 use App\Integrations\Contracts\QueueRemoveInterface;
 use App\Integrations\Contracts\RadioControlInterface;
+use App\Integrations\Contracts\RegionalSettingsInterface;
 use App\Integrations\Contracts\RemoteControlInterface;
 use App\Integrations\Contracts\RepeatInterface;
 use App\Integrations\Contracts\SeekInterface;
@@ -70,6 +74,10 @@ final class Capabilities
         'wired_speakers' => WiredSpeakersInterface::class,
         'sleep_timer' => SleepTimerInterface::class,
         'device_media_server' => DeviceMediaServerInterface::class,
+        'default_volume' => DefaultVolumeInterface::class,
+        'regional_settings' => RegionalSettingsInterface::class,
+        'power_timeouts' => PowerTimeoutsInterface::class,
+        'line_in_sensitivity' => LineInSensitivityInterface::class,
         'digits' => DigitsInterface::class,
         'remote_control' => RemoteControlInterface::class,
         'stream_url' => PlayStreamUrlInterface::class,
