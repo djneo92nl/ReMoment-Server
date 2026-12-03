@@ -349,6 +349,46 @@ class DlnaServerTest extends TestCase
         $this->assertSame(1, $tracks, 'a track search still returns tracks');
     }
 
+    public function test_genre_folders_carry_the_music_genre_class(): void
+    {
+        $this->enable();
+        $track = $this->makeAnalysedTrack($this->album(), 'Yellow');
+        $genre = \App\Models\Media\Genre::create(['name' => 'Pop', 'slug' => 'pop', 'name_key' => 'pop']);
+        $track->genreRelation()->attach($genre->id, ['position' => 0, 'source' => 'test']);
+
+        $class = fn ($didl) => (string) $didl->container[0]->children('urn:schemas-upnp-org:metadata-1-0/upnp/')->class;
+        [$list] = $this->didl('ge');
+        $this->assertSame('object.container.genre.musicGenre', $class($list));
+        [$one] = $this->didl('ge:'.$genre->id, 'BrowseMetadata');
+        $this->assertSame('object.container.genre.musicGenre', $class($one));
+
+        [$tracks] = $this->didl('ge:'.$genre->id);
+        $this->assertSame('Pop', (string) $tracks->item[0]->children('urn:schemas-upnp-org:metadata-1-0/upnp/')->genre);
+    }
+
+    public function test_a_track_page_costs_the_same_number_of_queries_however_many_tracks(): void
+    {
+        $this->enable();
+        $album = $this->album();
+        foreach (range(1, 3) as $i) {
+            $this->makeAnalysedTrack($album, "Song {$i}");
+        }
+        $count = function (): int {
+            \DB::flushQueryLog();
+            \DB::enableQueryLog();
+            $this->didl('tk', 'BrowseDirectChildren', 0, 50);
+
+            return count(\DB::getQueryLog());
+        };
+        $few = $count();
+
+        foreach (range(4, 20) as $i) {
+            $this->makeAnalysedTrack($album, "Song {$i}");
+        }
+
+        $this->assertSame($few, $count(), 'no query per track');
+    }
+
     public function test_search_errors(): void
     {
         $this->enable();

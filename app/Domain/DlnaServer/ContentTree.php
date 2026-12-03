@@ -31,6 +31,9 @@ final class ContentTree
     /** One page, whatever the client asks: a client that says "0" (all) still gets a bounded answer, with an honest total. */
     public const MAX_PAGE = 1000;
 
+    /** The class a client recognises a genre folder by (it browsed `ge` once and never went into a genre while ours was plain `object.container`). */
+    private const GENRE_CLASS = 'object.container.genre.musicGenre';
+
     private const ROOT = [
         'ar' => 'Artists', 'al' => 'Albums', 'tk' => 'Tracks', 'ge' => 'Genres', 'pl' => 'Playlists', 'rc' => 'Recently added', 'rd' => 'Rediscover', 'ra' => 'Random albums',
     ];
@@ -54,10 +57,10 @@ final class ContentTree
         return match ($kind) {
             'ar' => ($a = Artist::find($key)) ? $this->artistObject($a) : null,
             'al' => ($a = Album::find($key)) ? $this->albumObject($a, 'al') : null,
-            'ge' => ($g = Genre::find($key)) ? $this->container($id, 'ge', $g->name, $this->localTracks()->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $g->id))->count()) : null,
+            'ge' => ($g = Genre::find($key)) ? $this->container($id, 'ge', $g->name, $this->localTracks()->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $g->id))->count(), ['class' => self::GENRE_CLASS]) : null,
             'pl' => ($p = Playlist::find($key)) ? $this->playlistObject($p) : null,
             'rd' => $this->rediscoverSections()[$key] ?? null ? $this->container($id, 'rd', $this->rediscoverSections()[$key]['title'], count($this->rediscoverAlbumIds($key))) : null,
-            'tr' => ($t = $this->localTracks()->with('album', 'artist')->find($key)) ? $this->trackObject($t, $t->album_id ? 'al:'.$t->album_id : 'al') : null,
+            'tr' => ($t = $this->localTracks()->with($this->trackWith())->find($key)) ? $this->trackObject($t, $t->album_id ? 'al:'.$t->album_id : 'al') : null,
             default => null,
         };
     }
@@ -93,9 +96,9 @@ final class ContentTree
         return match (true) {
             $id === 'ar' => $this->page($sorted($this->artists(), 'artist'), $start, $count, fn (Artist $a) => $this->artistObject($a)),
             $id === 'al' => $this->page($sorted($this->albums()->with('artist'), 'album'), $start, $count, fn (Album $a) => $this->albumObject($a, 'al')),
-            $id === 'tk' => $this->page($sorted($this->localTracks()->with('album', 'artist')->orderBy('tracks.name'), 'track'), $start, $count, fn (Track $t) => $this->trackObject($t, 'tk')),
+            $id === 'tk' => $this->page($sorted($this->localTracks()->with($this->trackWith())->orderBy('tracks.name'), 'track'), $start, $count, fn (Track $t) => $this->trackObject($t, 'tk')),
             $id === 'ge' => $this->page(Genre::query()->whereHas('tracks', fn ($q) => $this->scopeLocal($q))->orderBy('name'), $start, $count,
-                fn (Genre $g) => $this->container('ge:'.$g->id, 'ge', $g->name, $this->localTracks()->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $g->id))->count())),
+                fn (Genre $g) => $this->container('ge:'.$g->id, 'ge', $g->name, $this->localTracks()->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $g->id))->count(), ['class' => self::GENRE_CLASS])),
             $id === 'pl' => $this->page($this->playlists(), $start, $count, fn (Playlist $p) => $this->playlistObject($p)),
             $id === 'rc' => $this->recentlyAdded($start, $count),
             $id === 'ra' => $this->randomAlbums($start, $count),
@@ -103,7 +106,7 @@ final class ContentTree
             $kind === 'rd' => $this->rediscoverAlbums($key, $start, $count),
             $kind === 'ar' => $this->artistChildren($key, $start, $count),
             $kind === 'al' => $this->albumTracks($key, $start, $count),
-            $kind === 'ge' => $this->page($sorted($this->localTracks()->with('album', 'artist')->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $key))->orderBy('tracks.name'), 'track'), $start, $count, fn (Track $t) => $this->trackObject($t, $id)),
+            $kind === 'ge' => $this->page($sorted($this->localTracks()->with($this->trackWith())->whereHas('genreRelation', fn ($q) => $q->where('genres.id', $key))->orderBy('tracks.name'), 'track'), $start, $count, fn (Track $t) => $this->trackObject($t, $id)),
             $kind === 'pl' => $this->playlistTracks($key, $start, $count),
             default => null,
         };
@@ -141,7 +144,7 @@ final class ContentTree
             'album' => $this->albums()->with('artist')->reorder(),
             'artist' => $this->artists()->reorder(),
             'playlist' => $this->playlists()->reorder(),
-            default => $this->localTracks()->with('album', 'artist'),
+            default => $this->localTracks()->with($this->trackWith()),
         };
 
         if ($kind === 'playlist') {
@@ -367,7 +370,7 @@ final class ContentTree
     private function recentlyAdded(int $start, int $count): array
     {
         $ids = $this->localTracks()->orderByDesc('tracks.id')->limit(100)->pluck('tracks.id');
-        $tracks = Track::with('album', 'artist')->whereIn('id', $ids->slice($start, $count))->orderByDesc('id')->get();
+        $tracks = Track::with($this->trackWith())->whereIn('id', $ids->slice($start, $count))->orderByDesc('id')->get();
 
         return ['objects' => $tracks->map(fn (Track $t) => $this->trackObject($t, 'rc'))->values()->all(), 'total' => $ids->count()];
     }
@@ -403,7 +406,7 @@ final class ContentTree
             return null;
         }
 
-        $query = $playlist->tracks()->getQuery()->with('album', 'artist');
+        $query = $playlist->tracks()->getQuery()->with($this->trackWith());
         $this->scopeLocal($query);
 
         return $this->page($query, $start, $count, fn (Track $t) => $this->trackObject($t, 'pl:'.$playlist->id));
@@ -442,9 +445,15 @@ final class ContentTree
         return $this->container('pl:'.$playlist->id, 'pl', $playlist->name, $count, ['class' => 'object.container.playlistContainer', 'art' => $this->art($playlist->images)]);
     }
 
+    /** What trackObject() reads, loaded with the page instead of by 3-4 queries per track (a 50-track page took up to 4.5 s). */
+    private function trackWith(): array
+    {
+        return ['album', 'artist', 'genreRelation', 'trackFiles.file', 'metadata' => fn ($q) => $q->where('key', 'track_number')];
+    }
+
     private function trackObject(Track $track, string $parent): array
     {
-        $links = $track->trackFiles()->with('file')->get()->filter(fn (TrackFile $l) => $l->role === TrackFile::ORIGINAL && $l->file?->status === File::PRESENT);
+        $links = ($track->relationLoaded('trackFiles') ? $track->trackFiles : $track->trackFiles()->with('file')->get())->filter(fn (TrackFile $l) => $l->role === TrackFile::ORIGINAL && $l->file?->status === File::PRESENT);
         $file = ($links->first(fn (TrackFile $l) => $l->is_primary) ?? $links->first())?->file;
 
         return [
