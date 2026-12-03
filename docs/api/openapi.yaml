@@ -2770,8 +2770,8 @@ paths:
       responses:
         "200": { description: The zip file, content: { application/zip: { schema: { type: string, format: binary } } } }
         "206": { description: Partial content (Range request), content: { application/zip: { schema: { type: string, format: binary } } } }
-        "403": { description: Missing, invalid or expired signature, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "404": { description: The export or part is not available (not finished, expired, removed), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "Missing, invalid or expired signature", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "The export or part is not available (not finished, expired, removed)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /library/editable-playlists:
     get:
       tags: [Library]
@@ -7670,7 +7670,7 @@ paths:
         "200": { description: The target of this `client_ref` already existed, content: { application/json: { schema: { $ref: "#/components/schemas/SyncTarget" } } } }
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/SyncTarget" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "422": { description: Validation error (unknown selection type, unknown profile, flat layout for more than one playlist ...), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "Validation error (unknown selection type, unknown profile, flat layout for more than one playlist ...)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /admin/sync/targets/{target}:
     parameters:
       - { name: target, in: path, required: true, schema: { type: string }, description: "Target id (a ULID)" }
@@ -7881,7 +7881,7 @@ paths:
       responses:
         "200": { description: "The file; `X-Sync-Sha256` carries its SHA-256 when known", content: { application/octet-stream: { schema: { type: string, format: binary } } } }
         "206": { description: Partial content (Range request), content: { application/octet-stream: { schema: { type: string, format: binary } } } }
-        "403": { description: Missing, invalid or expired signature, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "Missing, invalid or expired signature", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "`not_found` or `stale`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "`preparing`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "502": { description: "`failed`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

@@ -149,7 +149,7 @@ Available at `http://localhost`, built with Blade, Livewire 3 and Alpine.js, sty
 
 ReMoment is not only reactive, but **observant**. Device listeners poll or subscribe to each device and fire events (now playing, progress, state, volume, battery, modes); listeners on those events update a Redis cache, publish to MQTT, store playback history and queue artwork processing.
 
-* **Framework**: Laravel 12 (PHP 8.4), Livewire 3
+* **Framework**: Laravel 13 (PHP 8.4), Livewire 3
 * **Infrastructure**: Redis (cache, sessions, queue), Mosquitto (MQTT, WebSocket on 9001), Meilisearch
 * **Pattern**: `config/devices.php` maps brands and models to driver classes that implement small capability interfaces
 * **Clients**: web UIs, embedded devices (ESP32), native apps, automation systems, scripts

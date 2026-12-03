@@ -27,7 +27,7 @@ Route::get('/stream/{track}', [StreamController::class, 'show'])->where('track',
     \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
     \App\Http\Middleware\RedirectToSetupWizard::class,
 ]);
 
@@ -42,7 +42,7 @@ foreach ([
         \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
         \Illuminate\Session\Middleware\StartSession::class,
         \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+        \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
         \App\Http\Middleware\RedirectToSetupWizard::class,
     ]);
 }
@@ -54,7 +54,7 @@ Route::prefix('upnp')->withoutMiddleware([
     \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
     \App\Http\Middleware\RedirectToSetupWizard::class,
 ])->group(function () {
     Route::get('/description.xml', [\App\Http\Controllers\DlnaServerController::class, 'description'])->name('upnp.description');
@@ -70,7 +70,7 @@ Route::get('/stream/{track}.{extension}', [StreamController::class, 'show'])->wh
     \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
     \App\Http\Middleware\RedirectToSetupWizard::class,
 ]);
 
@@ -80,7 +80,7 @@ Route::get('/announce/{name}.mp3', [\App\Http\Controllers\AnnouncementClipContro
     \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
     \App\Http\Middleware\RedirectToSetupWizard::class,
 ]);
 
@@ -90,7 +90,7 @@ Route::get('/dev/tone/{name}.wav', [\App\Http\Controllers\DevToneController::cla
     \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
     \App\Http\Middleware\RedirectToSetupWizard::class,
 ]);
 

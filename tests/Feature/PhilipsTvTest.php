@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Domain\Device\DedicatedDrivers;
 use App\Domain\Device\DeviceCache;
 use App\Domain\Device\State;
+use App\Events\Device\DeviceStateChanged;
 use App\Events\Device\NowPlayingEnded;
 use App\Events\Device\NowPlayingUpdated;
 use App\Integrations\Philips\JointspaceClient;
@@ -13,16 +14,26 @@ use App\Integrations\Philips\Services\DeviceListener;
 use App\Integrations\Philips\VideoPlayerDriver;
 use App\Models\Device;
 use App\Models\DeviceMeta;
+use App\Services\Network\WakeOnLan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\ChallengesJointspaceDigest;
 use Tests\TestCase;
 
 /** A Philips Android TV: the Jointspace layer on top of the UPnP driver, against a faked TV. */
 class PhilipsTvTest extends TestCase
 {
+    use ChallengesJointspaceDigest;
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fakeJointspaceDigestChallenge();
+    }
 
     private const NETFLIX = ['action' => 'android.intent.action.MAIN', 'component' => ['className' => 'com.netflix.Main', 'packageName' => 'com.netflix.ninja']];
 
@@ -63,7 +74,7 @@ class PhilipsTvTest extends TestCase
             && $r['auth']['pin'] === '4321'
             && $r['auth']['auth_timestamp'] === 1700000000
             && $r['auth']['auth_signature'] === Pairing::signature(1700000000, '4321')
-            && str_starts_with($r->header('Authorization')[0] ?? '', 'Digest ') === false); // digest answers a challenge; the fake has none
+            && str_starts_with($r->header('Authorization')[0] ?? '', 'Digest ')); // the grant answers the TV's digest challenge
         $device->refresh();
         $this->assertSame(VideoPlayerDriver::class, $device->device_driver);
         $this->assertSame('Philips', $device->device_driver_name);
@@ -73,7 +84,7 @@ class PhilipsTvTest extends TestCase
 
     public function test_a_tv_that_does_not_answer_says_so(): void
     {
-        Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timed out'));
+        Http::fake(fn () => throw new ConnectionException('timed out'));
         $device = Device::factory()->create(['ip_address' => '10.0.0.71']);
 
         $this->artisan('philips:pair', ['device' => $device->id])->expectsOutputToContain('Is it switched on?')->assertFailed();
@@ -132,7 +143,7 @@ class PhilipsTvTest extends TestCase
 
     public function test_while_upnp_is_idle_the_app_in_front_is_reported_as_the_playing_source(): void
     {
-        Event::fake([NowPlayingUpdated::class, NowPlayingEnded::class, \App\Events\Device\DeviceStateChanged::class]);
+        Event::fake([NowPlayingUpdated::class, NowPlayingEnded::class, DeviceStateChanged::class]);
         $package = 'com.netflix.ninja';
         Http::fake(function (Request $r) use (&$package) {
             if (str_ends_with($r->url(), 'applications')) {
@@ -156,11 +167,11 @@ class PhilipsTvTest extends TestCase
         $this->assertSame(State::Playing, DeviceCache::getState($device->id));
 
         // Polling again with the app still in front keeps it playing, with no standby in between.
-        $changes = Event::dispatched(\App\Events\Device\DeviceStateChanged::class)->count();
+        $changes = Event::dispatched(DeviceStateChanged::class)->count();
         $this->travel(5)->seconds();
         $listener->poll((string) $device->id);
         $this->assertSame(State::Playing, DeviceCache::getState($device->id));
-        Event::assertDispatchedTimes(\App\Events\Device\DeviceStateChanged::class, $changes);
+        Event::assertDispatchedTimes(DeviceStateChanged::class, $changes);
 
         // Back in the TV's launcher: the TV is on at its home screen, not in standby.
         $package = 'com.google.android.tvlauncher';
@@ -192,10 +203,10 @@ class PhilipsTvTest extends TestCase
     public function test_the_tv_is_woken_with_a_magic_packet_once_its_mac_is_known(): void
     {
         $sent = [];
-        \App\Services\Network\WakeOnLan::$fake = function (string $packet, array $targets) use (&$sent) {
+        WakeOnLan::$fake = function (string $packet, array $targets) use (&$sent) {
             $sent = [$packet, $targets];
         };
-        Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timed out'));
+        Http::fake(fn () => throw new ConnectionException('timed out'));
         $device = $this->tv();
 
         try {
@@ -207,7 +218,7 @@ class PhilipsTvTest extends TestCase
             $this->assertSame(str_repeat("\xFF", 6).str_repeat(hex2bin('68070A4B031D'), 16), $sent[0]);
             $this->assertSame(['255.255.255.255', '10.0.0.255', '10.0.0.70'], $sent[1]);
         } finally {
-            \App\Services\Network\WakeOnLan::$fake = null;
+            WakeOnLan::$fake = null;
         }
     }
 
@@ -225,7 +236,7 @@ class PhilipsTvTest extends TestCase
 
     public function test_a_tv_in_standby_keep_is_standby_not_the_home_screen(): void
     {
-        Event::fake([NowPlayingUpdated::class, NowPlayingEnded::class, \App\Events\Device\DeviceStateChanged::class]);
+        Event::fake([NowPlayingUpdated::class, NowPlayingEnded::class, DeviceStateChanged::class]);
         Http::fake(function (Request $r) {
             if (str_ends_with($r->url(), 'powerstate')) {
                 return Http::response(['powerstate' => 'StandbyKeep']);

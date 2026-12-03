@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use Tests\Support\ChallengesJointspaceDigest;
 use Tests\Support\FakePlayerDriver;
 use Tests\Support\FakeRemoteDriver;
 use Tests\TestCase;
@@ -21,12 +22,14 @@ use Tests\TestCase;
 /** Remote keys: the Philips key mapping, GET/POST /api/devices/{id}/keys, the MCP tool and the remote card. */
 class RemoteKeysTest extends TestCase
 {
+    use ChallengesJointspaceDigest;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
         FakeRemoteDriver::reset();
+        $this->fakeJointspaceDigestChallenge();
     }
 
     private function remote(State $state = State::Playing): Device
