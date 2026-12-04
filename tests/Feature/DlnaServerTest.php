@@ -15,13 +15,14 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\CachesArtwork;
 use Tests\Support\MakesLibraryTracks;
 use Tests\TestCase;
 
 /** ReMoment as a DLNA MediaServer: description, ContentDirectory Browse, ConnectionManager. */
 class DlnaServerTest extends TestCase
 {
-    use MakesLibraryTracks, RefreshDatabase;
+    use CachesArtwork, MakesLibraryTracks, RefreshDatabase;
 
     private function enable(): void
     {
@@ -347,6 +348,20 @@ class DlnaServerTest extends TestCase
 
         [, $tracks] = $this->search('upnp:class derivedfrom "object.item.audioItem"');
         $this->assertSame(1, $tracks, 'a track search still returns tracks');
+    }
+
+    public function test_a_playlist_carries_the_cover_the_library_shows_not_only_its_own_image(): void
+    {
+        $this->enable();
+        $album = $this->album();
+        $album->update(['images' => [['url' => 'https://img.test/parachutes.jpg']]]);
+        $road = Playlist::create(['name' => 'Road trip', 'source' => 'local']);
+        $road->tracks()->attach($this->makeAnalysedTrack($album, 'Yellow')->id, ['position' => 1]);
+        $this->cacheProcessedArtwork('https://img.test/parachutes.jpg', ['proxy_320' => 'http://x/storage/artwork/p/320.jpg']);
+
+        [$didl] = $this->didl('pl');
+        $art = (string) $didl->container[0]->children('urn:schemas-upnp-org:metadata-1-0/upnp/')->albumArtURI;
+        $this->assertStringEndsWith('/storage/artwork/p/320.jpg', $art);
     }
 
     public function test_genre_folders_carry_the_music_genre_class(): void

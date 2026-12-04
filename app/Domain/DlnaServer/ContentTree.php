@@ -3,6 +3,7 @@
 namespace App\Domain\DlnaServer;
 
 use App\Domain\Artwork\LibraryItemArtwork;
+use App\Domain\Artwork\PlaylistArtwork;
 use App\Domain\Library\Rediscover;
 use App\Domain\Storage\Proxies;
 use App\Domain\Storage\StreamUrl;
@@ -442,7 +443,13 @@ final class ContentTree
     {
         $count = $playlist->tracks()->getQuery()->tap(fn ($q) => $this->scopeLocal($q))->count();
 
-        return $this->container('pl:'.$playlist->id, 'pl', $playlist->name, $count, ['class' => 'object.container.playlistContainer', 'art' => $this->art($playlist->images)]);
+        // The cover the library shows (mosaic of its albums, generated, or its own image), not only the `images` column, which
+        // a local playlist rarely has: the Moment's speaker then had no playlist art at all.
+        $cover = LibraryItemArtwork::webUrl(PlaylistArtwork::itemFor($playlist)['proxy_320'] ?? null);
+
+        return $this->container('pl:'.$playlist->id, 'pl', $playlist->name, $count, [
+            'class' => 'object.container.playlistContainer', 'art' => $cover ? (StreamUrl::storage($cover) ?? $cover) : null,
+        ]);
     }
 
     /** What trackObject() reads, loaded with the page instead of by 3-4 queries per track (a 50-track page took up to 4.5 s). */
