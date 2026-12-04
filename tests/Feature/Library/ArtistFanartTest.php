@@ -36,6 +36,19 @@ class ArtistFanartTest extends TestCase
         $this->assertArrayHasKey('proxy_bg_320x480', $fanart);
     }
 
+    public function test_detail_has_the_artists_own_photo_and_never_an_album_cover(): void
+    {
+        $artist = Artist::create(['name' => 'Radiohead', 'source' => 'dlna']);
+        Metadata::create(['metadatable_type' => Artist::class, 'metadatable_id' => $artist->id, 'key' => 'photo', 'value' => 'https://img.test/photo.jpg', 'source' => 'manual']);
+        $this->cacheProcessedArtwork('https://img.test/photo.jpg');
+
+        $artwork = $this->getJson("/api/library/artists/{$artist->id}")->assertOk()->json('artwork');
+        $this->assertSame(md5('https://img.test/photo.jpg'), $artwork['hash']);
+
+        $without = Artist::create(['name' => 'Nobody', 'source' => 'dlna']);
+        $this->getJson("/api/library/artists/{$without->id}")->assertOk()->assertJsonPath('artwork', null);
+    }
+
     public function test_unprocessed_fanart_is_queued_and_null_without_fanart(): void
     {
         Queue::fake();

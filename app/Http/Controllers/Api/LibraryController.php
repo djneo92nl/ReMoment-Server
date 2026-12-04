@@ -379,6 +379,8 @@ class LibraryController extends Controller
             'name' => $artist->name,
             'favorite' => $artist->favorited_at !== null,
             'genres' => $artist->genres(),
+            // The artist's own photo (not the album-cover fallback of the lists), so a client can tell them apart.
+            'artwork' => LibraryItemArtwork::forUrl($artist->photoUrl()),
             ...PlayTotals::forArtist($artist->id),
             'details' => $artist->details() + [
                 'fanart' => LibraryItemArtwork::fanart($artist->fanartUrl()),

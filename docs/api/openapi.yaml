@@ -10549,6 +10549,10 @@ components:
         name: { type: string }
         favorite: { type: boolean }
         genres: { type: array, items: { type: string } }
+        artwork:
+          allOf: [{ $ref: "#/components/schemas/LibraryArtwork" }]
+          nullable: true
+          description: "The artist's own photo (never an album cover), or null when there is none or while it is processed"
         plays: { type: integer, description: "Plays logged of this record (all libraries, all time); 0 when never played" }
         last_played_at: { type: string, format: date-time, nullable: true, description: "Null when never played" }
         details:
