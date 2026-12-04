@@ -350,6 +350,29 @@ class DlnaServerTest extends TestCase
         $this->assertSame(1, $tracks, 'a track search still returns tracks');
     }
 
+    public function test_a_playlists_tracks_carry_their_own_id_and_stream_not_the_pivot_rows(): void
+    {
+        $this->enable();
+        $album = $this->album();
+        $yellow = $this->makeAnalysedTrack($album, 'Yellow');
+        $shiver = $this->makeAnalysedTrack($album, 'Shiver');
+        // Pivot rows of another playlist first, so playlist_track ids no longer equal track ids (on production they were ~13000).
+        $other = Playlist::create(['name' => 'Other', 'source' => 'local']);
+        foreach (range(1, 5) as $i) {
+            $other->tracks()->attach($this->makeAnalysedTrack($album, 'Filler '.$i)->id, ['position' => $i]);
+        }
+        $road = Playlist::create(['name' => 'Road trip', 'source' => 'local']);
+        $road->tracks()->attach($shiver->id, ['position' => 1]);
+        $road->tracks()->attach($yellow->id, ['position' => 2]);
+
+        [$didl, , $total] = $this->didl('pl:'.$road->id);
+
+        $this->assertSame(2, $total);
+        $this->assertSame(['tr:'.$shiver->id, 'tr:'.$yellow->id], array_map(fn ($i) => (string) $i->attributes()->id, iterator_to_array($didl->item, false)));
+        $this->assertStringEndsWith('/stream/'.$shiver->id.'.flac', (string) $didl->item[0]->res[0]);
+        $this->assertStringEndsWith('/stream/'.$yellow->id.'.flac', (string) $didl->item[1]->res[0]);
+    }
+
     public function test_a_playlist_carries_the_cover_the_library_shows_not_only_its_own_image(): void
     {
         $this->enable();

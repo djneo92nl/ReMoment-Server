@@ -407,7 +407,9 @@ final class ContentTree
             return null;
         }
 
-        $query = $playlist->tracks()->getQuery()->with($this->trackWith());
+        // select tracks.*: the bare builder of the relation selects `*` over the join, so playlist_track.id overwrote the track id
+        // (the speaker got /stream/{pivot id}, a 404 it skipped, and no file, so no extension).
+        $query = $playlist->tracks()->getQuery()->select('tracks.*')->with($this->trackWith());
         $this->scopeLocal($query);
 
         return $this->page($query, $start, $count, fn (Track $t) => $this->trackObject($t, 'pl:'.$playlist->id));

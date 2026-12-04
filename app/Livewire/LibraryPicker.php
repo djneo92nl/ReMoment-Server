@@ -197,7 +197,7 @@ class LibraryPicker extends Component
                     'art' => PlaylistArtwork::itemFor($playlist)['proxy_120'] ?? null, 'expandable' => true,
                 ];
                 if ($this->open['playlist:'.$playlist->id] ?? false) {
-                    array_push($rows, ...$this->trackRows($playlist->tracks()->getQuery(), $hidden, 1));
+                    array_push($rows, ...$this->trackRows($playlist->tracks()->getQuery()->select('tracks.*'), $hidden, 1));
                 }
             }
         }

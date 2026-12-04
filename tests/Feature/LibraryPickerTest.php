@@ -79,6 +79,20 @@ class LibraryPickerTest extends TestCase
         $c->assertDispatched('library-picked', name: 'export', trackIds: [$this->tracks[0]->id, $this->tracks[1]->id]);
     }
 
+    public function test_an_opened_playlist_lists_its_tracks_by_their_own_ids_not_the_pivot_rows(): void
+    {
+        // Pivot rows of another playlist first, so playlist_track ids differ from the track ids.
+        $other = Playlist::create(['name' => 'Other']);
+        foreach (['A', 'B', 'C'] as $i => $name) {
+            $other->tracks()->attach(Track::create(['album_id' => $this->album->id, 'artist_id' => $this->artist->id, 'external_id' => uniqid('local:'), 'name' => $name, 'duration' => 100, 'source' => 'files'])->id, ['position' => $i]);
+        }
+        $playlist = Playlist::create(['name' => 'Mix']);
+        $playlist->tracks()->attach([$this->tracks[1]->id => ['position' => 1], $this->tracks[0]->id => ['position' => 2]]);
+
+        Livewire::test(LibraryPicker::class)->call('setTab', 'playlist')->call('focusItem', 'playlist', $playlist->id)
+            ->assertViewHas('rows', fn (array $rows) => array_column(array_filter($rows, fn ($r) => $r['type'] === 'track'), 'id') === [$this->tracks[1]->id, $this->tracks[0]->id]);
+    }
+
     public function test_playlist_pick_expands_in_its_own_order(): void
     {
         $playlist = Playlist::create(['name' => 'Mix']);
