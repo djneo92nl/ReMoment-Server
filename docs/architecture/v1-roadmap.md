@@ -1,8 +1,27 @@
-# v1.0 scope and roadmap
+# Roadmap: 1.0, 1.x and 2.0
 
-Status: **plan.** Everything below is in scope for 1.0. This document orders it, says what depends on what, and defines "done" per item. Detail lives in the per-system docs it links to; this is the map.
+Status: **1.0 is feature-complete in code (2026-12-12); what is left is the release work, the owner's hardware checks and the last-step schema squash.** Until 2026-12-12 this file was the 1.0 list only; the separate 2.0 list (`v2-roadmap.md`) is now merged into it as [Part 2](#part-2-20-scope-and-roadmap), and `v2-roadmap.md` is a pointer. Everything below the snapshot is the 1.0 plan and its history; detail lives in the per-system docs each row links to, this is the map.
 
 Effort: S = days, M = 1–2 weeks, L = several weeks. Feasibility notes come from reading the repo and a first look at the external APIs; anything marked *unverified* needs a check before building.
+
+## Where we are (2026-12-12)
+
+**Built, tests green, hardware not verified** (most things; the owner's checks are in [pi-testing.md](pi-testing.md), [hardware-check.md](hardware-check.md) and [deploy-checklist.md](deploy-checklist.md)): profiles, queue management, sub devices, TV, availability layer, discovery and rediscovery, physical library, the node (Pi `.deb`, mDNS, line-in, ripper, USB and folder sync, offline plays), scenes, rooms, podcasts, resume, tag editor, Home Assistant (discovery, package, command path), WiiM, export, alerts, credentials, media servers (Jellyfin), track views 16.1–16.5, radio relay, the admin API areas of 8b, the manager, backup with copy-to, `app:upgrade`, the CHANGELOG and the refreshed user docs.
+
+**Left for 1.0, in order:**
+1. **Registry images (9a).** `.github/workflows/release-images.yml` exists (`ce02ed7`, never run on GitHub). **The app image contains no application code** (`docker/frankenphp/Dockerfile` builds from `./docker`, compose mounts the source), so a registry install cannot work yet: add an app stage (copy, `composer install --no-dev`, `npm run build`), switch the production compose file to `image:` refs. The Pi image comes after.
+2. **Release pass (9).** Set `VERSION` to `1.0.0` at the tag, run the tested upgrade from the last 0.x (restore a production backup into a scratch database, `app:upgrade`), the install-from-scratch check per method, the per-brand hardware pass recorded in the per-system docs.
+3. **The owner's.** CLA wording and the licence files (AGPL-3.0+CLA decided 2026-11-20), the split of `remoment/mozart-driver` into its own repository, the 24-hour SQLite soak (1a) and the queue soak (1b), the Pi and WiiM and Home Assistant checks, the TV remnants and Deezer/Tidal probes (2, 5).
+4. **Last code change before the tag.** The schema fixes and the migration squash (14.3, [schema-plan.md](schema-plan.md)); see the open question about the 2.0 tables that are already in `main`.
+
+**Decided since the last update of this file:**
+- **Admin gate (2026-11-22):** the API is open by default; a token is needed only for what could break how the server connects (network settings, device add/edit/delete, the discovery inbox) or what services need (credentials, connect flows, storage). Source hide/reorder is open now (`PUT /api/devices/{id}/sources/{source_id}`); volume limits and sub-device links are still admin, to be confirmed. Closes workstream 20; written into [../api/admin-auth.md](../api/admin-auth.md).
+- **Node, ripper, line-in and offline sync are in 1.0** (the owner's goal list of 2026-11-21/22), no longer 1.1. The iOS side of sync is the app's own project. The node, the Ripper app, the Manager and the menu bar app (ReMomentBar) now live in their own repositories (`ReMoment-Node`, `ReMoment-Ripper`, `ReMoment-Manager`, `ReMomentBar`); this repo keeps the server side and the docs.
+- **Library owners ("profiles", 2.0 workstream 4) are not accounts** (2026-11-28): no registration, roles or passwords (an optional PIN), never admin rights. CLAUDE.md's Auth Model was rewritten.
+- **Laravel 13** (`e2213d46`, 2026-12-03) with [deploy-checklist.md](deploy-checklist.md) as the living list of what to check on each deploy.
+- **ASE: phases B (device content) and C (secure session, Wi-Fi) skipped**, streaming accounts and vote deferred (owner, 2026-12-03).
+
+**Built since 2026-11-22 by the other sessions** (full rows in the table below and in Part 2): devices pages (fleet status, diagnostics, events feed, bulk actions, device-features catalogue), the unified client model, ASE Moment features (gate, queue jump, seek, shuffle/repeat, DLNA server choice, device settings), the 2.0 work (DLNA import, import from another ReMoment server, ReMoment as a DLNA MediaServer, library owners phases 1–2, generated playlist covers), playlist kinds and moods (**in progress, uncommitted**, [moods.md](moods.md)), MusicBrainz shared request slot, production log caps.
 
 ## Overview
 
@@ -18,14 +37,14 @@ Effort: S = days, M = 1–2 weeks, L = several weeks. Feasibility notes come fro
 | 4a | Rediscovery experience: make the user rediscover the library, not only list shelves | M | 4, 12.1 | **phase A built (2026-11-21)**: shelves that need no history (*Buried treasure*, *Deep cuts*, *Released on this day*), the *Because you played X* shelf (the similar-tracks slot filled), the daily mix (`DailyMix`, shelf, `POST /api/devices/{id}/library/play-daily-mix`, MCP `play_from_library` type `daily_mix`, hub button); thresholds are starting points, unverified on a real library. **Phase B partly built (2026-11-21):** the A to B journey through the embedding space ([journey.md](../api/journey.md), Full) and the artist tour ([artist-tour.md](../api/artist-tour.md)), API, MCP and no web button yet; unverified on real audio. **Planned:** the sound explorer page (sliders over the existing sound filter), web buttons for journey and tour, phase C (yearly review, a household-wide "not now" signal from skips, Home Assistant and push nudges) | Should |
 | 5 | Deezer and Tidal | L | 3, hardware probes | design in [streaming-services.md](streaming-services.md) | Should |
 | 6 | Physical library (CDs, tapes, vinyl) | M | 3 | **mostly built (2026-11-21)**: physical items by barcode or by hand, the `physical` availability provider, API, MCP, web, CSV import (Discogs export or any CSV, preview then confirm, barcodes looked up in the background) and the link to the ripper (ripped CDs marked and linked by release id/barcode); changer and tape control, CSV export not | Should |
-| 7 | CD import (ripping) | M | 6 (links to items) | **started**: desktop ripper app (sign-in, upload) and the upload API exist, a ripped disc marks its CD item in the collection (2026-11-21); **ripping on a node built 2026-11-21 against fakes** (`ripper` role: disc check, MusicBrainz candidates, cyanrip rip, node upload, "Rip this disc" card, `rip.failed` alert; unverified on hardware, [node-ripper.md](node-ripper.md)); the desktop app stays for the Mac | Can slip |
+| 7 | CD import (ripping) | M | 6 (links to items) | **built; first real rips done on a Mac drive (2026-11-2x: ioctl TOC reader, ffmpeg engine, passes until reads agree, `ripper` role as CD player stream source); Linux/cyanrip and a Pi still unverified; the Ripper app is its own repo**. Earlier:  desktop ripper app (sign-in, upload) and the upload API exist, a ripped disc marks its CD item in the collection (2026-11-21); **ripping on a node built 2026-11-21 against fakes** (`ripper` role: disc check, MusicBrainz candidates, cyanrip rip, node upload, "Rip this disc" card, `rip.failed` alert; unverified on hardware, [node-ripper.md](node-ripper.md)); the desktop app stays for the Mac | Can slip |
 | 8 | Additional features: scenes/automations, podcasts, audiobook resume, tag editor, PWA + alerts, playback history | M–L | varies | **8.1a scenes backend built (2026-11-14)**: `/api/scenes`, runner, schedule, MCP (web UI, MQTT triggers, alarm and sleep timer built 2026-11-21, see the 8.1 rows below); **8.8 built (2026-11-14)**: `GET /api/library/history`, `/devices/{id}/history`, `/albums/{id}/plays`, `/artists/{id}/plays` ([history.md](../api/history.md)), `GET /api/library/stats` and `plays`/`last_played_at` on details ([stats.md](../api/stats.md)), `plays.played_at` index; web History page on the same domain code with cursor paging, library/unknown and album/artist filters, retention setting + daily `history:prune` (default forever), MCP tool `playback_history`; the rest to do | Mixed (per item) |
 | 8a | Home Assistant: MQTT discovery and automations built in HA | M | 8 (scenes, alerts), 2a (TV events) | discovery, events and `ha:package` built (2026-11-14), **unverified in a real HA**; the opt-in MQTT command path built 2026-11-21 (scene buttons and scene-allow-listed operations, `ha:listen`, results as an event entity; against a recorder, unverified on a real broker and HA; no settings-page switch yet, `ha:commands on|off`); see [home-assistant.md](home-assistant.md) | Should |
 | 8b | Mobile app support: admin API for apps, one-library playlists everywhere, contract gaps, player housekeeping, alerts feed | M–L | 8.6, 8.7 | plan below; the app side is in `~/Code/ReMomentiOS/docs/roadmap.md`. **Analytics asks built (2026-11-13)**: `now_playing.library`, typed `TrackDetails`/`TrackAnalysis`/lyrics/waveform and `features.analysis`, stats, history, `GET /api/library/overview`, `GET /api/library/health/{report}`, sound filters on `GET /api/library/tracks` and `filter` on `play-listening-mode` ([sound-query.md](../api/sound-query.md), [overview.md](../api/overview.md), [library-health.md](../api/library-health.md)); MCP tools built (2026-11-14): `library_overview`, `library_health`, `listening_stats`, sound filters on `browse_library` kind `tracks` (`mixes-with` and `playback_history` already existed); `GET /api/library/insights` built (12.9, 2026-11-14; [insights.md](../api/insights.md)) | Must (contract items), Should (rest) |
 | 8c | Rooms: named places devices belong to (one room per device), a volume maximum per room, volume and pause for a whole room, `room` on devices, `/rooms` page, MCP `rooms` | S–M | 8b (open API pattern) | **built (2026-11-25), hardware unverified**; start volume, room profiles, room as scene/HA target and the room on device cards are candidates; see [rooms.md](rooms.md), [../api/rooms.md](../api/rooms.md) | Should |
-| 9 | Release: docs, OpenAPI, MCP, upgrade path, versioning | S | all | to do | Must |
-| 9a | Distribution and upgrades: registry images, compose, Ansible, Pi image, `app:upgrade`, migration squash | L | 1a | **partly built**: web server, version file, `app:upgrade` (check, backup, migrate, health check, rollback text); registry images, the Pi image and the squash to do | Must |
-| 9b | Release readiness: CI, end-user docs, network guardrails, performance budget, diagnostics bundle | M | 1a | design below | Must (diagnostics: Should) |
+| 9 | Release: docs, OpenAPI, MCP, upgrade path, versioning | S | all | **in progress**: `CHANGELOG.md` and the refreshed `docs/user/` (2026-11-28), OpenAPI and MCP kept in step by the contract test; to do: `VERSION` 1.0.0 at the tag, tested upgrade from 0.x, install-from-scratch per method, per-brand hardware pass | Must |
+| 9a | Distribution and upgrades: registry images, compose, Ansible, Pi image, `app:upgrade`, migration squash | L | 1a | **partly built**: web server, version file, `app:upgrade` (check, backup, migrate, health check, rollback text); **2026-11-22 to 12-04:** `ansible/deploy.yml` backs up first (old container) and ends with a `GET /api/info` check (`320d85d`), refuses the Essentia sidecar on arm64 (`2e9262d`), skips Manager features when no Manager is installed, container logs capped (20 MB x 3) and `laravel.log` rotated daily in prod (`fac45985`); `release-images.yml` multi-arch GHCR workflow (`ce02ed7`, never run; the app image has no code, see Where we are); Laravel 13 and [deploy-checklist.md](deploy-checklist.md); the Pi image and the squash to do | Must |
+| 9b | Release readiness: CI, end-user docs, network guardrails, performance budget, diagnostics bundle | M | 1a | CI (3 jobs, green since 2026-11-14), end-user docs (refreshed 2026-11-28), network alert, hardware table and diagnostics bundle built; image workflow written; the performance budget on a real Pi, accessibility/TV pass and licence files to do; design below | Must (diagnostics: Should) |
 | 10 | Manager: host service that controls the running instance (containers, processes, upgrade with rollback, host stats) and SMB shares (serve and mount) for the library and the drop directory; on every install target | L | 1b, 9a, backup | **skeleton built** (read-only status, logs, restart, audit, CLI); its own web page (token login, opt-in LAN mode) and Settings › Manager exist (2026-11-13); upgrade and rollback built (2026-11-14: `POST /upgrade`, `/rollback`, CLI, Settings › Manager card; unverified on real Docker); **SMB serve built (2026-11-14, unverified on a real Samba host)**: `manager/smb.js`, fixed shares library (read-only by default) / exports / inbox, one share user created by an explicit call, dry run, Settings › Manager card; **SMB mount built (2026-11-21, unverified on a real host)**: `manager/mount.js`, a NAS share as systemd `.mount` + `.automount` units with a root-only credentials file, dry run and an explicit confirm token, audit, status and a `mount.unavailable` alert, Settings › Manager card with *Use as storage location*; **installers built (2026-11-21, unverified on a real host)**: `manager/install/` systemd unit + install/uninstall scripts for Linux, launchd agent for a Mac, a compose-variant note; the Pi image, a `.deb` and a host without systemd to do | Must |
 | 11 | WiiM (LinkPlay) driver: a dedicated driver on the public HTTP API, on top of the generic UPnP fallback | M | | built (2026-11-15), unverified: no WiiM in the lab | Should |
 | 13 | Export from the library: download a playlist, album or artist as a zip, transcoded to a chosen maximum quality, for an MP3 player or a car radio | M | 1b | **built (2026-11-14)**: planner, job (zip, naming, playlist file, covers, limits), admin API and MCP tool, web dialog (album, artist and playlist pages, exports list on Settings › Storage) and scheduled retention; **AAC (m4a) and Opus profiles and the loudness option built (2026-11-14, 1.1)**; **the `exports` SMB share built (2026-11-14, unverified on a real Samba host)**: the job's completion step puts the zips in `EXPORT_SHARE_DIR`, the retention removes them; the USB target not built | Should |
@@ -34,6 +53,13 @@ Effort: S = days, M = 1–2 weeks, L = several weeks. Feasibility notes come fro
 | 16 | Track structure and waveform views: a waveform with real contrast, the sections of a track, mood over time, per-stem lanes, similarity by section | M–L | 12.1 (embeddings), 12.10 | 16.1-16.5 built (16.3-16.5 on 2026-11-23, against fakes; see the rows below) | Should (16.1, 16.2), Can slip (16.3-16.5); 16.2-16.4 run on demand per track |
 | 12 | Library and audio intelligence, what is left: mixes-well, loudness-normalised playback, tag and cover suggestions, concerts, related works, lyrics extras, listening insights, Essentia on arm64 | S–M each | 4 (similar tracks), 8.4 (tag editor) | plan below; the enrichment, analysis and health base is built | Mixed (per item); platform docs Must |
 | 17 | Radio relay: stations a renderer cannot play itself (HTTPS, AAC, playlists, no DNS) are converted by the server (ffmpeg → Icecast, on demand, MP3) and played from there | M | | **17.1-17.4 built** (relay core; per-device decision and the UPnP driver; 181.FM, NTS 1 and FIP play on the MCi900; titles on the mount, relay badge, `/api/radio/relays`, alert, health card; **open: Pi 3 measurement, idle stop and ICY titles on a real renderer**), see [radio-relay.md](radio-relay.md) | Should |
+| 18 | Node agent, ripper, line-in, offline sync | L | 7, 8b | **in 1.0 (owner, 2026-11-22)**: server side and Go agent built against fakes (hello node, `.deb` armhf/arm64, mDNS, line-in incl. AVFoundation on a Mac, ripper role, sync S0-S3 and S5 server half, USB/folder targets); the node is its own repo `ReMoment-Node`; the iOS sync app is a separate project; nothing tried on a Pi; see section 18, [pi-testing.md](pi-testing.md) | Should |
+| 19 | Listening microphone on the ESP32 | M | 18.2 | idea, 1.2 on purpose (section 19) | — |
+| 20 | What sits behind admin | S | — | **decided 2026-11-22**: the rule is public unless it can break the connection; source hide/reorder opened; open: volume limits, sub-device links (section 20) | Should |
+| 21 | Devices pages: fleet status, technical view, events feed, bulk actions, and a device-features catalogue (the universal feature engine, custom features) | M–L | 8b, 14.1 | **built 2026-11-26, nothing verified on hardware**: [devices-pages.md](devices-pages.md), [device-features.md](device-features.md), [../api/devices-technical.md](../api/devices-technical.md), [../api/device-features.md](../api/device-features.md); tables `device_events`, `device_features*` (`c015b75f`) | Should |
+| 22 | Unified client model: any client declares roles, capabilities and a free label; the `player` role makes a player device; one token on both route families | M | 8b | **steps 1, 2 and 4 built (2026-11-25)**: [unified-client-model.md](unified-client-model.md); ReMomentBar (own repo) registers as a node with the player role and bundles the Go node; steps 3 and 5 are plans | Should |
+| 23 | ASE: everything the Moment's tablet app does, gated per model | M | 8b | **phases 0-2, D and E built (2026-12-03)**: per-model `ase_features` gate, queue jump, seek, shuffle/repeat as state, listener modes, safe play next/move, DLNA server choice and harvest, default volume, regional settings, power timeouts, line-in sensitivity; **B and C skipped by the owner, vote and streaming accounts deferred**; tried on the Moment only, other models stay gated until tried; [ase-moment-features.md](ase-moment-features.md) | Should |
+| 24 | 2.0: library as the source of truth (DLNA import, import from another ReMoment server, ReMoment as a DLNA MediaServer, library owners, generated playlist covers) | L | — | **partly built, see Part 2**; not part of the 1.0 release criteria | Not 1.0 |
 
 ## Progress (as of 2026-10-27)
 
@@ -92,6 +118,27 @@ Built and committed since this plan was written (hashes are on `main`):
 | Hardware check | `scripts/hardware-check/` (`run.sh`, `report.sh`, `budgets.conf` with proposed budgets, a `--dry-run` and a `--self-test`) and [hardware-check.md](hardware-check.md): host and stack facts, idle memory, web timings, the SQLite stress test (Control only), a log scan, and a readable report; the collection steps **have never run on a Pi or even on the Mac**; manual checklists for brands and the Home Assistant package are in the runbook | `ad13c12` |
 | 12.2 Mixes well | `GET /api/library/tracks/{id}/mixes-with` (tempo within about 6 percent including half and double time, Camelot same, adjacent or relative, sorted by closeness, scope and device filters), OpenAPI, MCP, profile-gated to Full; no web interface yet | `28c1cbb` |
 | Not in the plan | Move playback and sync groups (fake multiroom); BeoLink stream (B&O multiroom as an Icecast stream for any speaker) | `5b12aec`, `d89bc44` |
+
+**Progress since 2026-11-22** (rows are in git order; the first date is the commit date):
+
+| Item | What | Commit |
+|---|---|---|
+| 8b gate rule (2026-11-22) | Source hide/reorder is open: `PUT /api/devices/{id}/sources/{source_id}` (the admin path stays as an alias); the rule "public unless it can break how we connect" is in `docs/api/admin-auth.md`; network settings, `/admin/devices*` and the discovery inbox stay admin; volume limits and device links to be confirmed | `cc6656b` |
+| 9 Pi test plan | [pi-testing.md](pi-testing.md): node install and pairing, job channel, line-in, ripper, sync stick, a feature pass per profile, the admin-gate curl table, results block | `9ee3be5` |
+| 9a Ansible | Backup before anything changes, `/api/info` check at the end, arm64 guard for the analysis sidecar | `320d85d`, `2e9262d` |
+| 9a Images | `release-images.yml`: seven images, multi-arch except analysis, tags `X.Y.Z`, `X.Y`, `X`, `latest` for stable tags only, dry run by hand; never run | `ce02ed7` |
+| 9 Docs | `CHANGELOG.md` for 1.0, `docs/user/*` and the README brought up to date | `22f19d3` |
+| 18 Repos | Node, Ripper and Manager split into `ReMoment-Node`, `-Ripper`, `-Manager`; the menu bar client is `ReMomentBar`; `ansible/manager.yml` clones the manager repo | `8b495933`, `8b12a41b` |
+| 7 / 18.1 Ripper | macOS: IOKit TOC reader, unmount before ripping, device `auto`, a real drive (ioctl struct, track names), ffmpeg engine for a Mac without cyanrip, reads repeated until two agree, read in passes (the drive cache); CD player as a stream source on a node; a Node panel on the device page; line-in on a Mac through AVFoundation; node approval switches the open player role on | `334ed894`..`41a09470`, `75630ee4` |
+| 22 Unified client | Steps 1 and 2: roles, capabilities, label, player role, auto-approval for player-only clients, `api_token` on the player routes | `e829050b`, `a384df38` |
+| 21 Devices pages | Device status, diagnostics, events feed, capability reasons, driver lint, bulk actions, rooms in the list, the feature catalogue and custom features, `GET /api/devices/{id}/technical` | `c015b75f` |
+| 8c Rooms | Rooms (table, API, page, MCP) | (2026-11-25) |
+| 8b Player housekeeping | `last_seen`, `players:hide-stale`, hidden players left out of the lists, opt-in `adopt_by_name` | `2828f63` |
+| 4a Rediscover | Rediscover shelves, daily mix, similar-tracks shelf, A-to-B journey and artist tour (API and MCP) | `58d8807` |
+| Upgrade | Laravel 13; the living deploy checklist | `e2213d46`, `6af7d8d1` |
+| 23 ASE gate and Moment | Per-model feature gate; phase 0 probes (results in the doc); queue jump, seek, shuffle/repeat, listener modes; DLNA server choice and harvest; default volume, regional settings, power timeouts, line-in sensitivity | `ae6946d0`, `1a9db8bf`, `1cdbed3d`, `c030c1cc` |
+| Not in the plan | MusicBrainz: one shared request slot for every process, retry a 503; artist detail carries the artist's own photo; production log caps | `f69995cd`, `71f4d91e`, `fac45985` |
+| 24 (2.0) | DLNA import, import from another ReMoment server (CLI, REST, MCP, web), ReMoment as a DLNA MediaServer (browse, search, shelves, quirks, a Tracks folder, covers), library owners phases 1-2, playlist covers phases 1, 2 and 4: see Part 2 | `882ffbf4`..`9714bc9b` |
 
 Still open on workstream 1: the hardware checklist (needs the device lab) and confirming the card fix over time. The health alerts are built through the alert model (14.1).
 
@@ -698,9 +745,9 @@ Status: **17.1 and 17.2 built 2026-10-30, 17.3 and 17.4 built 2026-11-14 against
 
 Done when: 181.FM, NTS 1 and FIP all play on the MCi900 from the web UI and the API; a station a renderer can play itself still goes direct; with a real Pi 3, the CPU of one and four relays is measured and the default limit set from it.
 
-## 18. 1.1: Node agent, ripper, line-in, sync (ideas, not planned in detail)
+## 18. Node agent, ripper, line-in, sync (in 1.0 since 2026-11-22; started as 1.1 ideas)
 
-Status: **planned; N0 skeleton and N1 hello node built (2026-11-14; Go agent in `node/`, `ping` job, `node.offline` alert), the `.deb` for armhf and arm64, mDNS discovery of the server and the `node.yml` CI workflow built 2026-11-21 (not tried on a real Pi, [node-agent.md](node-agent.md)), the line-in role (18.2) and the ripper role (18.1, 2026-11-21, [node-ripper.md](node-ripper.md)) built against fakes and unverified on hardware; all of it is 1.1, nothing here is in 1.0.** The Node has a plan ([node-agent.md](node-agent.md): language, registration and roles, command channel, job lifecycle, security, phases N0-N5) and the server-side skeleton (`clients.kind/roles/enabled_roles/capabilities/node_status`, register and heartbeat fields, badge and role switches on `/settings/clients`, OpenAPI, tests); no node binary, jobs or MQTT topics yet. 18.3 has its plan ([offline-sync.md](offline-sync.md), S0 diff built); 18.4 is still an idea that needs its own plan. The ESP32 microphone idea is in workstream 19 (1.2).
+Status (2026-12-12): **in 1.0, moved up by the owner on 2026-11-22 (this section's title and the 1.1 wording below are history).** N0 skeleton and N1 hello node built (2026-11-14), the `.deb` for armhf and arm64, mDNS discovery of the server (2026-11-21, not tried on a real Pi, [node-agent.md](node-agent.md)), the line-in role (18.2, a Mac through AVFoundation too) and the ripper role (18.1, [node-ripper.md](node-ripper.md)) built; the ripper has done real rips on a Mac drive; the Go agent now lives in `ReMoment-Node` (this repo keeps the server side, `node/` is gone), the Ripper app in `ReMoment-Ripper`, the Manager in `ReMoment-Manager`; one app, ReMomentBar, bundles the node on a Mac ([unified-client-model.md](unified-client-model.md)). The Node has a plan ([node-agent.md](node-agent.md): language, registration and roles, command channel, job lifecycle, security, phases N0-N5) and the server-side skeleton (`clients.kind/roles/enabled_roles/capabilities/node_status`, register and heartbeat fields, badge and role switches on `/settings/clients`, OpenAPI, tests); no node binary, jobs or MQTT topics yet. 18.3 has its plan ([offline-sync.md](offline-sync.md), S0 diff built); 18.4 is still an idea that needs its own plan. The ESP32 microphone idea is in workstream 19 (1.2).
 
 **Foundation: a ReMoment Node.** A small headless daemon for a Pi (or any machine) that registers like a client (the registration flow of [client-devices.md](../api/client-devices.md)) and declares roles: `ripper`, `line-in`, `player`, `sync-target`. The server sends it jobs over MQTT command topics; results come back over REST (the upload endpoint `POST /api/admin/files` exists). It is the headless answer to the open question in workstream 7 (a Tauri GUI is the wrong shape for a Pi). Nodes are devices, not users: the no-accounts rule holds.
 
@@ -757,7 +804,7 @@ Status: **idea, added 2026-11-14; 1.2, on purpose.** The ESP32 client still need
 
 ## 20. Review what sits behind admin *[Should; small; idea added 2026-11-16]*
 
-Status: **idea, from the owner.** The single admin login is only a second layer, a way to know an action was done on purpose. It is not an access boundary for the household. **Only adding or changing services (credentials, Spotify/Last.fm connect, storage locations) and devices (add, edit, remove, approve clients) needs admin.** Everything else is a household action and should be open like the REST API already is for playback and the library.
+Status: **decided 2026-11-22 (rule written in [../api/admin-auth.md](../api/admin-auth.md)); the review is done for device settings.** The owner's rule: **public unless it can break how the server connects to a device or what services need.** Source hide/reorder was the one route that did not match and is open now (`PUT /api/devices/{id}/sources/{source_id}`). Still admin and correct: network settings (no known client changes them), device add/edit/delete and the discovery inbox, credentials and connect flows, storage. **Open:** volume limits (a household safety setting; proposed to stay admin) and sub-device links (proposed: read open, write admin). The idea as first written follows. The single admin login is only a second layer, a way to know an action was done on purpose. It is not an access boundary for the household. **Only adding or changing services (credentials, Spotify/Last.fm connect, storage locations) and devices (add, edit, remove, approve clients) needs admin.** Everything else is a household action and should be open like the REST API already is for playback and the library.
 
 - **What exists now:** a lot sits behind the `admin.token` group and the web admin checks that does not belong there: for example the heavy-but-harmless per-track actions, exports, tags and announcements, volume limits, source visibility and per-device options. Stems were the first to be opened (deep analysis, the kept stem audio and its signed downloads, 2026-11-16).
 - **Plan:** go through `routes/api.php`'s `admin.token` group, the `RequiresAdmin` MCP tools and the web `abort(403)` / `@auth` checks and sort each into *services and devices (stays)* or *household action (opens)*; open the second group in one pass with the tests and the OpenAPI `security` entries; keep a short list of what stays and why in `docs/api/admin-auth.md`. A heavy job stays safe by being unique per target (already true for deep analysis and exports), not by a login.
@@ -765,9 +812,9 @@ Status: **idea, from the owner.** The single admin login is only a second layer,
 
 ## Not in 1.0
 
-- 1.1: the node agent, CD ripping from a Pi, line-in streaming and sync to offline targets (workstream 18). 1.2: the ESP32 microphone (workstream 19).
+- 1.1: the iOS offline library (the app's own project), `sync.probe/eject/verify`, node offline playback (18.4), iPod via libgpod. 1.2: the ESP32 microphone (workstream 19). The node, ripper, line-in and sync server side are in 1.0 since 2026-11-22.
 - 1.1 or later, wanted: an SMB share (built, unverified on Samba) and a USB target (not built) for finished exports (workstream 13); (AAC, Opus and the loudness option are built).
-- Accounts, profiles, per-user stats or any role model (permanent constraint).
+- Accounts, registration, roles, per-user passwords or admin rights tied to a person (permanent constraint). Library owners ("profiles" in the UI, 2.0 workstream 4) are not accounts and never grant admin.
 - Re-streaming Deezer or Tidal audio to other speakers; a Tidal catalogue with its own OAuth login unless a playback path is verified.
 - Qobuz (same pattern as Deezer once a device path exists).
 - Ripping without an attached drive; tape/vinyl digitising.
@@ -847,7 +894,17 @@ Status: **idea, from the owner.** The single admin login is only a second layer,
 - Process (2026-11-08): the `/settings/developer` tools were committed (`39 files`, the owner's own work); `main` was pushed to GitHub for the first time since the early work (47 commits); the first real CI run is the new CI workflow, and it may fail.
 - Admin scope (2026-11-16): the owner's rule is that **only adding or changing services and devices needs the admin login**; it is a deliberate-action layer, not security. Deep analysis, the kept stem audio and its list are open as the first case; the review of everything else is workstream 20.
 
+- Admin gate rule (2026-11-22, the owner): **public unless it can break how we connect to a device**; speaker settings, sources and basically all device settings are public; network settings and adding/editing/deleting devices are admin; no known client changes the network settings, so the gate breaks none (workstream 20, [../api/admin-auth.md](../api/admin-auth.md)).
+- Node and sync in 1.0 (2026-11-21/22, the owner's goal list): the node agent, line-in, the ripper role, packaging for a Pi, backup copy-to, library intelligence extras, 8b admin endpoints, the Home Assistant command path, track views, podcasts, resume and the tag editor, offline sync S1-S3 and S5 server half are 1.0. Excluded by decision: sync job types `sync.probe/eject/verify`; the iOS app (separate repo).
+- Repositories (2026-11-23): the Go node, the Tauri Ripper, the host Manager and the menu bar app are separate repos; this repo keeps their server side and docs.
+- Laravel 13 (2026-12-03) and the deploy checklist as the living record of unverified deploy checks.
+- ASE (2026-12-03, the owner): device content browsing (B) and secure session/Wi-Fi (C) are skipped; streaming accounts and vote are deferred until there is something to test them with; every new ASE feature is gated to the Moment first and opened per model after it is tried there.
+- 2.0 (2026-11-28): the answers of that day (DLNA source stays linked, transcode-only sources accepted, history/favorites/wants off by default, approval handshake for peers, `dlna:serve` its own supervisor program, no live Spotify in the DLNA tree, owners decisions, playlist cover decisions) are in Part 2.
+- Deploy (2026-12-12): `deploy.yml` backs up first and ends on a `/api/info` check; the analysis sidecar is refused on arm64.
+
 ## Open questions
+
+**Added 2026-12-12:** (a) **When is 1.0 tagged relative to the 2.0 work already in `main`?** Tables for import, peers, owners, ownerships, playlist covers and playlist kinds were added after the 1.0 schema review; the squash (14.3) has to include them, or the 2.0 work has to be held back from the 1.0 tag. Decide before the squash. (b) Volume limits and sub-device links: admin or open (workstream 20). (c) The app image: bake the code in and switch compose to `image:` refs before the first tag (9a). (d) Are node, ripper and sync in the 1.0 release notes as built-but-unverified, or only after a Pi pass ([pi-testing.md](pi-testing.md))? (e) Do the Node `.deb` drop-ins ship enabled? They ship disabled today.
 
 Workstream 2a: how a sub device reachable only through its host is shown (listed under 2a). New questions go here.
 
@@ -888,3 +945,164 @@ Remaining after the 2026-11-08 answers: (a) the AGPL plus CLA decision and the D
 - **Backups off the machine:** an optional configurable "copy to" path (a mounted NAS share or USB), documented; no cloud upload in 1.0.
 - **Media servers (15):** build the abstraction with Jellyfin only; the second driver (Emby or Plex) comes after 1.0.
 - **CD import (7):** moves up to Should; ripping runs as the node's `ripper` role (cyanrip); the desktop Ripper app stays for Mac users.
+
+---
+
+# Part 2: 2.0 scope and roadmap
+
+*Merged from `v2-roadmap.md` on 2026-12-12; that file is now a pointer. The headings keep their old text so older links still resolve. The numbers 1 to 5 below are **2.0 workstreams** and are unrelated to the 1.0 numbers above.*
+
+Status (2026-12-12): **workstreams 1-3 built, 4 in phase 2 of 6, 5 in phases 1, 2 and 4 of 6; open decisions answered 2026-11-28 (below); none of it is a 1.0 release criterion and all of it is unverified on hardware except that the Moment walks the DLNA server.** The v1.0 list is the 1.0 part of this file and stays the map for 1.0 and 1.x; this is the separate list for 2.0. An item is added here when it is wanted but does not belong in 1.0 or 1.x. Detail lives in the per-system doc each row links to; this is only the map.
+
+Effort: S = days, M = 1–2 weeks, L = several weeks. Priority is **proposed** until the owner confirms it (no Must/Should split yet: 2.0 has no release criteria written).
+
+### 2.0 theme
+
+**The local library becomes the single source of truth, and knowledge and files move freely in and out of it:** in from a DLNA server or another ReMoment server (with everything that server already computed), out to any DLNA client without the app. And the library gets owners: every person has a personal library on the same server, other libraries (local or on another ReMoment server) are browsable.
+
+### 2.0 overview
+
+| # | Workstream | Effort | Depends on | State | Plan |
+|---|---|---|---|---|---|
+| 1 | Import from a DLNA server into the local library (picks the original `res`, tag fallback from DIDL, shared acquire pipeline `AcquireFile` + `import_items`, pre-flight with sizes and free space, per server/folder/album, REST + MCP + Artisan) | S–M (1–2 days) | file storage (`LibraryFiles::upload`), DLNA scanner | **built 2026-11-28**; the import panel on `/settings/dlna` (check, start, follow, cancel) followed (`6d1de061`); unverified on hardware | first |
+| 2 | Import from another ReMoment server: files plus the metadata, MBIDs, lyrics, `file_analyses` results and embeddings it already computed; peers paired once with the admin token, `library-export` API on the source, apply gated on the file's sha256 and matching model versions, incremental by cursor, playlists (favorites, wants and play history optional) | M–L (4–6 days) | 1 (pipeline), `server_id` in `GET /api/info` | **built 2026-11-29** (source export API, approval handshake, `peer:add`, `library:import-peer`; REST and MCP for peers and a Settings > Other ReMoment servers page with an import panel followed (`eb6355fc`, `a0d522d8`), imports can target an owner's library; unverified between two servers) | second |
+| 3 | ReMoment as a DLNA MediaServer: SSDP announcer (`dlna:serve`, host networking), device description, ContentDirectory (`Browse`, later `Search`), ConnectionManager, object tree (Artists, Albums, Genres, Playlists, Recently added, Rediscover, Random) of the local files only, optional live Spotify-stream entry | M (3–5 days plus real-device testing) | none (independent of 1 and 2) | **C1-C2 built 2026-11-28, then Search over playlists, a Tracks folder, SortCriteria, a second `res` through the MP3 proxy, real `upnp:class`, artist photos and playlist covers as album art, a log of every ContentDirectory call, and fixes found with the Moment (playlist tracks carried the wrong id: 404 streams, now fixed)** ([dlna-server.md](dlna-server.md); the hardware pass on other clients, B&O, Sonos, TVs, foobar2000, VLC, still to do) | third |
+| 4 | Multi-user libraries: profiles as library owners (separate from the admin gate), one file stored once with many owners (sha256) so a duplicate upload only adds an ownership link, per-user playlists/wants/favorites/history/stats/Spotify and Last.fm connections/queue attribution, browsing other local libraries, an "expose to other servers" switch per library, remote libraries as a browse/stream/copy source | L (several weeks) | 2 (peer connection, sha256 dedup, `server_id`); migration of the existing library | plan written 2026-11-23 ([multi-user.md](multi-user.md)); **phase 1 (owners, chooser, middleware) and phase 2 (ownership links, upload claims, adopt; scans and imports claim ownership too) built 2026-11-29**, nothing filtered yet (phase 3, the long one, is next) | proposed fourth; the 2.0 headline |
+| 5 | Generated playlist covers: a deterministic prompt builder (playlist data → mood/genre tags → a shipped **default scene table** → image prompt), a procedural fallback renderer, an optional local image model on a Mac node (new role `artwork`, job `artwork.generate`), and an export/import of the mapping so an owner can have a hosted LLM extend it | M–L (2–4 weeks) | none for phases 1–2; the node framework for 3 ([node-agent.md](node-agent.md)); `PlaylistArtwork` | plan written 2026-11-24; **phases 1, 2 and 4 built 2026-11-29** ([playlist-covers.md](playlist-covers.md)); experiments run on one Mac | proposed fifth; independent of 1–4 |
+
+Workstreams 1–3: full design, phases, risks, tests and the seven open decisions: [import-and-dlna-server.md](import-and-dlna-server.md).
+
+### Order and dependencies
+
+1 → 2 share the acquire pipeline (stream into `LibraryFiles::upload`, `import_items` as the report and resume point, the pre-flight), so 1 is built first even when 2 is what is wanted. 3 needs neither and can run in parallel or first if apps-less DLNA clients (B&O, Sonos, TVs, hi-fi streamers) matter more than importing.
+
+Workstream 4 builds on 2: the peer connection, the sha256 identity and the incremental fetch are reused for "browse another server's library" and "copy a track into my library". Its first phases (profiles, ownership, per-user data) do not need 2 and can start earlier.
+
+Workstream 5 (generated playlist covers) is independent of 1–4: its phases 1–2 need nothing new and can be built at any time; phase 3 reuses the node framework. If workstream 4 lands, covers follow the per-profile playlists.
+
+### Workstream 4: multi-user libraries (decisions of 2026-11-23)
+
+Agreed so far, in conversation with the owner; the full plan is [multi-user.md](multi-user.md).
+
+- **Identity is not admin.** The admin gate stays the single shared login for settings that can break things. A **profile** is a named library owner: no registration, no roles, no password. A device or browser picks "who am I" (cookie for the web UI, header or profile token for API/ESP32 clients), with an **optional PIN** per profile. A guest (no profile) still sees everything local, read-only. A profile never grants admin rights.
+- **One file, many owners.** Files are stored once, keyed by sha256. Upload hashes first: a known file only gets an ownership link, no second copy. "Remove from my library" drops the link; the file goes with the last link. Ownership attaches at the track level (`LibraryIdentity`), so different encodings of one recording still count as one track.
+- **Personal data per profile:** playlists, wants and favorites; history, stats and insights (Rediscover, daily mix, journeys); Spotify and Last.fm connections; queue and playback attribution (playback itself stays one per device).
+- **Visibility:** local libraries are open to everyone on the server. Exposing a library to other servers is an opt-in switch per library, off by default.
+- **Remote servers:** added by URL on a trusted network (no pairing handshake); browse and stream read-only, plus **copy to my library** (queued download, sha256 dedup). The exposure switch is the only guard, so show a warning when it is turned on and document a VPN/Tailscale route for internet use. This replaces the admin-token pairing of workstream 2 for browsing; whether workstream 2 keeps the token pairing for file/metadata import is open (see below).
+- **Migration:** the upgrade asks for a first profile name; that profile inherits the whole existing library, history, playlists and connections. Reversible, with schema baselines.
+- **Profiles:** Standard and Full only (the Control profile has no library); everything gated with `Profile::allows('library')`.
+- **Phases (proposed):** 1 profiles, selection, middleware, docs; 2 ownership + sha256 dedup + upload + migration; 3 per-user playlists/history/stats/connections; 4 browse other local libraries, expose switch; 5 remote source, then copy; 6 profile-pick and PIN UI, OpenAPI, MCP, tests.
+
+### Workstream 5: generated playlist covers (decisions of 2026-11-24)
+
+Agreed in conversation with the owner. Today a playlist cover is a 2×2 mosaic of its albums' covers (`PlaylistArtwork`, `PlaylistCompositeRenderer`, [reference/architecture.md](../reference/architecture.md)). This adds an optional generated cover with the same pseudo-URL and `ProcessArtwork` path. Mosaic stays the default; a per-playlist `cover_style` (`mosaic` | `generated` | `own`) chooses.
+
+#### What the experiments showed (2026-11-24, one Mac, nothing here is built)
+
+- **Engine tried:** Z-Image Turbo through `mflux` 0.24.0 (MLX), 8-bit, 1024², 9 steps, on an M5 Pro with 48 GB. About **1 minute per cover**, **26 GB peak** MLX memory, **31 GB** of weights in the Hugging Face cache; the first run took 14 minutes because of the download. FLUX.2 and Qwen-Image are also in mflux and were **not tried**; a larger model may close the gap to the hosted ones (ChatGPT's covers had more depth and detail).
+- **A concrete scene beats mood words.** "A dusk sky, a distant glowing city or highway horizon" gave a good cover (Spotify playlist *Anemoia*); "relaxed, wistful, mixed major and minor" gave a bland gradient (smart playlist *Test*, 49 analysed tracks). Mood alone is not enough; the prompt needs an object or a place.
+- **Instruments and objects in the prompt are drawn literally** (a prompt naming trumpet, bass and piano gave a photo of them). Describe the scene and the era, not the instruments.
+- **The model ignores "no text".** A playlist name in the prompt is written into the image, sometimes twice, sometimes with an invented subtitle. The owner **likes the title in the image** (see the open decision on who draws it).
+- **Data quality decides the result.** A smart playlist with 1 analysed track (`mood is happy`) gave a generic confetti cover; random-50 gave a gradient. Spotify playlists have no analysis data, only artists and years; with well-known artists the scene was easy to pick.
+- **Vocabulary is small.** The analysis has **7 mood tags** (party, aggressive, relaxed, electronic, acoustic, sad, happy) and **51 distinct genre tags** in a library of 79 analysed files; the free-form `genres` table has 1,740 entries (file tags and Spotify). The mood/genre vocabulary of the analysis model is a closed list; the free-form genres are not.
+
+#### Design
+
+- **No LLM on the request path.** The server builds the prompt itself: a **signature** (dominant mood tags, genre tags, mean BPM, arousal, valence, major/minor share, year range, top artists) → a **scene table** → a prompt. Compose, do not cross: one small table for moods (palette, light, energy) and one for genre **families** (a concrete scene and a style each), combined at prompt time. Roughly 7 mood entries and about 30 genre families, so a few hundred rows at most, not a table of mood × genre pairs. Free-form genres point to a family through an alias list.
+- **A default table ships with the app.** It is written **once at development time** (by an LLM, reviewed by hand, committed as data, for example `resources/cover-scenes.json` or `config/`), covering the closed analysis vocabulary plus the common free-form genres. Most owners never need more.
+- **Owner extension, no API key:** `artwork:mapping-export` (and a button under Settings) writes a text file: the instructions, the exact JSON schema to answer with, and **only the vocabulary** (tags and genres with counts). No track titles, no history; artist names only if the owner ticks it. The owner pastes it into a hosted LLM of their choice and imports the JSON answer. The import is **validated against the fixed schema** (a scene string, an optional palette of hex colours, a style string, each length-capped; unknown keys dropped) and stored as data. It is only ever used to build an image prompt, never executed or trusted as an instruction; it overrides the shipped default per key and can be reset.
+- **Spotify playlists** have no analysis tags: use the top artists' genres mapped through the same families. *Unverified:* whether the server keeps artist genres for Spotify artists; the `genres` table suggests some, and phase 5 starts by checking this.
+- **Procedural fallback** (no model, no network, every profile that has the library): a gradient or shape renderer seeded by the signature hash, palette from mood and energy, drawn in `PlaylistCompositeRenderer`'s GD/Imagick style. It is what a playlist shows until a model result exists, or when no node is available. A first sketch (blurred colour blobs, name drawn on top) looked clean but generic; it needs more shape variety before it ships.
+- **Cache key:** `remoment:playlist-gen/v{n}/{hash}` (procedural) and `remoment:playlist-ai/v{n}/{hash of signature + prompt + model + seed}` (model), run through `ProcessArtwork` (baseline JPEG, proxy; the web UI never shows an original URL). The hash changes when the signature changes, not on every added track (bucket the numbers); a "new seed" button adds a seed to the hash.
+- **Generator interface:** `PlaylistCoverGenerator` with two implementations, procedural and node. Generation is a queued job, never inline.
+
+#### The model runs on a node (role `artwork`)
+
+The Mac pulls jobs, so the server never has to reach it, a sleeping or absent Mac only delays the cover (the procedural one stays), and the approval and role switch are the gate, like `ripper` and `line-in` ([node-agent.md](node-agent.md)).
+
+- New role `artwork` in `App\Domain\Node\NodeRoles`; capabilities `{ engine, model }`; role state in the heartbeat (`busy` while generating).
+- Job type `artwork.generate` in the closed `NodeJobs::TYPES` list with a validator on both sides. Params are typed: `playlist_id`, `prompt` (built by the server, length-capped), `seed`, `size`. One running job per role, a long deadline, no automatic retry. No job param is ever a path, command or engine setting.
+- The **engine is the node's own config** (a local HTTP endpoint such as Draw Things or ComfyUI, or the `mflux` CLI run with an argument array), never a job param. First candidate: the one tried above.
+- **Upload:** a node route, like `POST /api/nodes/files` for the ripper, accepted only while the node holds an `accepted` or `running` `artwork.generate` job; the server re-encodes and runs `ProcessArtwork`. The node never holds an admin token.
+- **Hardware floor:** the model needs about 26 GB, so this is for a Mac with 32 GB or more (a 4-bit run might lower it; not tried). Not for the Pi (Pi 2/3 stays the floor for the server itself).
+- The macOS node has no installer or launchd unit today (a binary run from a terminal; `line-in` already has a Mac path through AVFoundation). A launchd unit is a separate piece of work. Everything here stays **unverified on hardware** until run with a real node.
+
+#### Profiles
+
+Standard and Full only. Gate the prompt builder entry points, the `artwork` role's job type and any settings entry with `Profile::allows('library')`; Control has no library and no covers to generate. A new queue worker or scheduled task is gated too (a test fails for an ungated task).
+
+#### Phases (proposed)
+
+1. **Prompt builder and default table.** `CoverSignature` (from analysis tags, BPM, arousal, valence, years, top artists), `CoverPrompt` (tables → prompt), the shipped default data, unit tests on fixed signatures (pure, no model). Check the free-form genres in a real library for coverage and write the alias list.
+2. **Procedural renderer** behind `PlaylistCoverGenerator`, `cover_style` on playlists, the pseudo-URL, `artwork:prerender`/`backfill` integration, `PlaylistArtwork::VERSION` bump, web UI choice in the playlist editor (Blade/Livewire, read `DESIGN.md` first).
+3. **Node role `artwork`:** role, job type, node upload route, the Go handler and engine adapter in `node/`, fake-engine tests on both sides, fallback to procedural, admin UI for the role.
+4. **Mapping export/import:** command and Settings button, schema and validator, import with reset, docs for the owner ("paste this into your LLM").
+5. **Spotify playlists:** artist genres to families, signature without analysis data.
+6. **Docs, OpenAPI and MCP:** a doc in `docs/architecture/` (split out of this section), a line in `docs/INDEX.md`, `openapi.yaml` for any API field (`cover_style`, regenerate), and an MCP tool or extension for the playlist tools.
+
+### Rules that carry over from 1.0
+
+- Own files only: Spotify is never imported or re-served; DLNA is never "local" until its files are imported.
+- No accounts: peers pair by the approval handshake and get an ordinary admin token, nothing new is guest-accessible beyond what the REST API already is. **Workstream 4 (applied 2026-11-29, CLAUDE.md "Auth Model" and the memory are rewritten):** library owners ("profiles" in the UI, `LibraryOwner` in code) are not accounts: no registration, no roles, no password beyond an optional PIN, and they never grant admin rights; the admin gate stays separate.
+- Standard and Full profiles only; every new scheduled task, worker, route group and nav entry is gated (`Profile::allows('library')`).
+- Every endpoint gets an OpenAPI entry and an MCP tool; hardware behaviour is marked unverified until tried.
+
+### Candidates (not committed)
+
+Carried from the 1.0 list or the plan above so they are not lost; none is scheduled.
+
+- **Live remote library:** now part of workstream 4 (remote libraries as a browse/stream/copy source), as a library provider next to Jellyfin ([media-servers.md](media-servers.md)).
+- **Keep in sync:** a nightly scheduled peer import per peer (off by default).
+- **Second media-server driver** (Emby or Plex), decided "after 1.0" in the 1.0 part of this file workstream 15.
+- **Hosted relay and key service,** "after 1.0" in the same document.
+
+### Open decisions
+
+The seven in [import-and-dlna-server.md](import-and-dlna-server.md#open-decisions-need-the-owner) (source linking after DLNA import, transcode-only sources, import defaults for history/favorites, analysis version rule, pairing method, where `dlna:serve` runs, live-Spotify entry). Record the answers here when decided, with a date, like the 2026-11-20 block in the v1 list.
+
+Open for workstream 4 (the full list is in [multi-user.md](multi-user.md#open-decisions)):
+
+- Does one track owned by several profiles show once (with an owner list) or per owner in "everything" views? Leaning once.
+- Deleting a profile: hand its library to a shared "House" owner, or delete it?
+- Does workstream 2 keep token pairing for file and metadata import, or share the open-by-URL connection?
+- Guests: does their playback leave history anywhere? Leaning no.
+- Per-user Spotify: each profile connects its own; how does a device that plays Spotify pick whose account? Follows the profile that started playback.
+
+Open for workstream 5 (generated playlist covers):
+
+- **Who draws the title?** The owner likes the title the model wrote into the image, but a model can misspell or double it (seen: a title twice, an invented subtitle). Options: let the model write it once with a stated placement and style; draw it in the renderer over a text-free image; or offer both as a setting. Needs more playlists and seeds to judge, especially long and non-English names.
+- **Which model is the default?** Z-Image Turbo worked and is fast; FLUX.2 and Qwen-Image are untried. Decide after a comparison on the same prompts and several seeds each.
+- **Where does the default table come from, and who reviews it?** Written once with an LLM at development time and reviewed by hand; the review rule and the update path (a new table version without wiping the owner's imported entries) are not decided.
+- **Artists in the prompt?** Naming artists steered the mood but invites likeness and refusal problems on hosted models and was not clearly better than scene words. Leaning: not in the prompt, only used to find the genre family.
+- **Does the mapping export include artist names?** Default off; the owner may tick it.
+- **When is a cover regenerated?** On a signature change only (bucketed), or also on demand; and does a changed playlist keep the old cover until the new one exists? Leaning yes.
+- **A local LLM on the node** (to write scenes from the same facts) as an upgrade over the table: not planned, not tried.
+
+### Decisions of 2026-11-28
+
+Answered by the owner; these replace the proposals above. First build: workstream 1.
+
+**Workstreams 1–3** (numbers from [import-and-dlna-server.md](import-and-dlna-server.md#open-decisions-need-the-owner)):
+
+1. DLNA source stays **linked** after import ("move" is an explicit option).
+2. **Transcode-only sources are accepted** (not skipped; reverses the proposal).
+3. Play history, favorites and wants import **off** by default.
+4. Older analysis version with the same model name: **apply and record the version**.
+5. Pairing is an **approval handshake** (the source's admin approves a client request), not a typed password. Needs an approval UI on the source; this also answers workstream 4 decision 3.
+6. `dlna:serve` is its **own supervisor program** on host network.
+7. **No** live-Spotify entry in the DLNA tree.
+
+**Workstream 4** ([multi-user.md](multi-user.md#open-decisions)):
+
+- **Direction confirmed:** profiles are library owners (no registration, roles or password; optional PIN; admin gate stays separate). CLAUDE.md's Auth Model and the no-accounts memory are rewritten when W4 starts.
+- A track owned by several profiles shows **once with an owner list**.
+- Deleting a profile hands its library to the shared **House** owner.
+- Guest playback **keeps history** (reverses the leaning "no"); where it is stored is not decided yet. Favorites and wants stay **fully private** per profile.
+- Unowned scan results go to an automatic **House** profile. Code term: **Owner** (`LibraryOwner`), to avoid the clash with the install `Profile`.
+
+**Workstream 5:**
+
+- Title drawing: **decide later** (needs more seeds and non-English names).
+- Artists are **not in the prompt**; the mapping export **excludes artist names** unless the owner ticks it.
+- Regenerate on a bucketed signature change **and on demand**; the old cover stays until the new one exists.
+- Default model **Z-Image Turbo**, compared with FLUX.2 / Qwen-Image later. The shipped scene table is LLM-written, hand-reviewed and versioned so owner imports survive an update.

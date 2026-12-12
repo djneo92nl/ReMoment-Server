@@ -1,6 +1,6 @@
 # Generated playlist covers
 
-Workstream 5 of [v2-roadmap.md](v2-roadmap.md) (design and experiments are in that file). Today a playlist cover is the 2×2 mosaic of its albums' covers (`PlaylistArtwork`). This adds an optional generated cover. **Phases 1, 2 and 4 are built (prompt builder, scene table, procedural renderer, `cover_style`, mapping export and import); the node role and the model are not.**
+Workstream 5 of the [2.0 roadmap](v1-roadmap.md#part-2-20-scope-and-roadmap) (design and experiments are in that file). Today a playlist cover is the 2×2 mosaic of its albums' covers (`PlaylistArtwork`). This adds an optional generated cover. **Phases 1, 2 and 4 are built (prompt builder, scene table, procedural renderer, `cover_style`, mapping export and import); the node role and the model are not.**
 
 ## Phase 1: signature, scene table, prompt (built)
 
@@ -31,4 +31,4 @@ The owner extends the table without an API key on the server. `php artisan artwo
 
 ## Not built yet
 
-Phase 3 the `artwork` node role and job; phase 5 Spotify playlists; phase 6 OpenAPI and MCP. See the phases in [v2-roadmap.md](v2-roadmap.md#phases-proposed).
+Phase 3 the `artwork` node role and job; phase 5 Spotify playlists; phase 6 OpenAPI and MCP. See the phases in [v1-roadmap.md](v1-roadmap.md#phases-proposed).
