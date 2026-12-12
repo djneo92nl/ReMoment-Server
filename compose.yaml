@@ -232,10 +232,30 @@ services:
         networks:
             - sail
 
+    # ReMoment Cloud (opt-in: `docker compose --profile cloud up`; docs/architecture/cloud.md). The agent dials out to your cloud and
+    # shares this server's read-only library. First run: `docker compose run --rm cloud-agent -pair CODE`.
+    cloud-agent:
+        profiles: [cloud]
+        build:
+            context: '${CLOUD_AGENT_SRC:-../ReMomentCloud/relay}'
+            dockerfile: Dockerfile.agent
+        image: 'remoment/cloud-agent:latest'
+        environment:
+            REMOMENT_SERVER: 'http://laravel.test'
+            REMOMENT_CLOUD: '${CLOUD_URL:-}'
+        volumes:
+            - 'sail-cloud-agent:/data'
+        depends_on:
+            - laravel.test
+        networks:
+            - sail
+
 networks:
     sail:
         driver: bridge
 volumes:
+    sail-cloud-agent:
+        driver: local
     sail-mariadb:
         driver: local
     sail-librespot-cache:

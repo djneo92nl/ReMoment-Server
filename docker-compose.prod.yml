@@ -63,6 +63,32 @@ services:
         restart: unless-stopped
         logging: *default-logging
 
+    # ReMoment Cloud (opt-in, compose profile `cloud`; docs/architecture/cloud.md): listen to this library from anywhere through
+    # your own cloud account. The agent dials OUT to the cloud, so no port is opened; it shares only the read-only library, artwork
+    # and streaming of this server. First run: make a pairing code in the cloud, then
+    #   docker compose run --rm cloud-agent -pair CODE
+    # The token is kept in the `remoment-cloud-agent` volume. Host network, like the app: the server is reached on 127.0.0.1.
+    cloud-agent:
+        profiles: [cloud]
+        build:
+            # The cloud repo's relay/ directory (checked out next to this one); replace `build` with a published image when there is one.
+            context: '${CLOUD_AGENT_SRC:-../ReMomentCloud/relay}'
+            dockerfile: Dockerfile.agent
+        image: 'remoment/cloud-agent:latest'
+        network_mode: host
+        environment:
+            REMOMENT_SERVER: 'http://127.0.0.1:${APP_PORT:-80}'
+            # https://cloud.example.com ; the hub address is derived from it (set REMOMENT_HUB to override).
+            REMOMENT_CLOUD: '${CLOUD_URL:-}'
+            # Lets this server's own code reach your account's other servers (127.0.0.1 only).
+            REMOMENT_PEERS: '127.0.0.1:7790'
+        volumes:
+            - 'remoment-cloud-agent:/data'
+        depends_on:
+            - app
+        restart: unless-stopped
+        logging: *default-logging
+
     # The app runs on the host network, so MariaDB is published on loopback only.
     mariadb:
         profiles: [db]
@@ -280,6 +306,7 @@ networks:
         driver: bridge
 
 volumes:
+    remoment-cloud-agent:
     remoment-sqlite:
     remoment-mariadb:
     remoment-librespot-cache:
