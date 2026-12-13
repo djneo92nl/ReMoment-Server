@@ -84,15 +84,36 @@
                 @endforeach
             </x-select>
             <span>and keep at most</span>
-            <x-text-input size="sm" type="number" min="1" max="{{ \App\Domain\Library\SmartPlaylist\SmartPlaylistBuilder::MAX_LIMIT }}" wire:model.live.debounce.500ms="limit" class="w-24" />
+            <x-text-input size="sm" type="number" min="1" max="{{ \App\Domain\Library\SmartPlaylist\SmartPlaylistBuilder::MAX_LIMIT }}" wire:model.live.debounce.500ms="limit" :disabled="$unlimited" class="w-24" />
             <span>tracks</span>
+            <label class="inline-flex items-center gap-1.5">
+                <input type="checkbox" wire:model.live="unlimited" class="rounded border-gray-300 dark:border-stone-600" />
+                <span>No limit</span>
+            </label>
+        </div>
+        <p class="text-xs text-gray-400 dark:text-gray-600">The limit is a cap: fewer matches give a shorter playlist. Without a limit the playlist keeps every match, up to {{ number_format(\App\Domain\Library\SmartPlaylist\SmartPlaylistBuilder::MAX_LIMIT) }}.</p>
+
+        <div class="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+            <span>Refresh</span>
+            <x-select size="sm" wire:model.live="refresh">
+                <option value="daily">daily</option>
+                <option value="on_play">on every play (a fresh selection each time)</option>
+            </x-select>
+            <label class="inline-flex items-center gap-1.5 ml-2">
+                <input type="checkbox" wire:model.live="mood" class="rounded border-gray-300 dark:border-stone-600" />
+                <span>Mood (own analysed files only, shown on the Moods shelf)</span>
+            </label>
+            @if($mood)
+                <x-text-input size="sm" type="text" wire:model="icon" placeholder="icon key" class="w-32" />
+                <x-text-input size="sm" type="text" wire:model="color" placeholder="colour key" class="w-28" />
+            @endif
         </div>
 
         <div class="rounded-2xl bg-gray-50 dark:bg-stone-800/50 p-4">
             <p class="text-sm text-gray-700 dark:text-gray-300">
-                {{ number_format($matches) }} {{ Str::plural('track', $matches) }} match{{ $matches === 1 ? 'es' : '' }}@if($matches > $limit && $limit > 0), the playlist keeps {{ number_format(min($limit, \App\Domain\Library\SmartPlaylist\SmartPlaylistBuilder::MAX_LIMIT)) }}@endif.
+                {{ number_format($matches) }} {{ Str::plural('track', $matches) }} match{{ $matches === 1 ? 'es' : '' }}@if($cap > 0 && $matches > $cap), the playlist keeps {{ number_format($cap) }}@endif.
                 @if($sort === 'random')
-                    <span class="text-gray-400 dark:text-gray-600">Random order: the preview is a sample, and the list is reshuffled daily.</span>
+                    <span class="text-gray-400 dark:text-gray-600">Random order: the preview is a sample, and the list is reshuffled {{ $refresh === 'on_play' ? 'on every play and daily' : 'daily' }}.</span>
                 @endif
             </p>
             @if($preview->isNotEmpty())

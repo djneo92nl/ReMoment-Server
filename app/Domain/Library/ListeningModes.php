@@ -4,88 +4,58 @@ namespace App\Domain\Library;
 
 use App\Domain\Library\SmartPlaylist\SmartPlaylistBuilder;
 use App\Models\Device;
+use App\Models\Media\Playlist;
 use App\Models\Media\Track;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Listening modes: ready-made smart playlist definitions (Focus, Party, Sleep, Workout) over what the audio
- * analysis knows of the own files (tempo, energy, danceability, mood, instrumentalness, loudness). Each is a
- * plain `{match, rules, sort, limit}` definition for SmartPlaylistBuilder, so a new mode needs one entry here and
- * nothing else. Not to be confused with a device's `modes` (shuffle/repeat/liked) or `PlaylistMode`.
+ * Listening modes: the mood playlists (`playlists.kind = mood`, catalogue in Moods) as the listening-modes API and the
+ * web Library page show them. A mood is a smart playlist over what the audio analysis knows of the own files, so this
+ * class only reads them: the key of a seeded mood is its slug (`focus`), of a mood made by hand its playlist id.
+ * Not to be confused with a device's `modes` (shuffle/repeat/liked) or `PlaylistMode`.
  *
- * The thresholds are starting points: change them here, not in a client. Modes only match analysed own files,
- * so one with fewer than MIN_TRACKS matches is left out instead of offering a playlist of two songs.
+ * Moods only match analysed own files, so one with fewer than MIN_TRACKS matches is left out instead of offering a
+ * playlist of two songs.
  */
 final class ListeningModes
 {
     /** Tracks a mode needs before it is offered. */
     public const MIN_TRACKS = 5;
 
-    /** Tracks a mode plays. */
+    /** Tracks a custom (filter) selection plays. */
     public const LIMIT = 100;
 
     /** Modes read the audio analysis, which only the own files have: always the Local scope, whatever leads the library. */
-    private const SCOPE = 'local';
+    private const SCOPE = SmartPlaylistBuilder::MOOD_SCOPE;
 
     private const TTL = 600;
 
     /**
-     * Key => name, description, Font Awesome icon and the rules.
+     * Key => the mood playlist's id, name, description, icon, colour, refresh and definition.
      *
-     * @return array<string, array{name: string, description: string, icon: string, definition: array}>
+     * @return array<string, array{id: int, name: string, description: string, icon: string|null, color: string|null, refresh: string, definition: array}>
      */
     public static function all(): array
     {
-        return [
-            'focus' => [
-                'name' => 'Focus',
-                'description' => 'Instrumental and calm, nothing to sing along to.',
-                'icon' => 'bullseye',
-                'definition' => self::define([
-                    ['instrumental', 'yes'],
-                    ['energy', 'lte', 60],
-                ]),
-            ],
-            'party' => [
-                'name' => 'Party',
-                'description' => 'Danceable, upbeat and positive, between 100 and 140 BPM.',
-                'icon' => 'champagne-glasses',
-                'definition' => self::define([
-                    ['danceability', 'gte', 80],
-                    ['energy', 'gte', 50],
-                    ['positivity', 'gte', 55],
-                    ['bpm', 'gte', 100],
-                    ['bpm', 'lte', 140],
-                ]),
-            ],
-            'sleep' => [
-                'name' => 'Sleep',
-                'description' => 'Relaxed, slow and low in energy.',
-                'icon' => 'moon',
-                'definition' => self::define([
-                    ['mood', 'is', 'relaxed'],
-                    ['energy', 'lte', 50],
-                    ['danceability', 'lte', 70],
-                    ['bpm', 'lte', 125],
-                ]),
-            ],
-            'workout' => [
-                'name' => 'Workout',
-                'description' => 'Fast, loud and danceable, 125 to 170 BPM.',
-                'icon' => 'person-running',
-                'definition' => self::define([
-                    ['bpm', 'gte', 125],
-                    ['bpm', 'lte', 170],
-                    ['energy', 'gte', 50],
-                    ['danceability', 'gte', 70],
-                    ['loudness', 'gte', -9],
-                ]),
-            ],
-        ];
+        $modes = [];
+        foreach (Playlist::query()->where('source', 'smart')->where('kind', 'mood')->orderBy('id')->get() as $playlist) {
+            $definition = SmartPlaylistBuilder::normalize($playlist->rules);
+            $modes[$playlist->moodKey()] = [
+                'id' => $playlist->id,
+                'name' => $playlist->name,
+                'description' => (string) $playlist->description,
+                'icon' => $playlist->icon,
+                'color' => $playlist->color,
+                'refresh' => $definition['refresh'],
+                'definition' => $definition,
+            ];
+        }
+
+        return $modes;
     }
 
-    /** @return array{name: string, description: string, icon: string, definition: array}|null */
+    /** @return array{id: int, name: string, description: string, icon: string|null, color: string|null, refresh: string, definition: array}|null */
     public static function find(mixed $key): ?array
     {
         return is_string($key) ? (self::all()[$key] ?? null) : null;
@@ -94,25 +64,31 @@ final class ListeningModes
     /** @return list<string> */
     public static function keys(): array
     {
-        return array_keys(self::all());
+        return array_map('strval', array_keys(self::all()));
     }
 
     /**
-     * The modes the library can serve now, each with how many tracks match (cached a few minutes).
+     * The modes the library can serve now, each with how many tracks it would play (cached a few minutes, per set of rules).
      *
-     * @return array<string, array{key: string, name: string, description: string, icon: string, track_count: int}>
+     * @return array<string, array{key: string, id: int, name: string, description: string, icon: string|null, color: string|null, refresh: string, track_count: int}>
      */
     public static function available(): array
     {
-        $counts = Cache::remember('listening-modes:counts', self::TTL, fn () => array_map(
+        $all = self::all();
+        $counts = Cache::remember('listening-modes:counts:'.md5(json_encode(array_map(fn (array $m) => [$m['id'], $m['definition']], $all))), self::TTL, fn () => array_map(
             fn (array $mode) => SmartPlaylistBuilder::count($mode['definition'], self::SCOPE),
-            self::all(),
+            $all,
         ));
 
         $available = [];
-        foreach (self::all() as $key => $mode) {
-            if (($counts[$key] ?? 0) >= self::MIN_TRACKS) {
-                $available[$key] = ['key' => $key, 'name' => $mode['name'], 'description' => $mode['description'], 'icon' => $mode['icon'], 'track_count' => min($counts[$key], self::LIMIT)];
+        foreach ($all as $key => $mode) {
+            $matches = $counts[$key] ?? 0;
+            if ($matches >= self::MIN_TRACKS) {
+                $available[$key] = [
+                    'key' => (string) $key, 'id' => $mode['id'], 'name' => $mode['name'], 'description' => $mode['description'],
+                    'icon' => $mode['icon'], 'color' => $mode['color'], 'refresh' => $mode['refresh'],
+                    'track_count' => min($matches, $mode['definition']['limit'] ?? SmartPlaylistBuilder::MAX_LIMIT),
+                ];
             }
         }
 
@@ -120,7 +96,8 @@ final class ListeningModes
     }
 
     /**
-     * The tracks a mode plays, in random order, limited to what $device can play when given.
+     * The tracks a mode plays: a fresh pick in the mood's own order (random for the seeded ones), capped at its limit,
+     * limited to what $device can play when given.
      *
      * @return Builder<Track>
      */
@@ -133,7 +110,7 @@ final class ListeningModes
             LibraryPlayback::playableTracks($query, $device);
         }
 
-        return $query->inRandomOrder()->limit(self::LIMIT);
+        return SmartPlaylistBuilder::order($query, $definition['sort'])->limit($definition['limit'] ?? SmartPlaylistBuilder::MAX_LIMIT);
     }
 
     /**
@@ -151,18 +128,5 @@ final class ListeningModes
         }
 
         return $query->inRandomOrder()->limit(self::LIMIT);
-    }
-
-    /**
-     * @param  list<array{0: string, 1: string, 2?: string|int}>  $rules  [field, operator, value?]
-     */
-    private static function define(array $rules): array
-    {
-        return SmartPlaylistBuilder::normalize([
-            'match' => 'all',
-            'rules' => array_map(fn (array $r) => ['field' => $r[0], 'operator' => $r[1], 'value' => $r[2] ?? ''], $rules),
-            'sort' => 'random',
-            'limit' => self::LIMIT,
-        ]);
     }
 }

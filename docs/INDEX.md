@@ -125,7 +125,8 @@ docs/
     library-identity.md      One record per artist/album/track across sources: name keys, find-or-create, library:merge-duplicates
     live-updates.md          MQTT-over-WebSocket push to Livewire + /receiver, topics, fallback polling
     library-health.md        Reports on the own files: suspected transcodes, damaged, clipping, duplicates, lossy, incomplete albums, orphans
-    listening-modes.md       Focus / Party / Sleep / Workout: preset smart-playlist definitions over the audio analysis, API and Library page row
+    listening-modes.md       The listening-modes API and Library page row, now answered from the mood playlists (moods.md)
+    moods.md                 Moods: smart playlists with kind mood (catalogue, seeding, refresh daily/on_play, icon/color, Local scope), what the API and MCP offer
     similar-tracks.md        Similar tracks / radio from the EffNet embeddings (built): `file_embeddings` (L2-normalised float32 BLOB, source of truth), the sidecar's `embedding`, stage version `2+ml`, exact PHP scan by default (measured: 0.55 s at 10k tracks, 5 s at 50k) and an optional sqlite-vec index (`SIMILAR_ENGINE`, `similar:index`, spike measurements), the Pi budget (estimate), what is unverified
     beolink-stream.md        B&O multiroom on any speaker (pseudo multiroom): beo listener → ffmpeg → Icecast, joins a B&O source, `stream_url` targets in the multiroom picker, opt-in compose profile
     home-assistant.md       Home Assistant (1.0, plan): MQTT discovery of stats/health/clients/sources, event triggers, a REST command package and an opt-in MQTT command path (scene buttons, scene-allow-listed operations, `ha:listen`) for automations built in HA; no media_player entities

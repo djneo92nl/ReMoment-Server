@@ -33,7 +33,16 @@ final class SmartPlaylistBuilder
 
     public const DEFAULT_LIMIT = 50;
 
-    public const MAX_LIMIT = 500;
+    /** The most tracks a playlist keeps: the highest `limit`, and what "no limit" (`limit: null`) means. */
+    public const MAX_LIMIT = 4000;
+
+    /** `refresh`: when the selection is rewritten besides the daily job. */
+    public const REFRESH_DAILY = 'daily';
+
+    public const REFRESH_ON_PLAY = 'on_play';
+
+    /** Moods read the audio analysis, which only the own files have: always the Local scope, whatever leads the library. */
+    public const MOOD_SCOPE = 'local';
 
     public const MAX_RULES = 12;
 
@@ -43,7 +52,7 @@ final class SmartPlaylistBuilder
 
     public static function defaults(): array
     {
-        return ['match' => 'all', 'rules' => [], 'sort' => 'random', 'limit' => self::DEFAULT_LIMIT];
+        return ['match' => 'all', 'rules' => [], 'sort' => 'random', 'limit' => self::DEFAULT_LIMIT, 'refresh' => self::REFRESH_DAILY];
     }
 
     /** A definition with only known fields, operators and usable values: what is stored and queried. */
@@ -65,13 +74,15 @@ final class SmartPlaylistBuilder
             $rules[] = ['field' => $field->key, 'operator' => $operator, 'value' => $value];
         }
 
-        $limit = (int) ($definition['limit'] ?? self::DEFAULT_LIMIT);
+        // `limit` is a cap, never a target: fewer matches give a shorter list. A null limit means no limit (up to MAX_LIMIT).
+        $limit = !array_key_exists('limit', $definition) ? self::DEFAULT_LIMIT : ($definition['limit'] === null || $definition['limit'] === '' ? null : (int) $definition['limit']);
 
         return [
             'match' => ($definition['match'] ?? 'all') === 'any' ? 'any' : 'all',
             'rules' => $rules,
             'sort' => isset(self::SORTS[$definition['sort'] ?? '']) ? $definition['sort'] : 'random',
-            'limit' => $limit >= 1 ? min($limit, self::MAX_LIMIT) : self::DEFAULT_LIMIT,
+            'limit' => $limit === null ? null : ($limit >= 1 ? min($limit, self::MAX_LIMIT) : self::DEFAULT_LIMIT),
+            'refresh' => ($definition['refresh'] ?? null) === self::REFRESH_ON_PLAY ? self::REFRESH_ON_PLAY : self::REFRESH_DAILY,
         ];
     }
 
@@ -101,18 +112,18 @@ final class SmartPlaylistBuilder
         return self::query($definition, $scope)->count();
     }
 
-    /** The tracks the playlist gets: sorted, limited. */
-    public static function tracks(array $definition): Builder
+    /** The tracks the playlist gets: sorted, capped at the limit (MAX_LIMIT when there is none). */
+    public static function tracks(array $definition, ?string $scope = null): Builder
     {
         $definition = self::normalize($definition);
 
-        return self::order(self::query($definition), $definition['sort'])->limit($definition['limit']);
+        return self::order(self::query($definition, $scope), $definition['sort'])->limit($definition['limit'] ?? self::MAX_LIMIT);
     }
 
     /** Rewrites the playlist's tracks from its rules. Idempotent apart from random order. Returns the track count. */
     public static function refresh(Playlist $playlist): int
     {
-        $ids = self::tracks($playlist->rules ?? [])->pluck('tracks.id');
+        $ids = self::tracks($playlist->rules ?? [], $playlist->isMood() ? self::MOOD_SCOPE : null)->pluck('tracks.id');
         $now = now();
 
         DB::transaction(function () use ($playlist, $ids, $now) {
@@ -152,8 +163,8 @@ final class SmartPlaylistBuilder
     }
 
     /** @return Collection<int, Track> */
-    public static function preview(array $definition, int $limit = 10): Collection
+    public static function preview(array $definition, int $limit = 10, ?string $scope = null): Collection
     {
-        return self::tracks($definition)->with('artist')->limit($limit)->get();
+        return self::tracks($definition, $scope)->with('artist')->limit($limit)->get();
     }
 }

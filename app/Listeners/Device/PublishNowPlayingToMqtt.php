@@ -52,11 +52,14 @@ class PublishNowPlayingToMqtt
         $payload = json_encode($data);
 
         // Both this listener and a state transition (SyncNowPlayingDataWithState) publish; skip repeats.
+        // The station and the input are not in the payload (ESP clients have small buffers) but they count as a change:
+        // switching station or input while track, artist and artwork stay the same must still wake a subscriber.
         $key = self::publishedKey($deviceId);
-        if (Cache::get($key) === md5($payload)) {
+        $hash = md5($payload.'|'.$nowPlaying->radio?->name.'|'.$nowPlaying->source?->name.'|'.$nowPlaying->source?->sourceType.'|'.$nowPlaying->source?->connector);
+        if (Cache::get($key) === $hash) {
             return;
         }
-        Cache::put($key, md5($payload), 3600);
+        Cache::put($key, $hash, 3600);
 
         $this->mqttService->publish("remoment/player/{$deviceId}/data", $payload, retain: true);
     }

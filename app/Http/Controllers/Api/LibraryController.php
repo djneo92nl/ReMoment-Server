@@ -715,7 +715,8 @@ class LibraryController extends Controller
      */
     public function playlists(Request $request): JsonResponse
     {
-        $request->validate(['cursor' => ['nullable', 'string', 'max:200']]);
+        $request->validate(['cursor' => ['nullable', 'string', 'max:200'], 'kind' => ['nullable', Rule::in(['playlist', 'mood'])]]);
+        $kind = $request->query('kind');
         $offset = $this->decodeCursor($request->query('cursor'));
         $hidden = $this->hiddenSources($request);
         $localScope = in_array(LeadingSource::scope($request->query('scope')), ['local', PlaylistMode::LOCAL_LIBRARY], true);
@@ -723,15 +724,21 @@ class LibraryController extends Controller
 
         // The recency ordering scans every play (about a second on a real library) and plays change all day, so a
         // page is only kept for a minute, besides until the library changes; stale is served while it refreshes.
-        $payload = LibraryCache::remember('library:api-playlists:'.md5(json_encode([$hidden, $clientHidden, $localScope, $offset])), fn () => $this->playlistsPage($offset, $hidden, $clientHidden, $localScope), maxAge: 60);
+        $payload = LibraryCache::remember('library:api-playlists:'.md5(json_encode([$hidden, $clientHidden, $localScope, $offset, $kind])), fn () => $this->playlistsPage($offset, $hidden, $clientHidden, $localScope, $kind), maxAge: 60);
 
         return response()->json($payload);
     }
 
     /** @return array{data: mixed, next_cursor: ?string} */
-    private function playlistsPage(int $offset, array $hidden, array $clientHidden, bool $localScope): array
+    private function playlistsPage(int $offset, array $hidden, array $clientHidden, bool $localScope, ?string $kind = null): array
     {
         $query = Playlist::query();
+        if ($kind === 'mood') {
+            // Only the moods that have something to play: a mood with a handful of matches is not worth a tile.
+            $query->where('playlists.kind', 'mood')->whereHas('tracks', null, '>=', ListeningModes::MIN_TRACKS);
+        } elseif ($kind === 'playlist') {
+            $query->where('playlists.kind', '!=', 'mood');
+        }
         if (!$localScope) {
             LibrarySources::playlists($query, $hidden);
         } else {
@@ -839,6 +846,9 @@ class LibraryController extends Controller
             'local_track_count' => $counts['local'] ?? null,
             'local_coverage' => $counts ? PlaylistCoverage::ratio($counts['local'], $counts['total']) : null,
             'smart' => $smart,
+            'kind' => $playlist->kind === 'mood' ? 'mood' : 'playlist',
+            'icon' => $playlist->icon,
+            'color' => $playlist->color,
             'rules' => $smart ? SmartPlaylistDescriber::definition($playlist->rules) : null,
             'rules_summary' => $smart ? SmartPlaylistDescriber::summary($playlist->rules) : null,
             'playable' => $items->contains('playable', true),
@@ -1269,6 +1279,10 @@ class LibraryController extends Controller
         return array_merge($item, [
             'track_count' => $counts !== null ? $counts['total'] : $item['track_count'],
             'library' => LibraryPlayback::playlistLibrary($playlist),
+            'smart' => $playlist->isSmart(),
+            'kind' => $playlist->kind === 'mood' ? 'mood' : 'playlist',
+            'icon' => $playlist->icon,
+            'color' => $playlist->color,
             'external' => $counts !== null && $localScope,
             'local_track_count' => $counts['local'] ?? null,
             'local_coverage' => $counts !== null ? PlaylistCoverage::ratio($counts['local'], $counts['total']) : null,

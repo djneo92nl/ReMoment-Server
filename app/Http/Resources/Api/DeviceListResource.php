@@ -5,6 +5,7 @@ namespace App\Http\Resources\Api;
 use App\Domain\Device\Cache\Battery;
 use App\Domain\Device\Cache\MultiRoom;
 use App\Domain\Device\DeviceCapabilities;
+use App\Domain\Device\NowPlayingSummary;
 use App\Domain\Device\VolumeLimits;
 use App\Integrations\BangOlufsen\Ase\AseFeatureGate;
 use Illuminate\Http\Request;
@@ -31,6 +32,8 @@ class DeviceListResource extends JsonResource
             'battery' => Battery::get($this->id)?->toArray(),
             'multiroom' => MultiRoom::get($this->id)?->resolve($this->resource),
             'mqtt_topic' => "remoment/player/{$this->id}",
+            // The light summary from the cache (docs/reference/rest-api.md); the detail replaces it with the full now_playing.
+            'now_playing' => $this->when(!($this instanceof DeviceDetailResource), fn () => NowPlayingSummary::for($this->resource)),
             // ?include=status adds the health of each device (docs/api/devices-technical.md); the default shape is unchanged
             'status' => $this->when($request->query('include') === 'status', fn () => \App\Domain\Device\DeviceStatus::for($this->resource)),
         ];

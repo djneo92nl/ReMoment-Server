@@ -58,6 +58,8 @@ final class ServerFeatures
             'stems_weights' => self::stemsWeights(),
             // GET /api/library/discover: the shelves need the library (play history and favourites; docs/api/discover.md).
             'discover' => Profile::allows('library') ? true : null,
+            // Mood playlists (kind mood: GET /api/library/playlists?kind=mood, docs/architecture/moods.md): the library is in the profile.
+            'moods' => Profile::allows('library') ? true : null,
             // At least one own file has a sound embedding, so GET /api/library/tracks/{id}/similar can answer (docs/api/similar-tracks.md).
             'similar_tracks' => Profile::allows('analysis') && Embeddings::any() ? true : null,
             // Export from the library as zip (docs/api/export.md): library and own files in the profile, and ffmpeg can transcode.

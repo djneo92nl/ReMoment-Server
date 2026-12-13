@@ -14,16 +14,19 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Create and edit playlists made on this server (Spotify playlists are read-only). actions: create (name, smart=true for a rule-based playlist), rename (id, name), delete (id, confirm=true), add_tracks / remove_tracks (id, track_ids), move_track (id, track_id, direction -1 up / +1 down), set_cover (id, cover_style = mosaic|generated|own, new_seed=true for another generated variant; docs/architecture/playlist-covers.md), set_rules (id, rules = {match: all|any, rules: [{field, operator, value}], sort, limit}; smart playlists only, re-selects the tracks). Read playlists with browse_library kind=playlist; sorts are: random, recently_added, most_played, least_played, last_played, newest, …')]
+#[Description('Create and edit playlists made on this server (Spotify playlists are read-only). actions: create (name, smart=true for a rule-based playlist, mood=true for a mood: a smart playlist of the own analysed files shown on the Moods shelf), rename (id, name), delete (id, confirm=true), add_tracks / remove_tracks (id, track_ids), move_track (id, track_id, direction -1 up / +1 down), set_cover (id, cover_style = mosaic|generated|own, new_seed=true for another generated variant; docs/architecture/playlist-covers.md), set_rules (id, rules = {match: all|any, rules: [{field, operator, value}], sort, limit (a cap, 1 to 4000; null = no limit), refresh: daily|on_play}; smart playlists only, re-selects the tracks), set_mood (id, mood true/false, icon, color: free keys; smart playlists only). Read playlists with browse_library kind=playlist; sorts are: random, recently_added, most_played, least_played, last_played, newest, …')]
 class ManagePlaylist extends Tool
 {
     public function schema(JsonSchema $schema): array
     {
         return [
-            'action' => $schema->string()->enum(['create', 'rename', 'delete', 'add_tracks', 'remove_tracks', 'move_track', 'set_rules', 'set_cover'])->required(),
+            'action' => $schema->string()->enum(['create', 'rename', 'delete', 'add_tracks', 'remove_tracks', 'move_track', 'set_rules', 'set_cover', 'set_mood'])->required(),
             'id' => $schema->integer()->description('Playlist id (all actions but create)'),
             'name' => $schema->string()->max(255),
             'smart' => $schema->boolean()->description('create: a rule-based playlist'),
+            'mood' => $schema->boolean()->description('create: a mood (implies smart) / set_mood: make it a mood or an ordinary playlist again'),
+            'icon' => $schema->string()->max(40)->description('set_mood: icon key (a-z, 0-9, -); empty clears'),
+            'color' => $schema->string()->max(20)->description('set_mood: colour key (a-z, 0-9, -); empty clears'),
             'track_ids' => $schema->array()->items($schema->integer())->description('add_tracks / remove_tracks'),
             'album_id' => $schema->integer()->description('add_tracks: add the album\'s tracks in album order instead of track_ids'),
             'source' => $schema->string()->enum(['files', 'dlna', 'spotify'])->description('add_tracks with album_id: only the tracks of this source'),
@@ -53,8 +56,8 @@ class ManagePlaylist extends Tool
         $request->merge($raw);
 
         $data = $request->validate([
-            'action' => 'required|in:create,rename,delete,add_tracks,remove_tracks,move_track,set_rules,set_cover',
-            'id' => 'nullable|integer', 'name' => 'nullable|string|max:255', 'smart' => 'nullable|boolean',
+            'action' => 'required|in:create,rename,delete,add_tracks,remove_tracks,move_track,set_rules,set_cover,set_mood',
+            'id' => 'nullable|integer', 'name' => 'nullable|string|max:255', 'smart' => 'nullable|boolean', 'mood' => 'nullable|boolean', 'icon' => 'nullable|string|max:40', 'color' => 'nullable|string|max:20',
             'track_ids' => 'nullable|array', 'track_ids.*' => 'integer|exists:tracks,id',
             'album_id' => 'nullable|integer|exists:albums,id', 'source' => 'nullable|in:files,dlna,spotify',
             'track_id' => 'nullable|integer', 'direction' => 'nullable|integer|in:-1,1',
@@ -67,7 +70,7 @@ class ManagePlaylist extends Tool
                 return Response::error('invalid (422): create needs a name.');
             }
 
-            $playlist = $editor->create($data['name'], (bool) ($data['smart'] ?? false));
+            $playlist = $editor->create($data['name'], (bool) ($data['smart'] ?? false), (bool) ($data['mood'] ?? false));
 
             return Response::json(['status' => 'ok', ...$this->summary($playlist)]);
         }
@@ -121,6 +124,14 @@ class ManagePlaylist extends Tool
                     return Response::error('invalid (422): set_cover needs cover_style: mosaic, generated, or own when the playlist has an image of its own.');
                 }
                 break;
+            case 'set_mood':
+                $ok = array_key_exists('mood', $data) || array_key_exists('icon', $data) || array_key_exists('color', $data)
+                    ? $editor->setMood($playlist, array_key_exists('mood', $data) ? (bool) $data['mood'] : null, array_key_exists('icon', $data) ? $data['icon'] : false, array_key_exists('color', $data) ? $data['color'] : false)
+                    : false;
+                if (!$ok) {
+                    return Response::error('invalid (422): set_mood needs a smart playlist and at least one of mood, icon, color (keys are a-z, 0-9 and -).');
+                }
+                break;
             case 'set_rules':
                 if (!$playlist->isSmart()) {
                     return Response::error('unsupported (422): only smart playlists have rules.');
@@ -136,6 +147,7 @@ class ManagePlaylist extends Tool
     {
         return [
             'id' => $playlist->id, 'name' => $playlist->name, 'source' => $playlist->source,
+            'kind' => $playlist->kind === 'mood' ? 'mood' : 'playlist', 'icon' => $playlist->icon, 'color' => $playlist->color,
             'track_count' => $playlist->tracks()->count(), 'rules' => $playlist->rules,
         ];
     }

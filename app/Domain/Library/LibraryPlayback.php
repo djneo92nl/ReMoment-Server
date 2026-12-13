@@ -3,6 +3,7 @@
 namespace App\Domain\Library;
 
 use App\Domain\Device\SpotifyRouting;
+use App\Domain\Library\SmartPlaylist\SmartPlaylistBuilder;
 use App\Domain\Resume\PlaybackPositions;
 use App\Domain\Resume\ResumeOnPlay;
 use App\Integrations\Contracts\LibraryPlaybackInterface;
@@ -330,6 +331,11 @@ class LibraryPlayback
     public function playPlaylist(Device $device, Playlist $playlist, ?Track $start = null, bool $shuffle = false, ?string $library = null): PlaybackResult
     {
         $mode = PlaylistMode::resolve($playlist, $library);
+
+        // A smart playlist set to `refresh: on_play` (the moods) makes a fresh selection each time it starts; what plays is then what it stores.
+        if ($playlist->isSmart() && (SmartPlaylistBuilder::normalize($playlist->rules)['refresh'] ?? null) === SmartPlaylistBuilder::REFRESH_ON_PLAY) {
+            SmartPlaylistBuilder::refresh($playlist);
+        }
 
         $result = $mode->isLocal()
             ? $this->playPlaylistLocally($device, $playlist, $start, $shuffle)

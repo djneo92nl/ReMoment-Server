@@ -11,11 +11,14 @@ use Illuminate\Support\Facades\DB;
 /** Creating, renaming, deleting and editing the tracks of playlists made on this server; shared by the web UI and the MCP server. */
 class PlaylistEditor
 {
-    public function create(string $name, bool $smart = false): Playlist
+    public function create(string $name, bool $smart = false, bool $mood = false): Playlist
     {
+        $smart = $smart || $mood;
         $playlist = Playlist::create([
             'name' => trim($name),
             'source' => $smart ? 'smart' : 'local',
+            'kind' => $mood ? 'mood' : 'playlist',
+            'cover_style' => $mood ? 'generated' : 'mosaic',
             'rules' => $smart ? SmartPlaylistBuilder::defaults() : null,
         ]);
 
@@ -71,9 +74,41 @@ class PlaylistEditor
     {
         $normalized = SmartPlaylistBuilder::normalize($definition);
         $playlist->update(['rules' => $normalized]);
-        SmartPlaylistBuilder::refresh($playlist);
+        SmartPlaylistBuilder::refresh($playlist->fresh());
 
         return $normalized;
+    }
+
+    /**
+     * Makes a smart playlist a mood (or an ordinary playlist again) and sets its icon and colour keys (lowercase `a-z`, `0-9`, `-`;
+     * null or '' clears one, absent leaves it). A mood is always read from the Local library, so its tracks are re-selected.
+     * False for a playlist that is not smart or a bad key.
+     */
+    public function setMood(Playlist $playlist, ?bool $mood = null, string|false|null $icon = false, string|false|null $color = false): bool
+    {
+        if (!$playlist->isSmart()) {
+            return false;
+        }
+
+        $changes = [];
+        foreach (['icon' => $icon, 'color' => $color] as $field => $value) {
+            if ($value === false) {
+                continue;
+            }
+            $value = $value === null ? '' : trim($value);
+            if ($value !== '' && !preg_match('/^[a-z0-9-]{1,'.($field === 'icon' ? 40 : 20).'}$/', $value)) {
+                return false;
+            }
+            $changes[$field] = $value === '' ? null : $value;
+        }
+        if ($mood !== null) {
+            $changes['kind'] = $mood ? 'mood' : 'playlist';
+        }
+
+        $playlist->update($changes);
+        SmartPlaylistBuilder::refresh($playlist->fresh());
+
+        return true;
     }
 
     public function addTrack(Playlist $playlist, int $trackId): void

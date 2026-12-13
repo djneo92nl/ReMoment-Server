@@ -74,6 +74,7 @@ One class builds it, `App\Domain\System\ServerFeatures::all()` (workstream 8.7).
 | `deep_analysis_kinds` | not empty: the kinds that can run now (`sections`, `stems`, `stem_audio`) | [deep-analysis.md](deep-analysis.md) |
 | `stems_weights` | a stems service is configured in a profile with deep analysis: `missing`, `downloading`, `ready` or `failed`, the state of the opt-in Demucs download (cached 30 s; `stems` and `stem_audio` appear in `deep_analysis_kinds` only at `ready`). Absent when the service cannot be asked | [stems.md](stems.md) |
 | `discover` | the profile has the library (`GET /api/library/discover`) | [discover.md](discover.md) |
+| `moods` | the profile has the library: mood playlists (`kind: mood`) exist | [moods.md](../architecture/moods.md) |
 | `similar_tracks` | at least one own file has a sound embedding (Full) | [similar-tracks.md](similar-tracks.md) |
 | `export`, `export_formats` | the profile has the library and own files and ffmpeg can transcode; `export_formats` lists what ffmpeg can make (`mp3`, `aac`, `opus`) | [export.md](export.md) |
 | `rip` | the profile takes rip uploads from the ripper app (Full, with own-file storage) | [file-storage.md](../architecture/file-storage.md) |

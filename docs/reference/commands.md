@@ -123,6 +123,9 @@ php artisan podcasts:refresh [--force] [--podcast=ID] [--now]
 # Re-select the tracks of smart (rule-based) playlists (scheduled daily)
 php artisan playlists:refresh-smart [--playlist=ID]
 
+# Create the mood playlists of the catalogue that were never created here (a deleted or edited mood is left alone); run by app:upgrade
+php artisan moods:seed
+
 # Rebuild canonical genres from stored genre metadata (after changing GenreNormalizer)
 php artisan library:sync-genres
 

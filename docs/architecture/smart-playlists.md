@@ -14,11 +14,12 @@ A smart playlist (`playlists.source = 'smart'`) selects its tracks from the libr
     { "field": "last_played", "operator": "not_within", "value": 90 }
   ],
   "sort": "random",
-  "limit": 50
+  "limit": 50,
+  "refresh": "daily"
 }
 ```
 
-`match` is `all` (AND) or `any` (OR). `limit` is 1–500 (default 50). Sorts: `random`, `recently_added`, `most_played`, `least_played`, `last_played`, `newest`, `oldest`, `name`. At most 12 rules.
+`match` is `all` (AND) or `any` (OR). `limit` is a **cap, never a target**: 1–4000 (default 50), fewer matches give a shorter list (`playlist_track` is unique per track, so a track is never repeated to fill it up); `null` is no limit, held to 4000 so a speaker's queue stays sane. `refresh` is `daily` (default) or `on_play`: the daily job always re-selects, `on_play` also does it each time `LibraryPlayback::playPlaylist` starts the playlist, so a random playlist is a fresh pick per play and stores what played. Sorts: `random`, `recently_added`, `most_played`, `least_played`, `last_played`, `newest`, `oldest`, `name`. At most 12 rules.
 
 ## Code
 
@@ -27,6 +28,10 @@ A smart playlist (`playlists.source = 'smart'`) selects its tracks from the libr
 - `SmartPlaylistDescriber` — the rules for the API (`GET /api/library/playlists/{id}`: `smart`, `rules`, `rules_summary`): each rule as a phrase from the `SmartFields` labels ("Genre is Rock"), joined with and/or. A new field needs no change here.
 - `App\Livewire\SmartPlaylistEditor` — the rule editor on `/playlists/{id}` with a live match count and a sample of tracks; saving normalizes the rules, refreshes the playlist and reloads the page.
 - `php artisan playlists:refresh-smart [--playlist=ID]`, scheduled daily, so `last_played`, `added` and random lists stay current.
+
+## Moods
+
+A smart playlist with `kind = mood` is a **mood**: always read from the Local library (`SmartPlaylistBuilder::MOOD_SCOPE`, the sound fields only exist for own files), shown on the clients' Moods shelf, with an `icon` and `color` key. See [moods.md](moods.md).
 
 ## Fields
 

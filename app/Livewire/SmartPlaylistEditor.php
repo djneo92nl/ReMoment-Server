@@ -23,6 +23,19 @@ class SmartPlaylistEditor extends Component
 
     public int $limit = SmartPlaylistBuilder::DEFAULT_LIMIT;
 
+    /** No limit: the playlist keeps every match (up to SmartPlaylistBuilder::MAX_LIMIT). */
+    public bool $unlimited = false;
+
+    /** `daily` or `on_play` (a fresh selection each time it is played). */
+    public string $refresh = SmartPlaylistBuilder::REFRESH_DAILY;
+
+    /** A mood: shown on the clients' Moods shelf, always read from the Local library. */
+    public bool $mood = false;
+
+    public string $icon = '';
+
+    public string $color = '';
+
     public function mount(Playlist $playlist): void
     {
         $this->playlist = $playlist;
@@ -32,7 +45,12 @@ class SmartPlaylistEditor extends Component
         $this->match = $definition['match'];
         $this->rules = $definition['rules'];
         $this->sort = $definition['sort'];
-        $this->limit = $definition['limit'];
+        $this->limit = $definition['limit'] ?? SmartPlaylistBuilder::DEFAULT_LIMIT;
+        $this->unlimited = $definition['limit'] === null;
+        $this->refresh = $definition['refresh'];
+        $this->mood = $playlist->kind === 'mood';
+        $this->icon = (string) $playlist->icon;
+        $this->color = (string) $playlist->color;
     }
 
     public function addRule(): void
@@ -61,11 +79,21 @@ class SmartPlaylistEditor extends Component
 
     public function save(): void
     {
-        $this->validate(['name' => ['required', 'string', 'max:255']]);
+        $this->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'icon' => ['nullable', 'string', 'max:40', 'regex:/^[a-z0-9-]*$/'],
+            'color' => ['nullable', 'string', 'max:20', 'regex:/^[a-z0-9-]*$/'],
+        ]);
 
         $definition = SmartPlaylistBuilder::normalize($this->definition());
 
-        $this->playlist->update(['name' => trim($this->name), 'rules' => $definition]);
+        $this->playlist->update([
+            'name' => trim($this->name),
+            'rules' => $definition,
+            'kind' => $this->mood ? 'mood' : 'playlist',
+            'icon' => $this->icon === '' ? null : $this->icon,
+            'color' => $this->color === '' ? null : $this->color,
+        ]);
         SmartPlaylistBuilder::refresh($this->playlist);
 
         session()->flash('success', 'Smart playlist saved.');
@@ -75,18 +103,20 @@ class SmartPlaylistEditor extends Component
 
     private function definition(): array
     {
-        return ['match' => $this->match, 'rules' => $this->rules, 'sort' => $this->sort, 'limit' => $this->limit];
+        return ['match' => $this->match, 'rules' => $this->rules, 'sort' => $this->sort, 'limit' => $this->unlimited ? null : $this->limit, 'refresh' => $this->refresh];
     }
 
     public function render()
     {
         $definition = $this->definition();
+        $scope = $this->mood ? SmartPlaylistBuilder::MOOD_SCOPE : null;
 
         return view('livewire.smart-playlist-editor', [
             'fields' => SmartFields::definitions(),
             'sorts' => SmartPlaylistBuilder::SORTS,
-            'matches' => SmartPlaylistBuilder::count($definition),
-            'preview' => SmartPlaylistBuilder::preview($definition),
+            'cap' => $this->unlimited ? SmartPlaylistBuilder::MAX_LIMIT : min($this->limit, SmartPlaylistBuilder::MAX_LIMIT),
+            'matches' => SmartPlaylistBuilder::count($definition, $scope),
+            'preview' => SmartPlaylistBuilder::preview($definition, 10, $scope),
             'incomplete' => count($this->rules) - count(SmartPlaylistBuilder::normalize($definition)['rules']),
         ]);
     }

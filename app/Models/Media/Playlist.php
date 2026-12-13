@@ -14,6 +14,9 @@ class Playlist extends Model
     protected $fillable = [
         'name',
         'source',
+        'kind',
+        'icon',
+        'color',
         'external_id',
         'description',
         'images',
@@ -67,6 +70,18 @@ class Playlist extends Model
     public function isSmart(): bool
     {
         return $this->source === 'smart';
+    }
+
+    /** Whether it is a mood: a smart playlist that makes itself (always read from the Local library). */
+    public function isMood(): bool
+    {
+        return $this->kind === 'mood' && $this->isSmart();
+    }
+
+    /** The key of a mood in the listening-modes API: `focus` for a seeded one (`mood:focus`), else the playlist id. */
+    public function moodKey(): string
+    {
+        return str_starts_with((string) $this->external_id, 'mood:') ? substr($this->external_id, 5) : (string) $this->id;
     }
 
     /** Whether it can be deleted here: playlists made here, not those synced from Spotify. */

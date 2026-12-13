@@ -6,18 +6,22 @@ use App\Domain\Device\DeviceCache;
 use App\Domain\Device\State;
 use App\Domain\Library\LeadingSource;
 use App\Domain\Library\ListeningModes;
+use App\Domain\Library\Moods;
+use App\Domain\Library\PlaylistEditor;
 use App\Domain\Library\SmartPlaylist\SmartPlaylistBuilder;
 use App\Models\Device;
 use App\Models\File;
 use App\Models\FileAnalysis;
 use App\Models\Media\Album;
 use App\Models\Media\Artist;
+use App\Models\Media\Playlist;
 use App\Models\Media\Track;
 use App\Models\Setting;
 use App\Models\StorageLocation;
 use App\Models\TrackFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\FakeLibraryPlaybackDriver;
 use Tests\Support\MakesLibraryTracks;
 use Tests\TestCase;
@@ -38,6 +42,7 @@ class ListeningModesTest extends TestCase
 
         Setting::set(LeadingSource::SETTING, 'all');
         Cache::flush();
+        Moods::seedMissing();
         FakeLibraryPlaybackDriver::reset();
         $this->album = Album::create(['artist_id' => Artist::create(['name' => 'Band', 'source' => 'dlna'])->id, 'name' => 'LP', 'source' => 'dlna']);
     }
@@ -118,7 +123,7 @@ class ListeningModesTest extends TestCase
     {
         foreach (ListeningModes::all() as $key => $mode) {
             $this->assertNotEmpty($mode['definition']['rules'], "{$key} lost a rule in normalize()");
-            $this->assertSame('all', $mode['definition']['match']);
+            $this->assertContains($mode['definition']['match'], ['all', 'any']);
         }
     }
 
@@ -173,15 +178,18 @@ class ListeningModesTest extends TestCase
     {
         $this->party(ListeningModes::MIN_TRACKS);
 
-        $this->getJson('/api/library/listening-modes')
-            ->assertOk()
-            ->assertExactJson(['data' => [[
-                'key' => 'party',
-                'name' => 'Party',
-                'description' => 'Danceable, upbeat and positive, between 100 and 140 BPM.',
-                'icon' => 'champagne-glasses',
-                'track_count' => ListeningModes::MIN_TRACKS,
-            ]]]);
+        $party = collect($this->getJson('/api/library/listening-modes')->assertOk()->json('data'))->firstWhere('key', 'party');
+
+        $this->assertSame([
+            'key' => 'party',
+            'id' => \App\Models\Media\Playlist::where('external_id', 'mood:party')->value('id'),
+            'name' => 'Party',
+            'description' => 'Danceable, upbeat and positive, between 100 and 140 BPM.',
+            'icon' => 'champagne-glasses',
+            'color' => 'pink',
+            'refresh' => 'on_play',
+            'track_count' => ListeningModes::MIN_TRACKS,
+        ], $party);
     }
 
     public function test_api_lists_nothing_without_analysed_tracks(): void
@@ -242,5 +250,119 @@ class ListeningModesTest extends TestCase
     {
         $this->post('/library/listening-modes/nope')->assertNotFound();
         $this->post('/library/listening-modes/party')->assertSessionHas('error');
+    }
+
+    // --- Moods (the mood playlists behind the modes) ---
+
+    private function mood(string $key): Playlist
+    {
+        return Playlist::where('external_id', 'mood:'.$key)->firstOrFail();
+    }
+
+    private function stored(Playlist $playlist): int
+    {
+        return DB::table('playlist_track')->where('playlist_id', $playlist->id)->count();
+    }
+
+    public function test_the_catalogue_is_seeded_once_and_a_deleted_mood_stays_deleted(): void
+    {
+        $this->assertSame(count(Moods::catalogue()), Playlist::where('kind', 'mood')->count());
+        $this->assertGreaterThan(4, count(Moods::catalogue()));
+        $this->assertSame('smart', $this->mood('focus')->source);
+        $this->assertSame('generated', $this->mood('focus')->cover_style);
+        $this->assertSame('on_play', SmartPlaylistBuilder::normalize($this->mood('focus')->rules)['refresh']);
+
+        $this->assertSame(0, Moods::seedMissing());
+
+        $this->mood('sleep')->delete();
+        $this->mood('party')->update(['name' => 'My party']);
+        $this->assertSame(0, Moods::seedMissing());
+        $this->assertNull(Playlist::where('external_id', 'mood:sleep')->first());
+        $this->assertSame('My party', $this->mood('party')->name);
+    }
+
+    public function test_the_limit_is_a_cap_never_a_target(): void
+    {
+        $this->party(7);
+        $party = $this->mood('party');
+
+        $this->assertSame(7, SmartPlaylistBuilder::refresh($party));
+        $this->assertSame(7, $this->stored($party));
+        $this->assertSame(7, DB::table('playlist_track')->where('playlist_id', $party->id)->distinct()->count('track_id'));
+
+        $party->update(['rules' => [...$party->rules, 'limit' => 3]]);
+        $this->assertSame(3, SmartPlaylistBuilder::refresh($party->fresh()));
+
+        // No limit keeps every match; a limit above the ceiling is held to it.
+        $party->update(['rules' => [...$party->rules, 'limit' => null]]);
+        $this->assertNull(SmartPlaylistBuilder::normalize($party->fresh()->rules)['limit']);
+        $this->assertSame(7, SmartPlaylistBuilder::refresh($party->fresh()));
+        $this->assertSame(SmartPlaylistBuilder::MAX_LIMIT, SmartPlaylistBuilder::normalize(['limit' => 99999])['limit']);
+        $this->assertSame(SmartPlaylistBuilder::DEFAULT_LIMIT, SmartPlaylistBuilder::normalize([])['limit']);
+        $this->assertStringContainsString('no limit', \App\Domain\Library\SmartPlaylist\SmartPlaylistDescriber::summary(['limit' => null, 'rules' => []]));
+    }
+
+    public function test_an_on_play_mood_selects_afresh_when_played_and_a_daily_one_does_not(): void
+    {
+        $device = $this->device();
+        $this->party(6);
+        $party = $this->mood('party');
+        $this->assertSame(0, $this->stored($party));
+
+        $this->postJson("/api/devices/{$device->id}/library/play-playlist", ['playlist_id' => $party->id])->assertOk();
+        $this->assertSame(6, $this->stored($party));
+        $this->assertCount(6, FakeLibraryPlaybackDriver::$calls[0]['tracks']);
+
+        $party->update(['rules' => [...$party->rules, 'refresh' => 'daily']]);
+        $this->party(2);
+        $this->postJson("/api/devices/{$device->id}/library/play-playlist", ['playlist_id' => $party->id])->assertOk();
+        $this->assertSame(6, $this->stored($party));
+    }
+
+    public function test_the_playlist_list_filters_by_kind_and_hides_thin_moods(): void
+    {
+        $this->party(ListeningModes::MIN_TRACKS);
+        SmartPlaylistBuilder::refresh($this->mood('party'));
+        $thin = Playlist::create(['name' => 'Thin', 'source' => 'smart', 'kind' => 'mood', 'rules' => SmartPlaylistBuilder::defaults()]);
+        DB::table('playlist_track')->insert(['playlist_id' => $thin->id, 'track_id' => Track::first()->id, 'position' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $plain = Playlist::create(['name' => 'Plain', 'source' => 'local']);
+        DB::table('playlist_track')->insert(['playlist_id' => $plain->id, 'track_id' => Track::first()->id, 'position' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        Cache::flush();
+
+        $moods = $this->getJson('/api/library/playlists?kind=mood')->assertOk();
+        $this->assertSame(['Party'], $moods->json('data.*.name'));
+        $moods->assertJsonPath('data.0.kind', 'mood')->assertJsonPath('data.0.smart', true)->assertJsonPath('data.0.icon', 'champagne-glasses')->assertJsonPath('data.0.color', 'pink');
+
+        $playlists = $this->getJson('/api/library/playlists?kind=playlist')->assertOk();
+        $this->assertEqualsCanonicalizing(['Plain'], $playlists->json('data.*.name'));
+        $playlists->assertJsonPath('data.0.kind', 'playlist')->assertJsonPath('data.0.smart', false);
+
+        $this->assertEqualsCanonicalizing(['Party', 'Thin', 'Plain'], $this->getJson('/api/library/playlists')->json('data.*.name'));
+        $this->getJson('/api/library/playlists?kind=nope')->assertStatus(422);
+    }
+
+    public function test_a_mood_made_by_hand_is_a_mode_keyed_by_its_id(): void
+    {
+        $this->party(ListeningModes::MIN_TRACKS);
+        $editor = app(PlaylistEditor::class);
+        $mine = $editor->create('Mine', mood: true);
+        $editor->setRules($mine, ['rules' => [['field' => 'bpm', 'operator' => 'gte', 'value' => 100]], 'limit' => null, 'refresh' => 'on_play']);
+        $this->assertTrue($editor->setMood($mine, icon: 'star', color: 'teal'));
+        $this->assertFalse($editor->setMood($mine, icon: 'Not A Key'));
+        Cache::flush();
+
+        $mode = ListeningModes::available()[(string) $mine->id];
+        $this->assertSame('Mine', $mode['name']);
+        $this->assertSame('star', $mode['icon']);
+        $this->assertSame($mine->id, $mode['id']);
+        $this->assertSame(ListeningModes::MIN_TRACKS, $mode['track_count']);
+        $this->assertSame(ListeningModes::MIN_TRACKS, $this->stored($mine->fresh()));
+
+        $device = $this->device();
+        $this->postJson("/api/devices/{$device->id}/library/play-listening-mode", ['mode' => (string) $mine->id])->assertOk();
+
+        $editor->setMood($mine, false);
+        $this->assertSame('playlist', $mine->fresh()->kind);
+        $this->assertFalse($editor->setMood(Playlist::create(['name' => 'Plain', 'source' => 'local']), true));
     }
 }

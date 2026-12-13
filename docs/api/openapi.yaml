@@ -3167,9 +3167,9 @@ paths:
   /library/listening-modes:
     get:
       tags: [Library]
-      summary: Listening modes (focus, party, sleep, workout) the library has enough analysed tracks for
+      summary: The moods (mood playlists) the library has enough analysed tracks for
       operationId: listListeningModes
-      description: A mode is a selection of the server's own analysed files by tempo, energy, danceability, mood and loudness. A mode with too few matching tracks is left out, so the list is empty until audio analysis has run.
+      description: "The same moods as `GET /library/playlists?kind=mood`, one entry per mood playlist: a selection of the server's own analysed files by tempo, energy, danceability, mood and loudness. A mood with fewer than 5 matching tracks is left out, so the list is empty until audio analysis has run. `key` is the slug of a seeded mood (`focus`) or the playlist id (as a string) of one made by hand; prefer playing a mood through its `id` as a playlist (`play-playlist`, which honours `refresh`)." 
       responses:
         "200":
           description: OK
@@ -3183,11 +3183,14 @@ paths:
                     items:
                       type: object
                       properties:
-                        key: { type: string, example: party }
+                        key: { type: string, example: party, description: "Slug of a seeded mood, else the playlist id as a string; the `mode` of play-listening-mode" }
+                        id: { type: integer, description: The mood's playlist id }
                         name: { type: string, example: Party }
                         description: { type: string }
-                        icon: { type: string, description: Font Awesome solid icon name, example: champagne-glasses }
-                        track_count: { type: integer, description: Tracks the mode would play (at most 100) }
+                        icon: { type: string, nullable: true, description: "Free icon key (the client maps it to its own symbol); the seeded ones are Font Awesome solid names", example: champagne-glasses }
+                        color: { type: string, nullable: true, description: Free colour key, example: pink }
+                        refresh: { type: string, enum: [daily, on_play] }
+                        track_count: { type: integer, description: "Tracks the mood would play: the matches, at most its limit" }
   /library/discover:
     get:
       tags: [Library]
@@ -3274,6 +3277,7 @@ paths:
         - { $ref: "#/components/parameters/cursor" }
         - { $ref: "#/components/parameters/client" }
         - { $ref: "#/components/parameters/scope" }
+        - { name: kind, in: query, schema: { type: string, enum: [playlist, mood] }, description: "Only ordinary playlists (`playlist`, moods left out) or only moods (`mood`, those with at least 5 tracks). Without it both are listed." }
       responses:
         "200":
           description: OK
@@ -3522,7 +3526,7 @@ paths:
     post:
       tags: [Library playback]
       operationId: playListeningMode
-      description: "Plays a random selection of up to 100 tracks that fit the mode and that the device can play. Send a preset `mode`, or a custom `filter` (the sound filter of GET /library/tracks, at least one criterion; own analysed files only). 422 `not_playable` when fewer than 5 qualify on this device, 422 `unsupported` when the device has no library playback, a validation 422 for an unknown mode, a bad filter value, an empty filter, or neither. See docs/api/sound-query.md."
+      description: "Plays a selection that fits the mode (a mood playlist: its own order and limit, 4000 at most) and that the device can play; a custom `filter` plays a random pick of up to 100. Send a `mode` (a mood key), or a custom `filter` (the sound filter of GET /library/tracks, at least one criterion; own analysed files only). 422 `not_playable` when fewer than 5 qualify on this device, 422 `unsupported` when the device has no library playback, a validation 422 for an unknown mode, a bad filter value, an empty filter, or neither. See docs/api/sound-query.md."
       requestBody:
         required: true
         content:
@@ -3530,7 +3534,7 @@ paths:
             schema:
               type: object
               properties:
-                mode: { type: string, description: A `key` from `GET /library/listening-modes`, example: sleep }
+                mode: { type: string, description: A `key` from `GET /library/listening-modes` (a mood), example: sleep }
                 filter: { $ref: "#/components/schemas/SoundFilter" }
       responses:
         "200":
@@ -9145,6 +9149,7 @@ components:
             deep_analysis: { type: boolean, description: "A deep-analysis service answers its health check (cached for a minute): POST /library/tracks/{id}/deep-analysis can queue something" }
             deep_analysis_kinds: { type: array, items: { $ref: "#/components/schemas/DeepAnalysisKind" }, description: "The kinds that can run now (sections: structure service; stems and stem_audio: stems service, only once its weights are downloaded, see GET /stems/weights). Present only when not empty." }
             scenes: { type: boolean, description: "GET /scenes exists (true in every profile)" }
+            moods: { type: boolean, description: "Mood playlists exist (playlists have `kind` mood, `GET /library/playlists?kind=mood`, `icon`, `color`, `rules.refresh`): the profile has the library. Present only when true; a client treats a missing key as false and falls back to GET /library/listening-modes. See docs/architecture/moods.md." }
             similar_tracks: { type: boolean, description: "At least one own file has a sound embedding (analysis with the ML sidecar, Full profile), so GET /library/tracks/{id}/similar and POST /devices/{id}/library/play-similar can answer. Present only when true; a single track still answers 422 not_analysed until its own file has one. See docs/api/similar-tracks.md." }
             export: { type: boolean, description: "Export from the library as zip is available: the profile has the library and own files, and ffmpeg can transcode (POST /library/exports). Present only when true." }
             sync: { type: boolean, description: "Sync to offline targets is available (POST /admin/sync/targets/{target}/plan): the profile has the library and own files and ffmpeg can make the transcodes. Present only when true." }
@@ -10072,8 +10077,9 @@ components:
       properties:
         action: { type: string, enum: [power_on, power_off, source] }
         source_id: { type: string, description: "Needed for the source action" }
-    DeviceList:
+    DeviceBase:
       type: object
+      description: The fields a device has in the list and in the detail; `now_playing` differs (NowPlayingSummary in the list, NowPlaying in the detail).
       properties:
         id: { type: integer }
         device_name: { type: string }
@@ -10092,9 +10098,43 @@ components:
         battery: { $ref: "#/components/schemas/Battery" }
         multiroom: { $ref: "#/components/schemas/MultiRoom" }
         mqtt_topic: { type: string, example: remoment/player/1 }
+    DeviceList:
+      allOf:
+        - { $ref: "#/components/schemas/DeviceBase" }
+        - type: object
+          properties:
+            now_playing:
+              allOf: [{ $ref: "#/components/schemas/NowPlayingSummary" }]
+              nullable: true
+              description: |
+                What the device plays, from the device cache only (no driver call per device); the key is always present, null when nothing plays
+                (standby, unreachable, no state yet, empty cache). Shows what the host shows while a sub device's input plays. Everything heavy
+                (waveform, lyrics, sections, stems, mood curve, modes, library ids, queue) is only in `GET /api/devices/{id}`.
+    NowPlayingSummary:
+      type: object
+      required: [kind, title]
+      description: The light now-playing object of the device lists. Refresh it when `remoment/player/{id}/data` (a track, station or input change) or `/state` arrives.
+      properties:
+        kind: { type: string, enum: [track, radio, source] }
+        title: { type: string, description: "Track name, station name, or source name (for kind `source`)" }
+        subtitle: { type: string, nullable: true, description: "The artist for a track, the station's genre for radio (null when unknown), null for a source" }
+        album: { type: string, nullable: true, description: "Only for a track, null when unknown" }
+        artwork:
+          allOf: [{ $ref: "#/components/schemas/Artwork" }]
+          description: The same object as `now_playing.artwork` of the detail; absent while a real image is still being processed
+        source: { type: string, nullable: true, description: "now_playing.source.name when the device reports one (Spotify, HDMI 2 …)" }
+        library:
+          type: string
+          nullable: true
+          enum: [files, spotify, radio, null]
+          description: |
+            The library playing, only when the server knows it without a lookup: `radio`, `spotify` (a Spotify track) or `files` (the ReMoment Player's own files).
+            Null otherwise, in particular for DLNA tracks (the renderer does not say whether a DLNA library or a file share serves it).
+        position: { type: number, nullable: true, description: "Seconds, only for a track with a known duration, as last reported by the device's progress events (the cache value, not read from the device now; no read time is given)" }
+        duration: { type: number, nullable: true, description: "Seconds, only for a track" }
     DeviceDetail:
       allOf:
-        - { $ref: "#/components/schemas/DeviceList" }
+        - { $ref: "#/components/schemas/DeviceBase" }
         - type: object
           properties:
             now_playing:
@@ -10404,6 +10444,10 @@ components:
         - type: object
           properties:
             library: { type: string, nullable: true, description: "The library the playlist belongs to (spotify); null for local and smart playlists", example: spotify }
+            smart: { type: boolean, description: Rule-based playlist (smart playlists and moods) }
+            kind: { type: string, enum: [playlist, mood], description: "`mood`: a smart playlist of the own analysed files that makes itself; the Moods shelf. Reads Local only whatever leads the library." }
+            icon: { type: string, nullable: true, description: "Free icon key the client maps to its own symbol (set for moods)", example: moon }
+            color: { type: string, nullable: true, description: Free colour key, example: blue }
             external: { type: boolean, description: "True only in the Local scope, for a playlist of another library listed because local_coverage >= 0.4; open it with library=dlna" }
             local_track_count: { type: integer, nullable: true, description: Tracks with a playable Local copy; null for local/smart/Local playlists }
             local_coverage: { type: number, nullable: true, description: "local_track_count / track_count, 0..1, 2 decimals; null as local_track_count" }
@@ -10650,14 +10694,22 @@ components:
         local_track_count: { type: integer, nullable: true, description: Tracks with a playable Local copy; null for local/smart/Local playlists }
         local_coverage: { type: number, nullable: true, description: "0..1, 2 decimals; null as local_track_count" }
         smart: { type: boolean, description: Rule-based playlist }
+        kind: { type: string, enum: [playlist, mood] }
+        icon: { type: string, nullable: true }
+        color: { type: string, nullable: true }
         rules:
           type: object
           nullable: true
-          description: The stored rules of a smart playlist; null otherwise
+          description: |
+            The stored rules of a smart playlist; null otherwise. A rule is `{ field, operator, value }`; the fields are those of the smart-playlist editor
+            (docs/architecture/smart-playlists.md). The sound fields read the own analysed files only (a track without analysis never matches a positive rule):
+            `bpm` (gte/lte), `energy`, `positivity`, `danceability` (0-100 %, gte/lte), `loudness` (LUFS, gte/lte), `loudness_range`, `plr`,
+            `camelot` (is/is_not, `8A`), `musical_key`, `mode`, `mood` (happy, sad, aggressive, relaxed, party, acoustic, electronic), `instrumental` (yes/no).
           properties:
             match: { type: string, enum: [all, any] }
             sort: { type: string, example: most_played }
-            limit: { type: integer }
+            limit: { type: integer, nullable: true, minimum: 1, maximum: 4000, description: "A cap, never a target: fewer matches give a shorter list. null: no limit (up to 4000)." }
+            refresh: { type: string, enum: [daily, on_play], description: "daily: the list is re-selected by the daily job. on_play: also re-selected every time the playlist is played (`play-playlist`), so each play is a fresh pick; the list shows the last pick." }
             rules:
               type: array
               items:

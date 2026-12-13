@@ -115,14 +115,14 @@ class LibraryPlaylistsApiTest extends TestCase
 
         // Not processed yet: null, and the composite is queued once with its covers.
         $this->getJson('/api/library/playlists')
-            ->assertJsonPath('data.0', ['id' => $playlist->id, 'name' => 'Mix', 'track_count' => 4, 'owner' => 'Remko', 'last_played_at' => null, 'artwork' => null, 'library' => 'spotify', 'external' => false, 'local_track_count' => 4, 'local_coverage' => 1]);
+            ->assertJsonPath('data.0', ['id' => $playlist->id, 'name' => 'Mix', 'track_count' => 4, 'owner' => 'Remko', 'last_played_at' => null, 'artwork' => null, 'library' => 'spotify', 'smart' => false, 'kind' => 'playlist', 'icon' => null, 'color' => null, 'external' => false, 'local_track_count' => 4, 'local_coverage' => 1]);
         $this->getJson('/api/library/playlists');
         Queue::assertPushed(ProcessArtwork::class, 1);
         Queue::assertPushed(ProcessArtwork::class, fn (ProcessArtwork $job) => $job->originalUrl === $composite && $job->sources === $covers);
 
         $this->processed($composite);
         // A processed cover is no library change: the page shows it once its minute of cache is over.
-        Cache::forget('library:api-playlists:'.md5(json_encode([[], [], false, 0])));
+        Cache::forget('library:api-playlists:'.md5(json_encode([[], [], false, 0, null])));
         $this->getJson('/api/library/playlists')
             ->assertJsonPath('data.0.artwork', ['hash' => md5($composite), 'proxy_120' => '/storage/a/120.jpg', 'proxy_320' => '/storage/a/320.jpg', 'colors' => ['#111111'], 'safe_colors' => ['#999999']]);
     }
@@ -210,6 +210,7 @@ class LibraryPlaylistsApiTest extends TestCase
                 ],
                 'sort' => 'most_played',
                 'limit' => 25,
+                'refresh' => 'daily',
             ]);
     }
 

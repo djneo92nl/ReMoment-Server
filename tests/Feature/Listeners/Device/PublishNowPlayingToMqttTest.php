@@ -6,6 +6,8 @@ use App\Domain\Artwork\SourceLogo;
 use App\Domain\Media\AlbumData;
 use App\Domain\Media\ArtistData;
 use App\Domain\Media\NowPlaying;
+use App\Domain\Media\Radio;
+use App\Domain\Media\Source;
 use App\Domain\Media\TrackData;
 use App\Events\Device\NowPlayingUpdated;
 use App\Listeners\Device\PublishNowPlayingToMqtt;
@@ -47,5 +49,19 @@ class PublishNowPlayingToMqttTest extends TestCase
         $event = new NowPlayingUpdated($deviceId, $nowPlaying, 'media');
         $listener = app(PublishNowPlayingToMqtt::class);
         $listener->handle($event);
+    }
+
+    public function test_a_station_or_input_change_with_an_identical_payload_is_still_published(): void
+    {
+        $this->mock(MqttService::class, function (MockInterface $mock) {
+            $mock->shouldReceive('publish')->times(3)->with('remoment/player/7/data', Mockery::type('string'), 0, true);
+        });
+        $listener = app(PublishNowPlayingToMqtt::class);
+        $station = fn (string $name) => new NowPlaying(track: new TrackData(name: 'Live'), platform: 'radio', radio: new Radio(name: $name));
+
+        $listener->publish(7, $station('Radio 1'));
+        $listener->publish(7, $station('Radio 1')); // same: skipped
+        $listener->publish(7, $station('Radio 2')); // another station, same /data fields
+        $listener->publish(7, new NowPlaying(source: new Source(name: 'HDMI 1', sourceType: 'HDMI')));
     }
 }

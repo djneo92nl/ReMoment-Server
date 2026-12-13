@@ -20,6 +20,7 @@ final class InfoFeatures
             'discover' => true,
             'rip' => true,
             'sleep_timer' => true,
+            'moods' => true,
             'nodes' => true,
             'podcasts' => true,
             'sub_devices' => true,

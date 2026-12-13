@@ -36,6 +36,8 @@ Alert `{ id, kind, key, severity: info|warning|critical, title, message, device_
 
 Response: `{ "data": [ DeviceListResource, … ] }`
 
+Each item (and each item of `GET /api/clients/{api_token}/devices`) carries `now_playing`: a light **NowPlayingSummary**, or `null` when nothing plays (standby, unreachable, no state yet, empty cache). It is read from the device cache only, with no driver call per device, and shows what the host shows while a sub device's input plays. Fields: `kind` (`track` | `radio` | `source`), `title` (track name, station name or source name), `subtitle` (artist; station genre or null; null for a source), `album` (track only), `artwork` (the same object as the detail's `now_playing.artwork`, absent while an image is processed), `source` (source name or null), `library` (`files` | `spotify` | `radio`, or null when the track does not say; DLNA is null on purpose), `position` and `duration` (seconds, track only; `position` is the last value from the device's progress events, not read from the device). Waveform, lyrics, sections, stems, mood curve, modes, library ids and the queue stay on the detail. Code: `App\Domain\Device\NowPlayingSummary`. Refresh it on `remoment/player/{id}/data` and `/state`, see [mqtt.md](mqtt.md).
+
 **`GET /api/devices/{id}`** — full device detail including current playback.
 
 Response: `{ "data": DeviceDetailResource }`

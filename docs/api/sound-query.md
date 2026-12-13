@@ -32,7 +32,7 @@ GET /api/library/tracks?count_only=1&bpm_min=100&bpm_max=125   → { "total": 21
 
 ## Playing a custom selection
 
-`POST /api/devices/{id}/library/play-listening-mode` takes, instead of a preset `mode`, `filter: { … }` with the same keys as above (`camelot` and `mood` as a comma string or a list; at least one criterion). Like a preset mode it queues a **fresh random pick of up to 100** playable tracks of the Local library that meet the filter, once (no refill, not a playlist).
+`POST /api/devices/{id}/library/play-listening-mode` takes, instead of a preset `mode`, `filter: { … }` with the same keys as above (`camelot` and `mood` as a comma string or a list; at least one criterion). Like a mood (`mode`) it queues a **fresh pick** (a custom filter: random, up to 100) playable tracks of the Local library that meet the filter, once (no refill, not a playlist).
 
 ```
 POST /api/devices/3/library/play-listening-mode

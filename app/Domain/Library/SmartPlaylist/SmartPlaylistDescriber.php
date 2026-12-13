@@ -28,6 +28,10 @@ final class SmartPlaylistDescriber
             : implode($definition['match'] === 'any' ? ' or ' : ' and ', $phrases);
         $limit = $definition['limit'];
 
+        if ($limit === null) {
+            return $conditions.', no limit';
+        }
+
         return $conditions.', up to '.$limit.' '.($limit === 1 ? 'track' : 'tracks');
     }
 

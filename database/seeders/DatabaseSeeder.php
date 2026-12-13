@@ -24,5 +24,9 @@ class DatabaseSeeder extends Seeder
                 'password' => 'admin',
             ]
         );
+
+        if (\App\Domain\Profile\Profile::allows('library')) {
+            \App\Domain\Library\Moods::seedMissing();
+        }
     }
 }
