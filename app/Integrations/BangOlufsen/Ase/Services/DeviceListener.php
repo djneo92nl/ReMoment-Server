@@ -71,6 +71,8 @@ class DeviceListener implements DeviceListenerInterface
                 DeviceCache::updateState($deviceId, State::Standby);
                 ListenerStatus::recovered($deviceId);
 
+                $this->startKeepAlive($deviceId);
+
                 $buffer = '';
                 $lastMultiRoomCheck = 0;
                 $this->refreshMultiRoom($deviceId);
@@ -119,6 +121,7 @@ class DeviceListener implements DeviceListenerInterface
                     'url' => $this->url,
                 ]);
             } finally {
+                $this->stopKeepAlive();
                 DeviceCache::forgetListener($deviceId);
                 MultiRoom::forget((int) $deviceId);
                 DeviceCache::updateState($deviceId, State::Unreachable);
@@ -130,6 +133,35 @@ class DeviceListener implements DeviceListenerInterface
     }
 
     private const MULTIROOM_CHECK_SECONDS = 5;
+
+    private const KEEPALIVE_SECONDS = 4;
+
+    /**
+     * An idle speaker sends nothing for minutes and the stream read blocks, so neither the listener heartbeat (10 s)
+     * nor the cached state (1 h) would be renewed and the UI showed a working device as unavailable. A timer signal
+     * renews both whether or not a read returns.
+     */
+    private function startKeepAlive(string $deviceId): void
+    {
+        if (!function_exists('pcntl_alarm')) {
+            return;
+        }
+
+        pcntl_async_signals(true);
+        pcntl_signal(SIGALRM, function () use ($deviceId) {
+            DeviceCache::markListenerAlive($deviceId);
+            DeviceCache::updateState((int) $deviceId, DeviceCache::hasState((int) $deviceId) ? DeviceCache::getState((int) $deviceId) : State::Standby);
+            pcntl_alarm(self::KEEPALIVE_SECONDS);
+        });
+        pcntl_alarm(self::KEEPALIVE_SECONDS);
+    }
+
+    private function stopKeepAlive(): void
+    {
+        if (function_exists('pcntl_alarm')) {
+            pcntl_alarm(0);
+        }
+    }
 
     /** Reads the device's multiroom role and announces it when it changed. */
     protected function refreshMultiRoom(string $deviceId): void
