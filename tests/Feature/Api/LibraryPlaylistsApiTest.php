@@ -122,7 +122,7 @@ class LibraryPlaylistsApiTest extends TestCase
 
         $this->processed($composite);
         // A processed cover is no library change: the page shows it once its minute of cache is over.
-        Cache::forget('library:api-playlists:'.md5(json_encode([[], [], false, 0, null])));
+        Cache::forget('library:api-playlists:'.md5(json_encode([[], [], false, 0, null, false])));
         $this->getJson('/api/library/playlists')
             ->assertJsonPath('data.0.artwork', ['hash' => md5($composite), 'proxy_120' => '/storage/a/120.jpg', 'proxy_320' => '/storage/a/320.jpg', 'colors' => ['#111111'], 'safe_colors' => ['#999999']]);
     }
@@ -316,6 +316,38 @@ class LibraryPlaylistsApiTest extends TestCase
 
         // The older alias lists the same.
         $this->assertSame(['Forty', 'Half', 'Mine', 'Twofifths'], $this->getJson('/api/library/playlists?scope=local')->json('data.*.name'));
+    }
+
+    public function test_strict_scope_local_lists_only_local_tracks_and_never_widens_to_another_library(): void
+    {
+        Queue::fake();
+        $local = $this->track(null, 'On disk');
+        $remote = $this->track(null, 'Streaming only', dlna: false, spotifyId: 'only-spotify');
+        $mixed = $this->playlist('Mixed', [$local, $remote]);
+        $half = $this->spotifyPlaylist('Half', 4, 2);
+
+        // Strict list: the scope decides; no coverage counts and nothing flagged external.
+        $list = $this->getJson('/api/library/playlists?scope=local&strict=1')->assertOk();
+        $this->assertSame(['Half', 'Mixed'], collect($list->json('data'))->pluck('name')->sort()->values()->all());
+        $this->assertSame([false, false], collect($list->json('data'))->pluck('external')->all());
+        $this->assertSame([null, null], collect($list->json('data'))->pluck('local_track_count')->all());
+        $this->assertSame([2, 1], collect($list->json('data'))->sortBy('name')->pluck('track_count')->values()->all());
+
+        // Strict detail: only the local track, counted as one, whatever `library` asks for.
+        foreach (['', '&library=files'] as $extra) {
+            $detail = $this->getJson("/api/library/playlists/{$mixed->id}?scope=local&strict=1{$extra}")->assertOk();
+            $this->assertSame(['On disk'], $detail->json('tracks.*.name'));
+            $this->assertSame(1, $detail->json('track_count'));
+            $this->assertNull($detail->json('local_track_count'));
+        }
+
+        // A playlist of another library is not widened to that library's tracks either.
+        $other = $this->getJson("/api/library/playlists/{$half->id}?scope=local&strict=1")->assertOk();
+        $this->assertCount(2, $other->json('tracks'));
+        $this->assertSame(2, $other->json('track_count'));
+
+        // Without `strict` nothing changes: local mode still lists the missing track, marked.
+        $this->assertCount(2, $this->getJson("/api/library/playlists/{$mixed->id}?library=files")->json('tracks'));
     }
 
     public function test_external_playlists_sort_with_the_rest_by_last_played_then_name(): void

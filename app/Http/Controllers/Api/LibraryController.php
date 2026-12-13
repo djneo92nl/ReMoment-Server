@@ -715,22 +715,23 @@ class LibraryController extends Controller
      */
     public function playlists(Request $request): JsonResponse
     {
-        $request->validate(['cursor' => ['nullable', 'string', 'max:200'], 'kind' => ['nullable', Rule::in(['playlist', 'mood'])]]);
+        $request->validate(['cursor' => ['nullable', 'string', 'max:200'], 'kind' => ['nullable', Rule::in(['playlist', 'mood'])], 'strict' => ['nullable', 'boolean']]);
         $kind = $request->query('kind');
         $offset = $this->decodeCursor($request->query('cursor'));
         $hidden = $this->hiddenSources($request);
-        $localScope = in_array(LeadingSource::scope($request->query('scope')), ['local', PlaylistMode::LOCAL_LIBRARY], true);
+        // `strict`: only what the scope shows, no playlists of another library listed by coverage (docs/api/library.md).
+        $localScope = !$request->boolean('strict') && in_array(LeadingSource::scope($request->query('scope')), ['local', PlaylistMode::LOCAL_LIBRARY], true);
         $clientHidden = $this->clientHidden($request);
 
         // The recency ordering scans every play (about a second on a real library) and plays change all day, so a
         // page is only kept for a minute, besides until the library changes; stale is served while it refreshes.
-        $payload = LibraryCache::remember('library:api-playlists:'.md5(json_encode([$hidden, $clientHidden, $localScope, $offset, $kind])), fn () => $this->playlistsPage($offset, $hidden, $clientHidden, $localScope, $kind), maxAge: 60);
+        $payload = LibraryCache::remember('library:api-playlists:'.md5(json_encode([$hidden, $clientHidden, $localScope, $offset, $kind, $request->boolean('strict')])), fn () => $this->playlistsPage($offset, $hidden, $clientHidden, $localScope, $kind, $request->boolean('strict')), maxAge: 60);
 
         return response()->json($payload);
     }
 
     /** @return array{data: mixed, next_cursor: ?string} */
-    private function playlistsPage(int $offset, array $hidden, array $clientHidden, bool $localScope, ?string $kind = null): array
+    private function playlistsPage(int $offset, array $hidden, array $clientHidden, bool $localScope, ?string $kind = null, bool $strict = false): array
     {
         $query = Playlist::query();
         if ($kind === 'mood') {
@@ -765,7 +766,7 @@ class LibraryController extends Controller
         $artwork = PlaylistArtwork::choose($playlists);
         $this->preloadArtwork(choices: $artwork);
         // Local copies of the whole page in one aggregate query.
-        $coverage = PlaylistCoverage::counts($playlists->filter(fn (Playlist $p) => PlaylistCoverage::applies($p))->pluck('id'));
+        $coverage = $strict ? [] : PlaylistCoverage::counts($playlists->filter(fn (Playlist $p) => PlaylistCoverage::applies($p))->pluck('id'));
 
         return [
             'data' => $playlists->map(fn (Playlist $playlist) => $this->playlistListItem($playlist, $artwork, $coverage[$playlist->id] ?? null, $localScope))->values()->all(),
@@ -783,12 +784,16 @@ class LibraryController extends Controller
         $request->validate([
             'device_id' => ['nullable', 'integer', 'exists:devices,id'],
             'library' => ['nullable', 'string', Rule::in(LibrarySources::libraryIds())],
+            'strict' => ['nullable', 'boolean'],
         ]);
         $device = $request->filled('device_id') ? Device::find($request->integer('device_id')) : null;
-        $mode = PlaylistMode::resolve($playlist, $request->query('library'));
+        // `strict`: the scope alone decides which tracks are listed. `library` is ignored and a playlist of another
+        // library is not widened to that library's tracks, so `scope=local` can never show a streaming track.
+        $strict = $request->boolean('strict');
+        $mode = PlaylistMode::resolve($playlist, $strict ? null : $request->query('library'));
 
         $hidden = $this->hiddenSources($request);
-        $library = LibraryPlayback::playlistLibrary($playlist);
+        $library = $strict ? null : LibraryPlayback::playlistLibrary($playlist);
         if ($mode->isLocal()) {
             // Opened as a Local playlist, every track is shown: the missing ones are marked, not hidden.
             $hidden = [];
@@ -824,11 +829,11 @@ class LibraryController extends Controller
 
         // Of a library playlist (or in local mode) the listed tracks are the playlist's: the count is exact when
         // all fit, else the visible total. Local and smart playlists keep counting every track.
-        $ofLibrary = $mode->isLocal() || $library !== null;
+        $ofLibrary = $strict || $mode->isLocal() || $library !== null;
         $trackCount = $ofLibrary
             ? ($items->count() < self::PLAYLIST_TRACKS ? $items->count() : LibrarySources::tracks($playlist->tracks(), $hidden)->count())
             : null;
-        $counts = PlaylistCoverage::applies($playlist) ? (PlaylistCoverage::counts([$playlist->id])[$playlist->id] ?? ['total' => 0, 'local' => 0]) : null;
+        $counts = !$strict && PlaylistCoverage::applies($playlist) ? (PlaylistCoverage::counts([$playlist->id])[$playlist->id] ?? ['total' => 0, 'local' => 0]) : null;
         $smart = $playlist->isSmart();
 
         return response()->json([
