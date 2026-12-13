@@ -82,8 +82,8 @@ class TagEditorWebTest extends TestCase
 
         $component->assertSet('error', null)->assertSee('2 files rewritten.');
         $fixed = Album::where('name', 'Fixed')->firstOrFail();
-        $this->assertSame(['Raw 1', 'Second'], Track::where('album_id', $fixed->id)->orderBy('id')->pluck('name')->all());
-        $this->assertSame('1999', AudioTags::read($this->base.'/library/'.File::orderBy('id')->first()->path)['year'], 'the year the files disagreed on was left alone');
+        $this->assertSame(['Raw 1', 'Second'], Track::where('album_id', $fixed->id)->orderBy('name')->pluck('name')->all());
+        $this->assertSame('1999', AudioTags::read($this->base.'/library/'.File::orderBy('path')->first()->path)['year'], 'the year the files disagreed on was left alone');
         $component->assertSet('albumId', $fixed->id)->assertSet('canUndo', true);
 
         $component->call('undo')->assertSee('2 edits undone.');

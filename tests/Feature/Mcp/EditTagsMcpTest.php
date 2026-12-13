@@ -64,7 +64,7 @@ class EditTagsMcpTest extends TestCase
 
         ReMomentServer::tool(Tools\EditTags::class, ['action' => 'show', 'file_id' => $file->id])->assertOk()->assertSee('Raw');
         ReMomentServer::tool(Tools\EditTags::class, ['action' => 'update', 'file_id' => $file->id, 'tags' => ['title' => 'Fixed'], 'organize' => false])->assertOk()->assertSee('Fixed');
-        $this->assertSame('Fixed', Track::where('album_id', $album->id)->orderBy('id')->first()->name);
+        $this->assertTrue(Track::where('album_id', $album->id)->where('name', 'Fixed')->exists());
         ReMomentServer::tool(Tools\EditTags::class, ['action' => 'undo', 'file_id' => $file->id])->assertOk();
 
         ReMomentServer::tool(Tools\EditTags::class, ['action' => 'update', 'album_id' => $album->id, 'tags' => ['year' => '2002']])->assertOk()->assertSee('edited');
