@@ -16,6 +16,7 @@ TABLE albums [engine=InnoDB collation=utf8mb4_unicode_ci]
   col artist_id bigint(20) unsigned NOT NULL default=-
   col colors longtext NULL default=NULL collate=utf8mb4_bin
   col created_at timestamp NULL default=NULL
+  col discover_hidden_at timestamp NULL default=NULL
   col favorited_at timestamp NULL default=NULL
   col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
   col images longtext NULL default=NULL collate=utf8mb4_bin
@@ -154,6 +155,7 @@ TABLE clients [engine=InnoDB collation=utf8mb4_unicode_ci]
   col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
   col ip_address varchar(45) NULL default=NULL collate=utf8mb4_unicode_ci
   col kind varchar(20) NOT NULL default='client' collate=utf8mb4_unicode_ci
+  col label varchar(20) NULL default=NULL collate=utf8mb4_unicode_ci
   col last_seen_at timestamp NULL default=NULL
   col metadata longtext NULL default=NULL collate=utf8mb4_bin
   col name varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
@@ -213,12 +215,42 @@ TABLE devices [engine=InnoDB collation=utf8mb4_unicode_ci]
   col device_driver_name varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
   col device_name varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
   col device_product_type varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
+  col expected_offline tinyint(1) NOT NULL default=0
   col hidden tinyint(1) NOT NULL default=0
   col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
   col ip_address varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
   col last_seen datetime NULL default=NULL
+  col room_id bigint(20) unsigned NULL default=NULL
   col updated_at timestamp NULL default=NULL
   idx PRIMARY UNIQUE BTREE (id)
+  idx devices_room_id_foreign INDEX BTREE (room_id)
+  fk devices_room_id_foreign (room_id) -> rooms(id) ON DELETE SET NULL ON UPDATE RESTRICT
+
+TABLE device_events [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col created_at timestamp NOT NULL default=current_timestamp()
+  col data longtext NULL default=NULL collate=utf8mb4_bin
+  col device_id bigint(20) unsigned NOT NULL default=-
+  col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
+  col kind varchar(24) NOT NULL default=- collate=utf8mb4_unicode_ci
+  idx PRIMARY UNIQUE BTREE (id)
+  idx device_events_created_at_index INDEX BTREE (created_at)
+  idx device_events_device_id_created_at_index INDEX BTREE (device_id,created_at)
+  idx device_events_device_id_kind_created_at_index INDEX BTREE (device_id,kind,created_at)
+  fk device_events_device_id_foreign (device_id) -> devices(id) ON DELETE CASCADE ON UPDATE RESTRICT
+  check data json_valid(`data`)
+
+TABLE device_features [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col created_at timestamp NULL default=NULL
+  col descriptor longtext NOT NULL default=- collate=utf8mb4_bin
+  col device_id bigint(20) unsigned NULL default=NULL
+  col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
+  col key varchar(191) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col model varchar(191) NULL default=NULL collate=utf8mb4_unicode_ci
+  col updated_at timestamp NULL default=NULL
+  idx PRIMARY UNIQUE BTREE (id)
+  idx device_features_device_id_model_key_unique UNIQUE BTREE (device_id,model,key)
+  fk device_features_device_id_foreign (device_id) -> devices(id) ON DELETE CASCADE ON UPDATE RESTRICT
+  check descriptor json_valid(`descriptor`)
 
 TABLE device_links [engine=InnoDB collation=utf8mb4_unicode_ci]
   col created_at timestamp NULL default=NULL
@@ -358,6 +390,23 @@ TABLE failed_jobs [engine=InnoDB collation=utf8mb4_unicode_ci]
   col uuid varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
   idx PRIMARY UNIQUE BTREE (id)
   idx failed_jobs_uuid_unique UNIQUE BTREE (uuid)
+
+TABLE feature_overrides [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col created_at timestamp NULL default=NULL
+  col device_id bigint(20) unsigned NULL default=NULL
+  col group varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
+  col hidden tinyint(1) NOT NULL default=0
+  col household_verified tinyint(1) NOT NULL default=0
+  col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
+  col key varchar(191) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col label varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
+  col model varchar(191) NULL default=NULL collate=utf8mb4_unicode_ci
+  col pinned tinyint(1) NOT NULL default=0
+  col risk varchar(16) NULL default=NULL collate=utf8mb4_unicode_ci
+  col updated_at timestamp NULL default=NULL
+  idx PRIMARY UNIQUE BTREE (id)
+  idx feature_overrides_device_id_model_key_unique UNIQUE BTREE (device_id,model,key)
+  fk feature_overrides_device_id_foreign (device_id) -> devices(id) ON DELETE CASCADE ON UPDATE RESTRICT
 
 TABLE files [engine=InnoDB collation=utf8mb4_unicode_ci]
   col bitrate int(10) unsigned NULL default=NULL
@@ -507,6 +556,30 @@ TABLE id_aliases [engine=InnoDB collation=utf8mb4_unicode_ci]
   idx id_aliases_entity_new_id_index INDEX BTREE (entity,new_id)
   idx id_aliases_entity_old_id_unique UNIQUE BTREE (entity,old_id)
 
+TABLE import_items [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col batch char(26) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col bytes bigint(20) unsigned NULL default=NULL
+  col created_at timestamp NULL default=NULL
+  col filename varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
+  col finished_at timestamp NULL default=NULL
+  col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
+  col item longtext NULL default=NULL collate=utf8mb4_bin
+  col kind varchar(16) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col reason varchar(64) NULL default=NULL collate=utf8mb4_unicode_ci
+  col source_id bigint(20) unsigned NOT NULL default=-
+  col source_key varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col started_at timestamp NULL default=NULL
+  col status varchar(16) NOT NULL default='queued' collate=utf8mb4_unicode_ci
+  col title varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
+  col track_id bigint(20) unsigned NULL default=NULL
+  col updated_at timestamp NULL default=NULL
+  col url text NULL default=NULL collate=utf8mb4_unicode_ci
+  idx PRIMARY UNIQUE BTREE (id)
+  idx import_items_batch_index INDEX BTREE (batch)
+  idx import_items_batch_status_index INDEX BTREE (batch,status)
+  idx import_items_kind_source_id_source_key_unique UNIQUE BTREE (kind,source_id,source_key)
+  check item json_valid(`item`)
+
 TABLE jobs [engine=InnoDB collation=utf8mb4_unicode_ci]
   col attempts tinyint(3) unsigned NOT NULL default=-
   col available_at int(10) unsigned NOT NULL default=-
@@ -530,6 +603,29 @@ TABLE job_batches [engine=InnoDB collation=utf8mb4_unicode_ci]
   col pending_jobs int(11) NOT NULL default=-
   col total_jobs int(11) NOT NULL default=-
   idx PRIMARY UNIQUE BTREE (id)
+
+TABLE library_owners [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col color varchar(7) NULL default=NULL collate=utf8mb4_unicode_ci
+  col created_at timestamp NULL default=NULL
+  col exposed tinyint(1) NOT NULL default=0
+  col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
+  col is_house tinyint(1) NOT NULL default=0
+  col name varchar(60) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col pin_hash varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
+  col slug varchar(60) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col updated_at timestamp NULL default=NULL
+  idx PRIMARY UNIQUE BTREE (id)
+  idx library_owners_name_unique UNIQUE BTREE (name)
+  idx library_owners_slug_unique UNIQUE BTREE (slug)
+
+TABLE library_ownerships [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col created_at timestamp NULL default=NULL
+  col library_owner_id bigint(20) unsigned NOT NULL default=-
+  col track_id bigint(20) unsigned NOT NULL default=-
+  idx PRIMARY UNIQUE BTREE (library_owner_id,track_id)
+  idx library_ownerships_track_id_index INDEX BTREE (track_id)
+  fk library_ownerships_library_owner_id_foreign (library_owner_id) -> library_owners(id) ON DELETE CASCADE ON UPDATE RESTRICT
+  fk library_ownerships_track_id_foreign (track_id) -> tracks(id) ON DELETE CASCADE ON UPDATE RESTRICT
 
 TABLE media_servers [engine=InnoDB collation=utf8mb4_unicode_ci]
   col base_url varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
@@ -601,11 +697,53 @@ TABLE node_jobs [engine=InnoDB collation=utf8mb4_unicode_ci]
   check params json_valid(`params`)
   check result json_valid(`result`)
 
+TABLE owner_tokens [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col created_at timestamp NULL default=NULL
+  col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
+  col last_used_at timestamp NULL default=NULL
+  col library_owner_id bigint(20) unsigned NOT NULL default=-
+  col name varchar(100) NULL default=NULL collate=utf8mb4_unicode_ci
+  col token varchar(64) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col updated_at timestamp NULL default=NULL
+  idx PRIMARY UNIQUE BTREE (id)
+  idx owner_tokens_library_owner_id_foreign INDEX BTREE (library_owner_id)
+  idx owner_tokens_token_unique UNIQUE BTREE (token)
+  fk owner_tokens_library_owner_id_foreign (library_owner_id) -> library_owners(id) ON DELETE CASCADE ON UPDATE RESTRICT
+
 TABLE password_reset_tokens [engine=InnoDB collation=utf8mb4_unicode_ci]
   col created_at timestamp NULL default=NULL
   col email varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
   col token varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
   idx PRIMARY UNIQUE BTREE (email)
+
+TABLE peers [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col created_at timestamp NULL default=NULL
+  col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
+  col last_cursor bigint(20) unsigned NOT NULL default=0
+  col last_seen_at timestamp NULL default=NULL
+  col name varchar(100) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col request_id varchar(40) NULL default=NULL collate=utf8mb4_unicode_ci
+  col secret text NULL default=NULL collate=utf8mb4_unicode_ci
+  col server_id varchar(64) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col status varchar(12) NOT NULL default='pending' collate=utf8mb4_unicode_ci
+  col token text NULL default=NULL collate=utf8mb4_unicode_ci
+  col updated_at timestamp NULL default=NULL
+  col url varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
+  idx PRIMARY UNIQUE BTREE (id)
+  idx peers_server_id_unique UNIQUE BTREE (server_id)
+
+TABLE peer_requests [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col admin_token_id bigint(20) unsigned NULL default=NULL
+  col created_at timestamp NULL default=NULL
+  col decided_at timestamp NULL default=NULL
+  col id char(26) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col name varchar(100) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col requested_ip varchar(45) NULL default=NULL collate=utf8mb4_unicode_ci
+  col secret_hash varchar(64) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col status varchar(12) NOT NULL default='pending' collate=utf8mb4_unicode_ci
+  col token text NULL default=NULL collate=utf8mb4_unicode_ci
+  col updated_at timestamp NULL default=NULL
+  idx PRIMARY UNIQUE BTREE (id)
 
 TABLE physical_items [engine=InnoDB collation=utf8mb4_unicode_ci]
   col acquired_on date NULL default=NULL
@@ -652,11 +790,16 @@ TABLE playback_positions [engine=InnoDB collation=utf8mb4_unicode_ci]
   idx playback_positions_updated_at_index INDEX BTREE (updated_at)
 
 TABLE playlists [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col color varchar(20) NULL default=NULL collate=utf8mb4_unicode_ci
+  col cover_seed smallint(5) unsigned NOT NULL default=0
+  col cover_style varchar(12) NOT NULL default='mosaic' collate=utf8mb4_unicode_ci
   col created_at timestamp NULL default=NULL
   col description text NULL default=NULL collate=utf8mb4_unicode_ci
   col external_id varchar(255) NULL default=NULL collate=utf8mb4_unicode_ci
+  col icon varchar(40) NULL default=NULL collate=utf8mb4_unicode_ci
   col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
   col images longtext NULL default=NULL collate=utf8mb4_bin
+  col kind varchar(12) NOT NULL default='playlist' collate=utf8mb4_unicode_ci
   col last_played_at timestamp NULL default=NULL
   col name varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
   col refreshed_at timestamp NULL default=NULL
@@ -820,6 +963,16 @@ TABLE radio_station_meta [engine=InnoDB collation=utf8mb4_unicode_ci]
   idx radio_station_meta_radio_station_id_key_unique UNIQUE BTREE (radio_station_id,key)
   fk radio_station_meta_radio_station_id_foreign (radio_station_id) -> radio_stations(id) ON DELETE CASCADE ON UPDATE RESTRICT
 
+TABLE rooms [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col created_at timestamp NULL default=NULL
+  col icon varchar(40) NULL default=NULL collate=utf8mb4_unicode_ci
+  col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
+  col max_volume tinyint(3) unsigned NULL default=NULL
+  col name varchar(100) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col sort_order smallint(5) unsigned NOT NULL default=0
+  col updated_at timestamp NULL default=NULL
+  idx PRIMARY UNIQUE BTREE (id)
+
 TABLE scenes [engine=InnoDB collation=utf8mb4_unicode_ci]
   col alarm longtext NULL default=NULL collate=utf8mb4_bin
   col color varchar(16) NULL default=NULL collate=utf8mb4_unicode_ci
@@ -886,11 +1039,14 @@ TABLE storage_locations [engine=InnoDB collation=utf8mb4_unicode_ci]
   col driver varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
   col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
   col last_scanned_at timestamp NULL default=NULL
+  col library_owner_id bigint(20) unsigned NULL default=NULL
   col name varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
   col role varchar(255) NOT NULL default='library' collate=utf8mb4_unicode_ci
   col updated_at timestamp NULL default=NULL
   idx PRIMARY UNIQUE BTREE (id)
+  idx storage_locations_library_owner_id_foreign INDEX BTREE (library_owner_id)
   idx storage_locations_name_unique UNIQUE BTREE (name)
+  fk storage_locations_library_owner_id_foreign (library_owner_id) -> library_owners(id) ON DELETE SET NULL ON UPDATE RESTRICT
 
 TABLE sync_artifacts [engine=InnoDB collation=utf8mb4_unicode_ci]
   col created_at timestamp NULL default=NULL

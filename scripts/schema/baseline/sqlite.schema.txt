@@ -32,6 +32,7 @@ TABLE albums [autoincrement]
   col artist_id integer NOT NULL default=-
   col colors text NULL default=-
   col created_at datetime NULL default=-
+  col discover_hidden_at datetime NULL default=-
   col favorited_at datetime NULL default=-
   col id integer NOT NULL default=- pk=1
   col images text NULL default=-
@@ -149,6 +150,7 @@ TABLE clients [autoincrement]
   col id integer NOT NULL default=- pk=1
   col ip_address varchar NULL default=-
   col kind varchar NOT NULL default='client'
+  col label varchar NULL default=-
   col last_seen_at datetime NULL default=-
   col metadata text NULL default=-
   col name varchar NULL default=-
@@ -185,6 +187,28 @@ TABLE concerts [autoincrement]
   idx concerts_artist_id_event_mbid_unique UNIQUE (artist_id,event_mbid)
   idx concerts_starts_on_index INDEX (starts_on)
   fk (artist_id) -> artists(id) ON DELETE CASCADE ON UPDATE NO ACTION
+
+TABLE device_events [autoincrement]
+  col created_at datetime NOT NULL default=CURRENT_TIMESTAMP
+  col data text NULL default=-
+  col device_id integer NOT NULL default=-
+  col id integer NOT NULL default=- pk=1
+  col kind varchar NOT NULL default=-
+  idx device_events_created_at_index INDEX (created_at)
+  idx device_events_device_id_created_at_index INDEX (device_id,created_at)
+  idx device_events_device_id_kind_created_at_index INDEX (device_id,kind,created_at)
+  fk (device_id) -> devices(id) ON DELETE CASCADE ON UPDATE NO ACTION
+
+TABLE device_features [autoincrement]
+  col created_at datetime NULL default=-
+  col descriptor text NOT NULL default=-
+  col device_id integer NULL default=-
+  col id integer NOT NULL default=- pk=1
+  col key varchar NOT NULL default=-
+  col model varchar NULL default=-
+  col updated_at datetime NULL default=-
+  idx device_features_device_id_model_key_unique UNIQUE (device_id,model,key)
+  fk (device_id) -> devices(id) ON DELETE CASCADE ON UPDATE NO ACTION
 
 TABLE device_links [autoincrement]
   col created_at datetime NULL default=-
@@ -249,11 +273,14 @@ TABLE devices [autoincrement]
   col device_driver_name varchar NULL default=-
   col device_name varchar NOT NULL default=-
   col device_product_type varchar NULL default=-
+  col expected_offline tinyint(1) NOT NULL default='0'
   col hidden tinyint(1) NOT NULL default='0'
   col id integer NOT NULL default=- pk=1
   col ip_address varchar NULL default=-
   col last_seen datetime NULL default=-
+  col room_id integer NULL default=-
   col updated_at datetime NULL default=-
+  fk (room_id) -> rooms(id) ON DELETE SET NULL ON UPDATE NO ACTION
 
 TABLE discovered_devices [autoincrement]
   col created_at datetime NULL default=-
@@ -320,6 +347,22 @@ TABLE failed_jobs [autoincrement]
   col queue text NOT NULL default=-
   col uuid varchar NOT NULL default=-
   idx failed_jobs_uuid_unique UNIQUE (uuid)
+
+TABLE feature_overrides [autoincrement]
+  col created_at datetime NULL default=-
+  col device_id integer NULL default=-
+  col group varchar NULL default=-
+  col hidden tinyint(1) NOT NULL default='0'
+  col household_verified tinyint(1) NOT NULL default='0'
+  col id integer NOT NULL default=- pk=1
+  col key varchar NOT NULL default=-
+  col label varchar NULL default=-
+  col model varchar NULL default=-
+  col pinned tinyint(1) NOT NULL default='0'
+  col risk varchar NULL default=-
+  col updated_at datetime NULL default=-
+  idx feature_overrides_device_id_model_key_unique UNIQUE (device_id,model,key)
+  fk (device_id) -> devices(id) ON DELETE CASCADE ON UPDATE NO ACTION
 
 TABLE file_analyses [autoincrement]
   col acoustid_id varchar NULL default=-
@@ -450,6 +493,28 @@ TABLE id_aliases [autoincrement]
   idx id_aliases_entity_new_id_index INDEX (entity,new_id)
   idx id_aliases_entity_old_id_unique UNIQUE (entity,old_id)
 
+TABLE import_items [autoincrement]
+  col batch varchar NOT NULL default=-
+  col bytes integer NULL default=-
+  col created_at datetime NULL default=-
+  col filename varchar NULL default=-
+  col finished_at datetime NULL default=-
+  col id integer NOT NULL default=- pk=1
+  col item text NULL default=-
+  col kind varchar NOT NULL default=-
+  col reason varchar NULL default=-
+  col source_id integer NOT NULL default=-
+  col source_key varchar NOT NULL default=-
+  col started_at datetime NULL default=-
+  col status varchar NOT NULL default='queued'
+  col title varchar NULL default=-
+  col track_id integer NULL default=-
+  col updated_at datetime NULL default=-
+  col url text NULL default=-
+  idx import_items_batch_index INDEX (batch)
+  idx import_items_batch_status_index INDEX (batch,status)
+  idx import_items_kind_source_id_source_key_unique UNIQUE (kind,source_id,source_key)
+
 TABLE job_batches
   col cancelled_at integer NULL default=-
   col created_at integer NOT NULL default=-
@@ -472,6 +537,28 @@ TABLE jobs [autoincrement]
   col queue varchar NOT NULL default=-
   col reserved_at integer NULL default=-
   idx jobs_queue_index INDEX (queue)
+
+TABLE library_owners [autoincrement]
+  col color varchar NULL default=-
+  col created_at datetime NULL default=-
+  col exposed tinyint(1) NOT NULL default='0'
+  col id integer NOT NULL default=- pk=1
+  col is_house tinyint(1) NOT NULL default='0'
+  col name varchar NOT NULL default=-
+  col pin_hash varchar NULL default=-
+  col slug varchar NOT NULL default=-
+  col updated_at datetime NULL default=-
+  idx library_owners_name_unique UNIQUE (name)
+  idx library_owners_slug_unique UNIQUE (slug)
+
+TABLE library_ownerships
+  col created_at datetime NULL default=-
+  col library_owner_id integer NOT NULL default=- pk=1
+  col track_id integer NOT NULL default=- pk=2
+  idx auto(pk) UNIQUE (library_owner_id,track_id)
+  idx library_ownerships_track_id_index INDEX (track_id)
+  fk (library_owner_id) -> library_owners(id) ON DELETE CASCADE ON UPDATE NO ACTION
+  fk (track_id) -> tracks(id) ON DELETE CASCADE ON UPDATE NO ACTION
 
 TABLE media_servers [autoincrement]
   col base_url varchar NULL default=-
@@ -534,11 +621,50 @@ TABLE node_jobs
   idx node_jobs_client_id_state_index INDEX (client_id,state)
   fk (client_id) -> clients(id) ON DELETE CASCADE ON UPDATE NO ACTION
 
+TABLE owner_tokens [autoincrement]
+  col created_at datetime NULL default=-
+  col id integer NOT NULL default=- pk=1
+  col last_used_at datetime NULL default=-
+  col library_owner_id integer NOT NULL default=-
+  col name varchar NULL default=-
+  col token varchar NOT NULL default=-
+  col updated_at datetime NULL default=-
+  idx owner_tokens_token_unique UNIQUE (token)
+  fk (library_owner_id) -> library_owners(id) ON DELETE CASCADE ON UPDATE NO ACTION
+
 TABLE password_reset_tokens
   col created_at datetime NULL default=-
   col email varchar NOT NULL default=- pk=1
   col token varchar NOT NULL default=-
   idx auto(pk) UNIQUE (email)
+
+TABLE peer_requests
+  col admin_token_id integer NULL default=-
+  col created_at datetime NULL default=-
+  col decided_at datetime NULL default=-
+  col id varchar NOT NULL default=- pk=1
+  col name varchar NOT NULL default=-
+  col requested_ip varchar NULL default=-
+  col secret_hash varchar NOT NULL default=-
+  col status varchar NOT NULL default='pending'
+  col token text NULL default=-
+  col updated_at datetime NULL default=-
+  idx auto(pk) UNIQUE (id)
+
+TABLE peers [autoincrement]
+  col created_at datetime NULL default=-
+  col id integer NOT NULL default=- pk=1
+  col last_cursor integer NOT NULL default='0'
+  col last_seen_at datetime NULL default=-
+  col name varchar NOT NULL default=-
+  col request_id varchar NULL default=-
+  col secret text NULL default=-
+  col server_id varchar NOT NULL default=-
+  col status varchar NOT NULL default='pending'
+  col token text NULL default=-
+  col updated_at datetime NULL default=-
+  col url varchar NOT NULL default=-
+  idx peers_server_id_unique UNIQUE (server_id)
 
 TABLE physical_items [autoincrement]
   col acquired_on date NULL default=-
@@ -608,11 +734,16 @@ TABLE playlist_track [autoincrement]
   fk (track_id) -> tracks(id) ON DELETE CASCADE ON UPDATE NO ACTION
 
 TABLE playlists [autoincrement]
+  col color varchar NULL default=-
+  col cover_seed integer NOT NULL default='0'
+  col cover_style varchar NOT NULL default='mosaic'
   col created_at datetime NULL default=-
   col description text NULL default=-
   col external_id varchar NULL default=-
+  col icon varchar NULL default=-
   col id integer NOT NULL default=- pk=1
   col images text NULL default=-
+  col kind varchar NOT NULL default='playlist'
   col last_played_at datetime NULL default=-
   col name varchar NOT NULL default=-
   col refreshed_at datetime NULL default=-
@@ -735,6 +866,15 @@ TABLE radio_stations [autoincrement]
   idx radio_stations_favorited_at_index INDEX (favorited_at)
   idx radio_stations_last_played_at_index INDEX (last_played_at)
 
+TABLE rooms [autoincrement]
+  col created_at datetime NULL default=-
+  col icon varchar NULL default=-
+  col id integer NOT NULL default=- pk=1
+  col max_volume integer NULL default=-
+  col name varchar NOT NULL default=-
+  col sort_order integer NOT NULL default='0'
+  col updated_at datetime NULL default=-
+
 TABLE scenes [autoincrement]
   col alarm text NULL default=-
   col color varchar NULL default=-
@@ -794,10 +934,12 @@ TABLE storage_locations [autoincrement]
   col driver varchar NOT NULL default=-
   col id integer NOT NULL default=- pk=1
   col last_scanned_at datetime NULL default=-
+  col library_owner_id integer NULL default=-
   col name varchar NOT NULL default=-
   col role varchar NOT NULL default='library'
   col updated_at datetime NULL default=-
   idx storage_locations_name_unique UNIQUE (name)
+  fk (library_owner_id) -> library_owners(id) ON DELETE SET NULL ON UPDATE NO ACTION
 
 TABLE sync_artifacts [autoincrement]
   col created_at datetime NULL default=-
