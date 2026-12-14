@@ -44,13 +44,13 @@ final class Discover
     public const RANDOM_ALBUMS = 'random_albums';
 
     /**
-     * Every section key in shelf order: new releases first, then the rediscover shelves, then the picks.
+     * Every section key in shelf order: the daily mix and rediscover shelves, then the picks, new releases last (least interesting).
      *
      * @return list<string>
      */
     public static function keys(): array
     {
-        return [self::NEW_RELEASES, DailyMix::KEY, ...Rediscover::keys(), self::MIXES_WELL, self::SIMILAR_TRACKS, self::LISTENING_MODES, self::RANDOM_ALBUMS];
+        return [DailyMix::KEY, ...Rediscover::keys(), self::MIXES_WELL, self::SIMILAR_TRACKS, self::LISTENING_MODES, self::RANDOM_ALBUMS, self::NEW_RELEASES];
     }
 
     /**
@@ -68,10 +68,6 @@ final class Discover
         $wanted = fn (string $key) => $only === null || in_array($key, $only, true);
 
         $sections = [];
-
-        if ($wanted(self::NEW_RELEASES) && $catalogue && Profile::allows('catalogue')) {
-            $sections[] = self::newReleases($limit, $now);
-        }
 
         if ($wanted(DailyMix::KEY)) {
             $sections[] = self::dailyMix($hidden, $now);
@@ -99,6 +95,10 @@ final class Discover
             $sections[] = self::randomAlbums($hidden, $limit, $seed);
         }
 
+        if ($wanted(self::NEW_RELEASES) && $catalogue && Profile::allows('catalogue')) {
+            $sections[] = self::newReleases($limit, $now);
+        }
+
         return array_values(array_filter($sections, fn (?array $section) => $section !== null && $section['items'] !== []));
     }
 
@@ -106,13 +106,13 @@ final class Discover
     public static function titles(): array
     {
         return [
-            self::NEW_RELEASES => 'New from your artists',
             DailyMix::KEY => 'Your daily mix',
             ...array_map(fn (array $s) => $s['title'], Rediscover::sections()),
             self::MIXES_WELL => 'Mixes well with what you just played',
             self::SIMILAR_TRACKS => 'Because you played something',
             self::LISTENING_MODES => 'Listening modes',
             self::RANDOM_ALBUMS => 'Picked for you',
+            self::NEW_RELEASES => 'New from your artists',
         ];
     }
 
@@ -354,6 +354,8 @@ final class Discover
             ->join('track_files', fn ($join) => $join->on('track_files.track_id', '=', 'plays.track_id')->where('track_files.is_primary', true))
             ->join('file_embeddings', 'file_embeddings.file_id', '=', 'track_files.file_id')
             ->where('plays.played_at', '>=', $now->subDays(max(1, (int) config('discover.mix_seed_days')))->toDateTimeString())
+            // not the track the "mixes well" shelf is built on: two shelves on one track read as a duplicate
+            ->when(self::mixSeed($now) !== null, fn ($q) => $q->where('plays.track_id', '!=', self::mixSeed($now)))
             ->orderByDesc('plays.played_at')->orderByDesc('plays.id')
             ->value('plays.track_id');
         $seed = $id === null ? null : Track::query()->with('artist')->find($id);

@@ -14,7 +14,7 @@ The page that gathers what the library suggests next, built from the same sectio
 
 ## What the page shows
 
-In order: *New from your artists* (catalogue cards, linking to the artist page where the Discography card offers Want, Add and Play), the rediscover shelves (*Forgotten favorites*, *You used to play these*, *Around this day*, *Artists you left behind*, *Songs you loved*, *Not played in a year*), *Mixes well with {track}* (Full), *Listening modes* (Full) and *Picked for you*. A section with nothing is not drawn; with nothing at all the page says "Nothing to rediscover yet".
+In order: the rediscover shelves (*Forgotten favorites*, *You used to play these*, *Around this day*, *Artists you left behind*, *Songs you loved*, *Not played in a year*), *Mixes well with {track}* (Full), *Because you played {track}* (Full, never the same track as *Mixes well*), *Listening modes* (Full), *Picked for you* and, last because it is the least interesting, *New from your artists* (catalogue cards, linking to the artist page where the Discography card offers Want, Add and Play). A section with nothing is not drawn; with nothing at all the page says "Nothing to rediscover yet".
 
 - **Albums and artists** are `<x-shelf>`s of `<x-media-card>`s with the shelf's one-sentence `subtitle` under its heading and the item's `reason` as the card's third line (`note`); a round cover for artists; quick play on the pinned player (`albums.play`, `artists.play`).
 - **Songs** are the compact rows of the *Recently played* block of `/library` (artwork, title, artist, the reason in muted text, play on hover and always on touch); play goes to the player pinned in this browser through `LibraryPlayback::playTrack`, or says "Pick a player in the bar below first".
