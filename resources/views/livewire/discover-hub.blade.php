@@ -13,7 +13,8 @@
                 @foreach($section['items'] as $item)
                     <x-media-card :href="route('albums.show', $item['id'])" :src="$web($item['artwork'])" :colors="$item['artwork']['colors'] ?? null"
                                   :title="$item['name']" :subtitle="$item['artist_name']" :note="$item['reason']" :seed="$item['name'].$item['id']"
-                                  icon="fa-solid fa-compact-disc" :play="\App\Support\DeviceAction::template('albums.play', ['album' => $item['id']])" />
+                                  icon="fa-solid fa-compact-disc" :play="\App\Support\DeviceAction::template('albums.play', ['album' => $item['id']])"
+                                  :hide="'hideAlbum('.$item['id'].')'" hide-label="Hide this album from Discover" />
                 @endforeach
             </x-shelf>
             @if($section['key'] === \App\Domain\Library\Discover::RANDOM_ALBUMS)

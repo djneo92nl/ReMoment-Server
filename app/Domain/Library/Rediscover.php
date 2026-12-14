@@ -80,7 +80,7 @@ final class Rediscover
     public static function select(string $key, array $hidden, int $limit, ?CarbonInterface $now = null): array
     {
         $now = CarbonImmutable::instance($now ?? now());
-        $cacheKey = implode(':', ['discover', $key, md5(implode(',', $hidden)), $limit, $now->toDateString()]);
+        $cacheKey = implode(':', ['discover', $key, md5(implode(',', $hidden)), $limit, $now->toDateString(), Cache::get(DiscoverFilter::VERSION, 0)]);
 
         return Cache::remember($cacheKey, max(1, (int) config('discover.cache_seconds')), fn () => match ($key) {
             self::FORGOTTEN_FAVORITES => self::forgottenFavorites($hidden, $limit, $now),
@@ -187,7 +187,7 @@ final class Rediscover
             ->groupBy('plays.track_id')
             ->selectRaw('plays.track_id, COUNT(*) AS play_count, MAX(plays.played_at) AS last_played_at');
 
-        return self::rows(LibrarySources::tracks(Track::query(), $hidden)
+        return self::rows(DiscoverFilter::tracks(LibrarySources::tracks(Track::query(), $hidden))
             ->leftJoinSub($plays, 'pt', 'pt.track_id', '=', 'tracks.id')
             ->select('tracks.id', 'pt.play_count', 'pt.last_played_at')
             ->where(fn (Builder $q) => $q->whereNotNull('tracks.favorited_at')->orWhere('pt.play_count', '>=', (int) config('discover.track_min_plays')))
@@ -220,7 +220,7 @@ final class Rediscover
             ->groupBy('t.album_id')
             ->selectRaw('t.album_id, COUNT(DISTINCT DATE(plays.played_at)) AS play_days');
 
-        return self::dailyShuffle(self::rows(LibrarySources::tracks(Track::query(), $hidden)
+        return self::dailyShuffle(self::rows(DiscoverFilter::tracks(LibrarySources::tracks(Track::query(), $hidden))
             ->join('albums', 'albums.id', '=', 'tracks.album_id')
             ->leftJoinSub($trackPlays, 'pt', 'pt.track_id', '=', 'tracks.id')
             ->leftJoinSub($albumPlays, 'pa', 'pa.album_id', '=', 'albums.id')
@@ -245,7 +245,7 @@ final class Rediscover
             $ranges[] = [$day->subDays($window)->startOfDay()->toDateTimeString(), $day->addDays($window)->endOfDay()->toDateTimeString()];
         }
 
-        $rows = self::rows(LibrarySources::albums(Album::query()->whereHas('tracks'), $hidden)
+        $rows = self::rows(DiscoverFilter::albums(LibrarySources::albums(Album::query()->whereHas('tracks'), $hidden))
             ->where(function (Builder $q) use ($ranges) {
                 foreach ($ranges as $range) {
                     $q->orWhereBetween('albums.released_at', $range);
@@ -281,7 +281,7 @@ final class Rediscover
             ->groupBy('tracks.album_id')
             ->selectRaw('tracks.album_id, COUNT(DISTINCT DATE(plays.played_at)) AS play_days, MAX(plays.played_at) AS last_played_at');
 
-        return LibrarySources::albums(Album::query()->whereHas('tracks'), $hidden)
+        return DiscoverFilter::albums(LibrarySources::albums(Album::query()->whereHas('tracks'), $hidden))
             ->leftJoinSub($plays, 'pa', 'pa.album_id', '=', 'albums.id')
             ->select('albums.id', 'pa.play_days', 'pa.last_played_at');
     }

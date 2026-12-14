@@ -271,7 +271,7 @@ final class Discover
      */
     private static function randomAlbums(array $hidden, int $limit, ?int $seed): array
     {
-        $ids = LibraryCache::remember('discover:album-ids:'.md5(implode(',', $hidden)), fn () => LibrarySources::albums(Album::query()->whereHas('tracks'), $hidden)->pluck('albums.id')->all());
+        $ids = LibraryCache::remember('discover:album-ids:'.md5(implode(',', $hidden)).':'.now()->toDateString().':'.Cache::get(DiscoverFilter::VERSION, 0), fn () => DiscoverFilter::albums(LibrarySources::albums(Album::query()->whereHas('tracks'), $hidden))->pluck('albums.id')->all());
         // A seed makes the pick repeatable (Collection::shuffle takes none); without one it is a fresh pick.
         $randomizer = $seed === null ? new Randomizer : new Randomizer(new Mt19937($seed));
         $picked = array_slice($randomizer->shuffleArray($ids), 0, $limit);

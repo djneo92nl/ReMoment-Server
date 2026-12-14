@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Library\AlbumPage;
 use App\Domain\Library\AlbumSound;
+use App\Domain\Library\DiscoverFilter;
 use App\Domain\Library\LeadingSource;
 use App\Domain\Library\LibraryOverview;
 use App\Domain\Library\LibraryPlayback;
@@ -130,6 +131,14 @@ class AlbumController extends Controller
     public function favorite(Request $request, Album $album)
     {
         $album->toggleFavorite();
+
+        return back();
+    }
+
+    /** Hides the album from the Discover shelves, or shows it there again (household-wide, like a favorite; the album stays in the library). */
+    public function discoverHidden(Album $album)
+    {
+        DiscoverFilter::setHidden($album, $album->discover_hidden_at === null);
 
         return back();
     }

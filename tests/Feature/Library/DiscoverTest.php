@@ -454,4 +454,70 @@ class DiscoverTest extends TestCase
             $this->assertArrayHasKey($key, Discover::titles());
         }
     }
+
+    private function randomIds(): array
+    {
+        return collect($this->getJson('/api/library/discover?sections=random_albums&limit=60')->json('data.0.items'))->pluck('name')->all();
+    }
+
+    public function test_christmas_albums_are_only_suggested_in_season(): void
+    {
+        $this->album('Summer Songs');
+        $this->album('A Very Merry Christmas');
+        $this->album('Winter Sounds');
+        $carols = $this->album('Carols');
+        $genre = \App\Models\Media\Genre::create(['name' => 'Christmas', 'slug' => 'christmas', 'name_key' => 'christmas']);
+        $carols->genreRelation()->attach($genre->id);
+
+        Carbon::setTestNow('2026-07-01 12:00:00');
+        $out = $this->randomIds();
+        $this->assertEqualsCanonicalizing(['Summer Songs', 'Winter Sounds'], $out);
+
+        Carbon::setTestNow('2026-12-20 12:00:00');
+        $this->assertCount(4, $this->randomIds());
+
+        // the season wraps over the new year
+        Carbon::setTestNow('2027-01-05 12:00:00');
+        $this->assertCount(4, $this->randomIds());
+        Carbon::setTestNow('2027-01-07 12:00:00');
+        $this->assertCount(2, $this->randomIds());
+    }
+
+    public function test_seasons_can_be_switched_off(): void
+    {
+        $this->album('A Very Merry Christmas');
+        config(['discover.seasonal' => []]);
+        Carbon::setTestNow('2026-07-01 12:00:00');
+
+        $this->assertSame(['A Very Merry Christmas'], $this->randomIds());
+    }
+
+    public function test_an_album_hidden_by_hand_leaves_every_shelf_and_comes_back(): void
+    {
+        $keep = $this->album('Keep', favorite: true);
+        $hide = $this->album('Hide Me', favorite: true);
+        Carbon::setTestNow('2026-07-01 12:00:00');
+
+        $shelf = fn () => collect($this->getJson('/api/library/discover?sections=forgotten_favorites&limit=10')->json('data.0.items'))->pluck('name')->all();
+        $this->assertEqualsCanonicalizing(['Keep', 'Hide Me'], $shelf());
+        $this->assertContains('Hide Me', $this->randomIds());
+
+        $this->post(route('albums.discover-hidden', $hide))->assertRedirect();
+        $this->assertNotNull($hide->fresh()->discover_hidden_at);
+        $this->assertSame(['Keep'], $shelf());
+        $this->assertNotContains('Hide Me', $this->randomIds());
+
+        $this->post(route('albums.discover-hidden', $hide))->assertRedirect();
+        $this->assertNull($hide->fresh()->discover_hidden_at);
+        $this->assertContains('Hide Me', $this->randomIds());
+    }
+
+    public function test_the_hub_can_hide_an_album(): void
+    {
+        $album = $this->album('Hide Me');
+        Carbon::setTestNow('2026-07-01 12:00:00');
+
+        \Livewire\Livewire::test(\App\Livewire\DiscoverHub::class)->call('hideAlbum', $album->id)->assertSee('hidden from Discover');
+        $this->assertNotNull($album->fresh()->discover_hidden_at);
+    }
 }

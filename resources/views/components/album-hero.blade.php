@@ -21,6 +21,14 @@
 <div class="tint-hero relative overflow-hidden rounded-3xl" style="{{ \App\Domain\Artwork\ArtworkTint::style($album->colors) }}">
     <div class="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-6">
         <x-back-button :href="route('artists.show', $album->artist)" title="{{ $album->artist->name }}" aria-label="Back to {{ $album->artist->name }}" />
+        <div class="flex items-center gap-1">
+        <form method="POST" action="{{ route('albums.discover-hidden', $album) }}">
+            @csrf
+            <button type="submit" title="{{ $album->discover_hidden_at ? 'Show on Discover again' : 'Hide from Discover' }}" aria-label="{{ $album->discover_hidden_at ? 'Show on Discover again' : 'Hide from Discover' }}" data-test="discover-hidden"
+                    class="flex h-9 w-9 items-center justify-center rounded-xl text-lg transition-colors {{ $album->discover_hidden_at ? 'text-amber-500 hover:text-amber-600' : 'opacity-60 hover:opacity-100' }}">
+                <i class="fa-solid {{ $album->discover_hidden_at ? 'fa-eye-slash' : 'fa-eye' }}"></i>
+            </button>
+        </form>
         <form method="POST" action="{{ route('albums.favorite', $album) }}">
             @csrf
             <button type="submit" title="{{ $album->favorited_at ? 'Remove from favorites' : 'Add to favorites' }}" aria-label="{{ $album->favorited_at ? 'Remove from favorites' : 'Add to favorites' }}"
@@ -28,6 +36,7 @@
                 <i class="{{ $album->favorited_at ? 'fa-solid' : 'fa-regular' }} fa-heart"></i>
             </button>
         </form>
+        </div>
     </div>
 
     <div class="flex flex-col items-center gap-6 px-5 pb-6 pt-3 text-center sm:px-8 md:flex-row md:items-end md:gap-8 md:text-left">

@@ -64,6 +64,20 @@ return [
         'min_tracks' => 5,
     ],
 
+    /*
+    | Seasonal albums are not suggested out of season. An album counts when its name contains one of `terms` (any case) or it has one
+    | of `genres`; `from` and `to` are "MM-DD" and may wrap over the new year. Empty the list to suggest everything all year. An
+    | album can also be hidden by hand (the Discover page, the album page).
+    */
+    'seasonal' => [
+        'christmas' => [
+            'from' => '11-20',
+            'to' => '01-06',
+            'terms' => ['christmas', 'xmas', 'x-mas', 'kerst', 'weihnacht', 'noël', 'navidad', 'natale'],
+            'genres' => ['Christmas', 'Holiday', 'Christmas Music'],
+        ],
+    ],
+
     /* An artist tour (docs/api/artist-tour.md): how many tracks it has at most. */
     'tour_length' => 15,
 

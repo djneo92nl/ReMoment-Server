@@ -132,6 +132,7 @@ Route::get('/albums/{album}', [AlbumController::class, 'show'])->name('albums.sh
 Route::post('/devices/{device}/queue', [QueueController::class, 'store'])->name('devices.queue.add');
 Route::post('/albums/{album}/play/{device}', [AlbumController::class, 'play'])->name('albums.play');
 Route::post('/albums/{album}/favorite', [AlbumController::class, 'favorite'])->name('albums.favorite');
+Route::post('/albums/{album}/discover-hidden', [AlbumController::class, 'discoverHidden'])->name('albums.discover-hidden');
 Route::post('/tracks/{track}/favorite', [AlbumController::class, 'favoriteTrack'])->name('tracks.favorite');
 Route::post('/tracks/{track}/play/{device}', [DeviceController::class, 'playTrack'])->name('tracks.play');
 Route::post('/spotify/tracks/{spotifyTrackId}/play/{device}', [DeviceController::class, 'playSpotifyTrack'])->where('spotifyTrackId', '[A-Za-z0-9]+')->name('spotify.tracks.play');

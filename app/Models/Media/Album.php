@@ -39,6 +39,7 @@ class Album extends Model
         'colors' => 'array',
         'released_at' => 'date',
         'favorited_at' => 'datetime',
+        'discover_hidden_at' => 'datetime',
     ];
 
     /** Keeps `name_key` (the identity used to find this album again across sources) in step with `name`. */

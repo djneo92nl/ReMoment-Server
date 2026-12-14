@@ -4,8 +4,10 @@ namespace App\Livewire;
 
 use App\Domain\Library\DailyMix;
 use App\Domain\Library\Discover;
+use App\Domain\Library\DiscoverFilter;
 use App\Domain\Library\LeadingSource;
 use App\Domain\Library\LibraryPlayback;
+use App\Models\Media\Album;
 use App\Models\Media\Track;
 use App\Support\SelectedDevice;
 use Livewire\Component;
@@ -34,6 +36,15 @@ class DiscoverHub extends Component
     public function anotherPick(): void
     {
         $this->seed = random_int(1, 1_000_000);
+    }
+
+    /** Takes an album off the Discover shelves (it can be shown again on its album page). */
+    public function hideAlbum(int $albumId): void
+    {
+        if ($album = Album::find($albumId)) {
+            DiscoverFilter::setHidden($album, true);
+            $this->notice = '"'.$album->name.'" is hidden from Discover. Show it again on its album page.';
+        }
     }
 
     /** Plays a library track on the player pinned in this browser. */

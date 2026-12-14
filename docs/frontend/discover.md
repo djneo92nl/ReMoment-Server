@@ -24,6 +24,12 @@ In order: the rediscover shelves (*Forgotten favorites*, *You used to play these
 
 Shelves use `<x-shelf subtitle>` and `<x-media-card note>`, two optional props added for this page ([components.md](components.md)). No new element otherwise (DESIGN.md §7).
 
+## Hiding albums
+
+- **By hand**: every album card on the hub has an eye-slash button (on hover, always on touch) that calls `DiscoverHub::hideAlbum`; the album page has the same eye toggle next to the heart (`POST /albums/{album}/discover-hidden`, which also shows it again). Stored household-wide as `albums.discover_hidden_at`, like a favorite; the album stays in the library, search and on its own pages. Only the web UI has this for now, no REST endpoint.
+- **Automatically**: `discover.seasonal` in `config/discover.php`. An album whose name contains a term (christmas, xmas, kerst, weihnacht …) or that has a genre (Christmas, Holiday) is left out of Discover except from 20 Nov to 6 Jan (`from`/`to` are MM-DD and may wrap the new year). Empty the list to turn it off; add a season (Halloween …) by adding an entry.
+- `Domain\Library\DiscoverFilter` applies both to the rediscover shelves, the daily mix and *Picked for you*; the tracks of a hidden album are left out of the track shelves of those too. *Mixes well* and *Because you played* (shared with the track page) do not filter yet.
+
 ## Shelves without play history, the daily mix and similar tracks
 
 - **Buried treasure, Deep cuts, Released on this day** are `Rediscover` shelves like the others, but they need no history, so a new or imported library is not empty. Picks are a seeded shuffle of the date (`Rediscover::dailyShuffle`): the same all day, new tomorrow. Details and thresholds: [the API doc](../api/discover.md), `config/discover.php`.
