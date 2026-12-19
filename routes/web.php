@@ -65,6 +65,15 @@ Route::prefix('upnp')->withoutMiddleware([
 });
 
 // The same with a file extension (/stream/12.flac): renderers such as TVs decide the format from it.
+// A device on this network playing a track of another server of the cloud account: signed by this server, passed through the agent.
+Route::match(['GET', 'HEAD'], '/cloud-stream/{peer}/{remote}', \App\Http\Controllers\CloudStreamController::class)->whereNumber(['peer', 'remote'])->name('cloud.stream')->middleware('signed')->withoutMiddleware([
+    \Illuminate\Cookie\Middleware\EncryptCookies::class,
+    \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+    \App\Http\Middleware\RedirectToSetupWizard::class,
+]);
 Route::get('/stream/{track}.{extension}', [StreamController::class, 'show'])->where(['track' => '[0-9]+', 'extension' => '[A-Za-z0-9]+'])->name('stream.file')->withoutMiddleware([
     \Illuminate\Cookie\Middleware\EncryptCookies::class,
     \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
@@ -214,6 +223,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/settings/peers/{peer}', [\App\Http\Controllers\PeerSettingsController::class, 'destroy'])->name('settings.peers.destroy');
     Route::get('/settings/cloud', [\App\Http\Controllers\CloudSettingsController::class, 'index'])->name('settings.cloud');
     Route::post('/settings/cloud/pair', [\App\Http\Controllers\CloudSettingsController::class, 'pair'])->name('settings.cloud.pair');
+    Route::get('/settings/cloud/{peer}/browse', [\App\Http\Controllers\CloudBrowseController::class, 'index'])->whereNumber('peer')->name('settings.cloud.browse');
+    Route::post('/settings/cloud/{peer}/play', [\App\Http\Controllers\CloudBrowseController::class, 'play'])->whereNumber('peer')->name('settings.cloud.play');
+    Route::post('/settings/cloud/{peer}/import', [\App\Http\Controllers\CloudBrowseController::class, 'import'])->whereNumber('peer')->name('settings.cloud.import');
     Route::post('/settings/cloud/unpair', [\App\Http\Controllers\CloudSettingsController::class, 'unpair'])->name('settings.cloud.unpair');
     Route::get('/settings/owners', [\App\Http\Controllers\OwnerSettingsController::class, 'index'])->name('settings.owners');
     Route::post('/settings/owners', [\App\Http\Controllers\OwnerSettingsController::class, 'store'])->name('settings.owners.store');

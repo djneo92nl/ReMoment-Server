@@ -13,6 +13,9 @@ class ImportItem extends Model
 
     public const KIND_REMOMENT = 'remoment';
 
+    /** A track picked from another server of the same cloud account: the file is fetched through the agent's local door. */
+    public const KIND_CLOUD = 'cloud';
+
     public const QUEUED = 'queued';
 
     public const RUNNING = 'running';

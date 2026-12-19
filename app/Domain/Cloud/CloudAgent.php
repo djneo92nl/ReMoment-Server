@@ -79,6 +79,48 @@ class CloudAgent
         return $res->ok() ? array_values(array_filter((array) $res->json(), 'is_array')) : [];
     }
 
+    /**
+     * A read-only JSON answer of another server of the account (`/peer/{id}/{path}`), null when it does not answer.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function peerJson(int|string $peer, string $path, array $query = []): ?array
+    {
+        try {
+            $res = $this->http()->get('/peer/'.$peer.'/'.ltrim($path, '/'), $query);
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        return $res->ok() && is_array($res->json()) ? $res->json() : null;
+    }
+
+    /** Where this server reads another server's audio from (the agent's local door); never hand it to a device. */
+    public function peerStreamUrl(int|string $peer, int|string $track): string
+    {
+        return rtrim((string) config('cloud.agent_url'), '/').'/peer/'.(int) $peer.'/stream/'.(int) $track;
+    }
+
+    /** The file extension of a remote track, from the type its stream answers with (the browse lists do not carry it). */
+    public function peerExtension(int|string $peer, int|string $track): ?string
+    {
+        try {
+            $res = Http::timeout(15)->withHeaders(['Range' => 'bytes=0-0'])->get($this->peerStreamUrl($peer, $track));
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        $type = strtolower(trim(explode(';', (string) $res->header('Content-Type'))[0]));
+
+        return $res->successful() ? (self::EXTENSIONS[$type] ?? null) : null;
+    }
+
+    private const EXTENSIONS = [
+        'audio/flac' => 'flac', 'audio/x-flac' => 'flac', 'audio/mpeg' => 'mp3', 'audio/mp3' => 'mp3',
+        'audio/mp4' => 'm4a', 'audio/x-m4a' => 'm4a', 'audio/aac' => 'aac', 'audio/ogg' => 'ogg', 'audio/opus' => 'opus',
+        'audio/wav' => 'wav', 'audio/x-wav' => 'wav', 'audio/wave' => 'wav',
+    ];
+
     private function control(string $path, array $body): void
     {
         try {

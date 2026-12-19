@@ -43,6 +43,23 @@ One cloud account can own several servers (home, office). The agent also opens `
 `/peer/{id}/...`) so this server's own code can read the account's other servers through the cloud, never another
 account's.
 
+### Other servers of the account: browse, play here, copy what you pick
+
+Settings > ReMoment Cloud lists the account's other online servers, each with **Browse**
+(`CloudBrowseController`, `/settings/cloud/{peer}/browse`): search or page the other server's library (read API,
+`scope=local`, through the agent's `/peer/{id}/...`) and open an album.
+
+- **Play here:** a device on *this* server's network cannot reach the other server, so this server hands the device a
+  signed URL on itself, `/cloud-stream/{peer}/{remote}` (`CloudStreamController`, `signed`, 6 hours, no login, like
+  `/stream/{track}`), and passes the bytes through from the agent's `/peer/{id}/stream/{track}`, `Range` included. Nothing
+  is stored; the device driver gets it through `playStreamUrl` (so any device with that interface: UPnP, Sonos, B&O,
+  ReMoment players). The route parameter is `{remote}`, not `{track}`: `{track}` is bound to the local Track model.
+- **Copy what you pick:** tick tracks, "Copy the ticked tracks to this server" (`CloudImport`) queues one `ImportItem`
+  (kind `cloud`) per track and the usual `AcquireFile` job downloads it from the agent's door into the library. The file
+  type comes from the stream's `Content-Type` (a track whose type is not a known audio type is skipped, not guessed); this
+  server reads the tags and analyses the file itself. No admin route of the other server is used (the cloud does not allow
+  them), so unlike the peer import (Settings > Other servers) the other server's analysis is not copied.
+
 ## Status
 
 Compose files parse and the image builds; a full `compose up` on real hardware has not been done.

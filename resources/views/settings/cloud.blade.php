@@ -65,7 +65,10 @@
                     <div class="px-8 py-5 text-sm text-gray-500">None of your other servers is online right now.</div>
                 @endif
                 @foreach($others as $other)
-                    <div class="px-8 py-4 border-b border-gray-50 dark:border-stone-800/50 last:border-0 text-sm text-gray-900 dark:text-gray-100">{{ $other['name'] ?? 'Server' }}</div>
+                    <div class="px-8 py-4 border-b border-gray-50 dark:border-stone-800/50 last:border-0 flex items-center gap-3">
+                        <div class="flex-1 min-w-0 text-sm text-gray-900 dark:text-gray-100 truncate">{{ $other['name'] ?? 'Server' }}</div>
+                        <a href="{{ route('settings.cloud.browse', $other['id']) }}" class="text-sm font-medium text-blue-600 hover:text-blue-700">Browse</a>
+                    </div>
                 @endforeach
             </x-card>
         @endif
