@@ -34,6 +34,7 @@ class CloudBrowseTest extends TestCase
             self::AGENT.'/peers' => Http::response([['id' => 7, 'name' => 'Living room']]),
             self::AGENT.'/peer/7/api/library/albums/12*' => Http::response(['id' => 12, 'name' => 'Absolution', 'artist' => ['id' => 1, 'name' => 'Muse'], 'year' => 2003, 'tracks' => [['id' => 34, 'name' => 'Intro', 'duration' => 213], ['id' => 35, 'name' => 'Apocalypse Please', 'duration' => 252]]]),
             self::AGENT.'/peer/7/api/library/albums*' => Http::response(['data' => [['id' => 12, 'name' => 'Absolution', 'artist_name' => 'Muse', 'year' => 2003]], 'next_cursor' => null]),
+            self::AGENT.'/peer/7/api/library/favorites*' => Http::response(['tracks' => [['id' => 34, 'name' => 'Intro', 'artist_name' => 'Muse'], ['id' => 99, 'name' => 'Unknown', 'artist_name' => 'Nobody']]]),
             self::AGENT.'/peer/7/stream/*' => Http::response('x', 206, ['Content-Type' => 'audio/flac']),
         ]);
     }
@@ -133,5 +134,27 @@ class CloudBrowseTest extends TestCase
         $this->assertSame(0, $result['queued']);
         $this->assertSame(['no_file' => 1], $result['skipped']);
         Bus::assertNothingDispatched();
+    }
+
+    public function test_mirroring_is_a_setting_and_only_queues_what_this_library_lacks(): void
+    {
+        $this->online();
+        Bus::fake();
+
+        $this->post('/settings/cloud/7/mirror', ['on' => 1])->assertRedirect();
+        $this->assertSame([7], \App\Domain\Cloud\CloudMirror::peers());
+        $this->get('/settings/cloud/7/browse')->assertSee('Turn off');
+
+        $artist = \App\Models\Media\Artist::create(['name' => 'Muse']);
+        \App\Models\Media\Track::create(['name' => 'Intro', 'artist_id' => $artist->id]);
+
+        $this->artisan('cloud:mirror')->assertSuccessful();
+
+        $this->assertNotNull(\App\Models\Media\Track::where('name', 'Intro')->first()->favorited_at);
+        Bus::assertDispatchedTimes(AcquireFile::class, 1);
+        $this->assertSame('35', ImportItem::sole()->source_key);
+
+        $this->post('/settings/cloud/7/mirror', ['on' => 0]);
+        $this->assertSame([], \App\Domain\Cloud\CloudMirror::peers());
     }
 }

@@ -36,6 +36,7 @@ class CloudBrowseController extends Controller
             'albums' => $albums,
             'tracks' => $found['tracks'] ?? [],
             'devices' => $this->devices(),
+            'mirror' => \App\Domain\Cloud\CloudMirror::enabled($peer),
         ]);
     }
 
@@ -59,6 +60,13 @@ class CloudBrowseController extends Controller
         }
 
         return back()->with('success', "Playing \"{$data['title']}\" on {$device->device_name}.");
+    }
+
+    public function mirror(Request $request, int $peer)
+    {
+        \App\Domain\Cloud\CloudMirror::set($peer, $request->boolean('on'));
+
+        return back()->with('success', $request->boolean('on') ? 'New music from this server is copied here every hour.' : 'Automatic copying is off.');
     }
 
     public function import(Request $request, CloudImport $import, int $peer)

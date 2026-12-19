@@ -225,6 +225,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/cloud/pair', [\App\Http\Controllers\CloudSettingsController::class, 'pair'])->name('settings.cloud.pair');
     Route::get('/settings/cloud/{peer}/browse', [\App\Http\Controllers\CloudBrowseController::class, 'index'])->whereNumber('peer')->name('settings.cloud.browse');
     Route::post('/settings/cloud/{peer}/play', [\App\Http\Controllers\CloudBrowseController::class, 'play'])->whereNumber('peer')->name('settings.cloud.play');
+    Route::post('/settings/cloud/{peer}/mirror', [\App\Http\Controllers\CloudBrowseController::class, 'mirror'])->whereNumber('peer')->name('settings.cloud.mirror');
     Route::post('/settings/cloud/{peer}/import', [\App\Http\Controllers\CloudBrowseController::class, 'import'])->whereNumber('peer')->name('settings.cloud.import');
     Route::post('/settings/cloud/unpair', [\App\Http\Controllers\CloudSettingsController::class, 'unpair'])->name('settings.cloud.unpair');
     Route::get('/settings/owners', [\App\Http\Controllers\OwnerSettingsController::class, 'index'])->name('settings.owners');

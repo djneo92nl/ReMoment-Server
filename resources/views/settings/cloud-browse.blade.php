@@ -11,6 +11,18 @@
             <x-alert type="error">{{ $errors->first() }}</x-alert>
         @endif
 
+        <x-card class="p-5 sm:p-6" data-test="cloud-mirror">
+            <form method="POST" action="{{ route('settings.cloud.mirror', $peer['id']) }}" class="flex flex-wrap items-center gap-3">
+                @csrf
+                <input type="hidden" name="on" value="{{ $mirror ? 0 : 1 }}">
+                <div class="flex-1 min-w-[16rem] text-sm text-gray-700 dark:text-gray-300">
+                    Copy new music from this server automatically (every hour, newest albums first, what you already have is skipped).
+                    <span class="font-medium">{{ $mirror ? 'On' : 'Off' }}</span>
+                </div>
+                <x-primary-button size="md" type="submit">{{ $mirror ? 'Turn off' : 'Turn on' }}</x-primary-button>
+            </form>
+        </x-card>
+
         <x-card class="p-5 sm:p-6">
             <form method="GET" action="{{ route('settings.cloud.browse', $peer['id']) }}" class="flex flex-wrap items-end gap-3">
                 <div class="flex-1 min-w-[16rem]">

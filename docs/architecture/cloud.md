@@ -60,6 +60,15 @@ Settings > ReMoment Cloud lists the account's other online servers, each with **
   server reads the tags and analyses the file itself. No admin route of the other server is used (the cloud does not allow
   them), so unlike the peer import (Settings > Other servers) the other server's analysis is not copied.
 
+### Automatic copy (a pull)
+
+On a server's Browse page, "Copy new music from this server automatically" adds it to the setting `cloud_mirror_peers`.
+`cloud:mirror` (hourly, only when something is switched on and the server is online) takes the newest albums, queues the
+tracks this library does not have (same artist and title, case-insensitive) through `CloudImport`, at most 50 per run.
+Nothing is uploaded to this server; it pulls through the agent. The same run copies the other server's favourite
+tracks as favourites here (for tracks this library has; it only adds marks, an unfavourite is never carried over). Both
+servers switch it on to sync both ways.
+
 ## Planned: servers that share the work (not built)
 
 Requested by the owner; each part is an opt-in setting, off by default.
@@ -70,8 +79,7 @@ Requested by the owner; each part is an opt-in setting, off by default.
   The result must come back through something the cloud allows; today it allows no write but the favourite mark, so this
   needs a deliberate, separately approved new write (a narrow "analysis result" call, not a general one) or a pull
   model where the small server asks the strong one for results by track hash.
-- **Automatic copy to other servers.** A setting per other server: new files here are copied there as they arrive (the
-  same `ImportItem` path, run from the receiving side as a pull, so no upload endpoint is opened).
+- **Automatic copy** is built as a pull (above): the receiving server switches it on.
 
 ## Status
 

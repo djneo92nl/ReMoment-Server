@@ -25,6 +25,7 @@ if (config('devices.auto_discover')) {
 Schedule::command('artwork:backfill')->daily()->when(fn () => Profile::allows('library'));
 Schedule::command('artwork:measure-covers')->daily()->when(fn () => Profile::allows('library'));
 Schedule::command('artwork:prerender')->daily()->when(fn () => Profile::allows('library'));
+Schedule::command('cloud:mirror')->hourly()->withoutOverlapping(120)->when(fn () => Profile::allows('library') && \App\Domain\Cloud\CloudMirror::peers() !== []);
 Schedule::command('library:enrich')->daily()->when(fn () => Profile::allows('enrichment'));
 Schedule::command('library:lyrics-analysis')->dailyAt('03:20')->when(fn () => Profile::allows('enrichment'));
 Schedule::command('concerts:sync')->dailyAt('03:10')->when(fn () => Profile::allows('enrichment') && \App\Domain\Concerts\ConcertSettings::enabled());
