@@ -63,6 +63,31 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ServerInfo" }
 
+  /cloud:
+    get:
+      tags: [Info]
+      summary: ReMoment Cloud state (connected to an account, which other servers are online)
+      operationId: getCloud
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available, paired, connected, servers]
+                properties:
+                  available: { type: boolean, description: "The cloud agent answers" }
+                  paired: { type: boolean }
+                  connected: { type: boolean }
+                  servers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+
   /devices:
     get:
       tags: [Devices]
