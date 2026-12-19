@@ -148,6 +148,7 @@ class PlayerDriver implements LibraryPlaybackInterface, MediaControlsInterface, 
             'duration' => null,
             'images' => $art ? [$art] : [],
             'lite' => null,
+            'station_id' => $stationId, // radio station: the player can ask GET /api/radio/{id}/now for what it plays
         ]]);
     }
 
