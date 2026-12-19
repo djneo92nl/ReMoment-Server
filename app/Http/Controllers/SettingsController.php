@@ -42,8 +42,9 @@ class SettingsController extends Controller
             }
         }
         $libraryIssueCount = array_sum(LibraryReports::counts());
+        $cloudSummary = \App\Domain\Profile\Profile::allows('library') ? \App\Domain\Cloud\CloudAgent::summary() : '';
 
-        return view('settings.index', compact('healthProblems', 'libraryIssueCount',
+        return view('settings.index', compact('healthProblems', 'libraryIssueCount', 'cloudSummary',
             'appTokenCount', 'deviceCount', 'spotifyConnected', 'lastfmConnected',
             'dlnaServerCount', 'storageLocationCount', 'clientCount', 'pendingClientCount',
         ));

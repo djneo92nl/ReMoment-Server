@@ -65,8 +65,10 @@ services:
 
     # ReMoment Cloud (opt-in, compose profile `cloud`; docs/architecture/cloud.md): listen to this library from anywhere through
     # your own cloud account. The agent dials OUT to the cloud, so no port is opened; it shares only the read-only library, artwork
-    # and streaming of this server. First run: make a pairing code in the cloud, then
-    #   docker compose run --rm cloud-agent -pair CODE
+    # and streaming of this server. First run: make a pairing code in the cloud, start this service
+    #   docker compose --profile cloud up -d cloud-agent
+    # and enter the code under Settings > ReMoment Cloud (the agent starts unpaired and waits). Without the web UI:
+    #   docker compose run --rm --no-deps cloud-agent -pair CODE
     # The token is kept in the `remoment-cloud-agent` volume. Host network, like the app: the server is reached on 127.0.0.1.
     cloud-agent:
         profiles: [cloud]

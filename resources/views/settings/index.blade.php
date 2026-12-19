@@ -69,6 +69,12 @@
                 {{ $dlnaServerCount }} {{ $dlnaServerCount === 1 ? 'server' : 'servers' }}
             </x-settings-row>
             @endif
+            @if(\App\Domain\Profile\Profile::allows('library'))
+            <x-settings-row href="{{ route('settings.cloud') }}" icon="fa-solid fa-cloud"
+                             label="ReMoment Cloud">
+                {{ $cloudSummary }}
+            </x-settings-row>
+            @endif
             @if(\App\Domain\Profile\Profile::allows('file_storage'))
             <x-settings-row href="{{ route('settings.peers') }}" icon="fa-solid fa-network-wired"
                              label="Other ReMoment servers">

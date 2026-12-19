@@ -212,6 +212,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/peers', [\App\Http\Controllers\PeerSettingsController::class, 'store'])->name('settings.peers.store');
     Route::post('/settings/peers/{peer}/refresh', [\App\Http\Controllers\PeerSettingsController::class, 'refresh'])->name('settings.peers.refresh');
     Route::delete('/settings/peers/{peer}', [\App\Http\Controllers\PeerSettingsController::class, 'destroy'])->name('settings.peers.destroy');
+    Route::get('/settings/cloud', [\App\Http\Controllers\CloudSettingsController::class, 'index'])->name('settings.cloud');
+    Route::post('/settings/cloud/pair', [\App\Http\Controllers\CloudSettingsController::class, 'pair'])->name('settings.cloud.pair');
+    Route::post('/settings/cloud/unpair', [\App\Http\Controllers\CloudSettingsController::class, 'unpair'])->name('settings.cloud.unpair');
     Route::get('/settings/owners', [\App\Http\Controllers\OwnerSettingsController::class, 'index'])->name('settings.owners');
     Route::post('/settings/owners', [\App\Http\Controllers\OwnerSettingsController::class, 'store'])->name('settings.owners.store');
     Route::put('/settings/owners/{owner}', [\App\Http\Controllers\OwnerSettingsController::class, 'update'])->name('settings.owners.update');

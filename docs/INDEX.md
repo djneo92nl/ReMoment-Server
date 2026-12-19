@@ -67,6 +67,7 @@ docs/
     openapi.yaml            OpenAPI 3 contract for native clients (info, devices, playback, radio, multiroom, library, clients); update it when an endpoint's shape changes
     device-settings.md      Sound adjustment (bass/treble/loudness), Bluetooth pairing, device name: endpoints, shapes, per-platform support
   architecture/
+    cloud.md                ReMoment Cloud from this server's side: the outbound agent, what the cloud can reach (read-only plus the favourite mark), Settings > ReMoment Cloud and the agent's local door (`/status`, `/pair`, `/unpair`, `/peers`)
     profiles.md             Profiles (workstream 1a): Control / Standard / Full, `PROFILE`, the gate table in config/profile.php, how scheduler, workers, routes, nav and containers are gated, SQLite for Control and its conditions, `profile:stress-sqlite`, `profile:upgrade`, what is unverified
     client-devices.md       DB schema, model, controller, admin UI internals
     line-in.md              Line-in as a stream source (18.2, N3): a node's ffmpeg pushes MP3 to Icecast `linein-{node}.mp3`, `GET /api/line-ins`, `POST /api/devices/{id}/line-in`, idle stop, 2 to 5 s latency, unverified on hardware
