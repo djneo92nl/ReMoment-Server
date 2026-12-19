@@ -60,6 +60,19 @@ Settings > ReMoment Cloud lists the account's other online servers, each with **
   server reads the tags and analyses the file itself. No admin route of the other server is used (the cloud does not allow
   them), so unlike the peer import (Settings > Other servers) the other server's analysis is not copied.
 
+## Planned: servers that share the work (not built)
+
+Requested by the owner; each part is an opt-in setting, off by default.
+
+- **Analysis on another server.** A small server that only holds the library (a Pi, the `library` profile) hands the audio
+  analysis to a stronger server of the same account (the `large`/analytics profile): the strong server fetches the file
+  through its agent (`/peer/{id}/stream/{track}`, read-only, like the copy above), analyses it and sends the result back.
+  The result must come back through something the cloud allows; today it allows no write but the favourite mark, so this
+  needs a deliberate, separately approved new write (a narrow "analysis result" call, not a general one) or a pull
+  model where the small server asks the strong one for results by track hash.
+- **Automatic copy to other servers.** A setting per other server: new files here are copied there as they arrive (the
+  same `ImportItem` path, run from the receiving side as a pull, so no upload endpoint is opened).
+
 ## Status
 
 Compose files parse and the image builds; a full `compose up` on real hardware has not been done.
