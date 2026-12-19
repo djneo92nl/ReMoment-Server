@@ -31,6 +31,19 @@ use App\Http\Controllers\Api\TrackStemsController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/info', InfoController::class);
+
+// Cloud state for clients (docs/api/cloud.md): is this server connected to a ReMoment Cloud account, and which other servers does it have.
+Route::get('/cloud', function () {
+    $agent = new \App\Domain\Cloud\CloudAgent;
+    $status = config('cloud.agent_url') ? $agent->status(2) : null;
+
+    return response()->json([
+        'available' => $status !== null,
+        'paired' => $status['paired'] ?? false,
+        'connected' => $status['connected'] ?? false,
+        'servers' => ($status['connected'] ?? false) ? array_map(fn ($p) => ['id' => $p['id'], 'name' => $p['name']], $agent->peers()) : [],
+    ]);
+});
 Route::get('/alerts', [AlertController::class, 'index']);
 // Library owners (docs/api/owners.md): who a request is, the PIN login of an app. Open; managing them is admin only (below).
 Route::get('/owners', [\App\Http\Controllers\Api\OwnerController::class, 'index']);

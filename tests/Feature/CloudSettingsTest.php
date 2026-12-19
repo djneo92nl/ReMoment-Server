@@ -93,4 +93,17 @@ class CloudSettingsTest extends TestCase
 
         $this->get('/settings/cloud')->assertRedirect('/not-in-profile/library');
     }
+
+    public function test_the_api_tells_clients_the_cloud_state_and_other_servers(): void
+    {
+        Http::fake([
+            self::AGENT.'/status' => Http::response(['paired' => true, 'connected' => true]),
+            self::AGENT.'/peers' => Http::response([['id' => 7, 'name' => 'Living room']]),
+        ]);
+
+        $this->getJson('/api/cloud')->assertOk()->assertExactJson(['available' => true, 'paired' => true, 'connected' => true, 'servers' => [['id' => 7, 'name' => 'Living room']]]);
+
+        Http::fake([self::AGENT.'/*' => fn () => throw new \Illuminate\Http\Client\ConnectionException('refused')]);
+        $this->getJson('/api/cloud')->assertOk()->assertJson(['available' => false, 'connected' => false, 'servers' => []]);
+    }
 }
