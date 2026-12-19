@@ -6,6 +6,8 @@ use App\Domain\Artwork\LibraryItemArtwork;
 use App\Domain\Device\Cache\Volume;
 use App\Domain\Device\QueueItem;
 use App\Domain\Device\RepeatMode;
+use App\Domain\Radio\Relay\RadioRelay;
+use App\Domain\Radio\Relay\RelayDecision;
 use App\Domain\Radio\StreamTitles;
 use App\Domain\Storage\Proxies;
 use App\Domain\Storage\StreamUrl;
@@ -85,11 +87,28 @@ class PlayerDriver implements LibraryPlaybackInterface, MediaControlsInterface, 
     /** The browser plays the stream itself; the station and, from the ICY title, the song are the now playing (see PlayerController). */
     public function playRadioStation(RadioStation $station): void
     {
-        $url = $station->streamUrl() ?? throw new \App\Integrations\Common\UnsupportedOperationException('This station has no stream URL.');
+        $direct = $station->streamUrl() ?? throw new \App\Integrations\Common\UnsupportedOperationException('This station has no stream URL.');
+        $url = $this->radioUrl($station, $direct);
         $cover = LibraryItemArtwork::proxy($station->image_url, 320);
 
         $this->startStream($url, $station->name, $cover, $station->id);
         StreamTitles::touch($station);
+    }
+
+    /** The address the player gets: the relay's when the player's limits need it (HTTPS, playlists, codecs) and the relay has the station live, else the station's own. */
+    private function radioUrl(RadioStation $station, string $direct): string
+    {
+        if (!RelayDecision::needed($this->device, $station)) {
+            return $direct;
+        }
+
+        if (RadioRelay::ensureLive($station)) {
+            return RadioRelay::url($station);
+        }
+
+        Log::warning("Radio relay: {$station->name} did not come up for player {$this->device->id}; sending it direct.");
+
+        return $direct;
     }
 
     public function playStreamUrl(string $url, string $title, ?string $art = null): void

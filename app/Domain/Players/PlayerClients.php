@@ -78,6 +78,7 @@ class PlayerClients
             isset($player['controls']) ? array_values(array_filter((array) $player['controls'], 'is_string')) : null,
             isset($player['formats']) ? array_values(array_filter((array) $player['formats'], 'is_string')) : null,
             is_string($player['profile'] ?? null) ? $player['profile'] : null,
+            is_array($player['limits'] ?? null) ? (array) $player['limits'] : null,
         );
 
         return $device;

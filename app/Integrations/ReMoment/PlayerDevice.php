@@ -7,6 +7,7 @@ use App\Domain\Players\PlayerClients;
 use App\Domain\Players\PlayerHousekeeping;
 use App\Domain\Storage\Proxies;
 use App\Domain\Storage\StreamUrl;
+use App\Integrations\Upnp\StreamProfile;
 use App\Models\Device;
 use App\Models\DeviceMeta;
 use Illuminate\Support\Str;
@@ -103,13 +104,25 @@ class PlayerDevice
      *
      * @param  string[]|null  $capabilities  optional capabilities (null: all)
      * @param  string[]|null  $formats  MIME types (null or empty: the defaults)
+     * @param  array|null  $limits  what the player cannot take as a radio stream (`no_tls`, `no_playlists`, `no_dns`, `deny_codecs`); the radio
+     *                              relay then re-serves those stations (RelayDecision). Null leaves what is stored; `[]` clears it.
      */
-    public static function configure(Device $device, string $kind, ?array $capabilities = null, ?array $formats = null, ?string $profile = null): void
+    public static function configure(Device $device, string $kind, ?array $capabilities = null, ?array $formats = null, ?string $profile = null, ?array $limits = null): void
     {
         self::setMeta($device, 'player_kind', $kind);
         self::setMeta($device, 'player_capabilities', json_encode(array_values(array_intersect($capabilities ?? self::OPTIONAL, self::OPTIONAL))));
         self::setMeta($device, 'player_formats', json_encode($formats ?: self::DEFAULT_FORMATS));
         self::setMeta($device, 'player_profile', Proxies::known($profile) ? $profile : '');
+
+        if ($limits !== null) {
+            $clean = array_filter([
+                'no_tls' => !empty($limits['no_tls']),
+                'no_playlists' => !empty($limits['no_playlists']),
+                'no_dns' => !empty($limits['no_dns']),
+                'deny_codecs' => array_values(array_filter((array) ($limits['deny_codecs'] ?? []), 'is_string')),
+            ]);
+            StreamProfile::setLimits($device, $clean);
+        }
     }
 
     /** @return string[] */
