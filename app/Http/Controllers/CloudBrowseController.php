@@ -40,7 +40,7 @@ class CloudBrowseController extends Controller
         ]);
     }
 
-    public function play(Request $request, int $peer)
+    public function play(Request $request, CloudAgent $agent, int $peer)
     {
         $data = $request->validate([
             'track' => ['required', 'integer', 'min:1'],
@@ -54,7 +54,9 @@ class CloudBrowseController extends Controller
         }
 
         try {
-            $device->driver->playStreamUrl($this->signedStreamUrl($peer, (int) $data['track']), $data['title']);
+            // Now Playing shows where the track really comes from.
+            $from = collect($agent->peers())->firstWhere('id', $peer)['name'] ?? null;
+            $device->driver->playStreamUrl($this->signedStreamUrl($peer, (int) $data['track']), $from ? "{$data['title']} · {$from}" : $data['title']);
         } catch (\Throwable $e) {
             return back()->withErrors(['play' => "{$device->device_name} did not accept it: ".$e->getMessage()]);
         }

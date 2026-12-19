@@ -51,7 +51,7 @@ Settings > ReMoment Cloud lists the account's other online servers, each with **
 
 - **Play here:** a device on *this* server's network cannot reach the other server, so this server hands the device a
   signed URL on itself, `/cloud-stream/{peer}/{remote}` (`CloudStreamController`, `signed`, 6 hours, no login, like
-  `/stream/{track}`), and passes the bytes through from the agent's `/peer/{id}/stream/{track}`, `Range` included. Nothing
+  `/stream/{track}`), and passes the bytes through from the agent's `/peer/{id}/stream/{track}`, `Range` included. The title the device shows is "Title · server name", so Now Playing says where it comes from. Nothing
   is stored; the device driver gets it through `playStreamUrl` (so any device with that interface: UPnP, Sonos, B&O,
   ReMoment players). The route parameter is `{remote}`, not `{track}`: `{track}` is bound to the local Track model.
 - **Copy what you pick:** tick tracks, "Copy the ticked tracks to this server" (`CloudImport`) queues one `ImportItem`

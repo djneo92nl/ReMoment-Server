@@ -67,7 +67,7 @@ class CloudBrowseTest extends TestCase
         $this->post('/settings/cloud/7/play', ['track' => 34, 'title' => 'Intro', 'device' => $device->id])->assertRedirect()->assertSessionHas('success');
 
         [$url, $title] = FakeStreamDriver::$played[0];
-        $this->assertSame('Intro', $title);
+        $this->assertSame('Intro · Living room', $title);
         $this->assertStringStartsWith('http://192.168.1.50/cloud-stream/7/34?', $url);
         $this->assertStringContainsString('signature=', $url);
         $this->assertStringNotContainsString('7790', $url);
