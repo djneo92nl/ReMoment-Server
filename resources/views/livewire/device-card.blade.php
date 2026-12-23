@@ -36,7 +36,7 @@
 @endphp
 
 <div x-data="liveDevice({{ $device->id }})"
-     class="{{ $gradientStyle ? '' : 'bg-white dark:bg-stone-900' }} {{ $dark ? 'np-dark' : '' }} rounded-3xl shadow-lg border border-gray-200/70 dark:border-stone-800/80 overflow-hidden hover:shadow-xl transition-all {{ (!$standalone && $isActive) ? 'md:col-span-2' : '' }}"
+     class="{{ $gradientStyle ? '' : 'bg-white dark:bg-stone-900' }} {{ $dark ? 'np-dark' : '' }} rounded-3xl shadow-lg border border-gray-200/70 dark:border-stone-800/80 overflow-hidden hover:shadow-xl transition-all"
      style="{{ $gradientStyle }}">
 
     {{-- Inside the root on purpose: a Livewire component has one root element, a <style> before it became the root. --}}
@@ -324,9 +324,9 @@
         @endif
 
         {{-- ── Footer ── --}}
-        <div class="mt-5 pt-4 border-t border-gray-100 dark:border-stone-800 flex items-center justify-between text-xs text-gray-400 dark:text-gray-600">
+        <div class="mt-5 pt-4 border-t border-gray-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-gray-400 dark:text-gray-600">
             <span>{{ $device->device_brand_name }} · {{ $device->device_product_type }}</span>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 @if($supportsMultiRoom && $state !== \App\Domain\Device\State::Unreachable)
                     <button x-data @click.stop="$wire.loadMultiRoomData(); $dispatch('open-modal', 'multiroom-{{ $device->id }}')"
                             class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium text-blue-500 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">

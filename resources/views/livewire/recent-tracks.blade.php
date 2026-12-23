@@ -6,7 +6,7 @@
                 <h2 class="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100"><a href="{{ route('history.index') }}" class="inline-flex items-center gap-1.5 hover:underline">{{ $title }}<i class="fa-solid fa-chevron-right text-xs text-gray-400 dark:text-gray-600"></i></a></h2>
             </div>
             @if($notice)<p class="mb-2 text-xs text-amber-600 dark:text-amber-400" role="status">{{ $notice }}</p>@endif
-            <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3" data-test="track-rows">
+            <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4" data-test="track-rows">
                 @foreach(array_slice($rows, 0, $limit) as $row)
                     <div class="group flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-gray-100 dark:hover:bg-stone-900" data-test="{{ $row['kind'] }}-{{ $row['id'] }}">
                         <x-artwork-thumb :src="$row['image']" :colors="$row['colors']" :seed="$row['title']" icon="fa-solid fa-music" size="h-11 w-11" proxy="120" class="shrink-0" />

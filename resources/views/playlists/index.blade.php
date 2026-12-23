@@ -25,7 +25,7 @@
     @elseif($playlists->isEmpty())
         <x-empty-state icon="list-ul" text="No playlists yet. Create one, or open the Streaming side for your Spotify playlists." />
     @else
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-6 gap-4">
             @foreach($playlists as $playlist)
                 <x-card compact :href="route('playlists.show', $playlist)" class="p-5 group">
                     <div class="flex items-center gap-4">

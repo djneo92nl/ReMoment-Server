@@ -65,7 +65,7 @@
                 @if($section['key'] === \App\Domain\Library\DailyMix::KEY)
                     <div class="mb-3"><x-secondary-button size="sm" wire:click="playDailyMix" data-test="play-daily-mix"><i class="fa-solid fa-play text-xs text-gray-400 dark:text-gray-500"></i>Play today's mix</x-secondary-button></div>
                 @endif
-                <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3" data-test="track-rows">
+                <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4" data-test="track-rows">
                     @foreach($section['items'] as $item)
                         <div class="group flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-gray-100 dark:hover:bg-stone-900" data-test="track-{{ $item['id'] }}">
                             <x-artwork-thumb :src="$web($item['artwork'], 'proxy_120')" :colors="$item['artwork']['colors'] ?? null" :seed="$item['name']" icon="fa-solid fa-music" size="h-11 w-11" proxy="120" class="shrink-0" />

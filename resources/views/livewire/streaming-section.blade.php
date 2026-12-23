@@ -9,7 +9,7 @@
             <h2 class="mb-3 text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">{{ $title }} on Spotify</h2>
             @if(!$loaded)<p class="py-3 text-sm text-gray-400 dark:text-gray-600"><i class="fa-brands fa-spotify mr-1.5 text-emerald-500"></i>Loading from Spotify…</p>@endif
             @if($notice)<p class="mb-2 text-xs text-amber-600 dark:text-amber-400" role="status">{{ $notice }}</p>@endif
-            <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3" data-test="track-rows">
+            <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4" data-test="track-rows">
                 @foreach(array_slice($items, 0, $limit) as $track)
                     <div class="group flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-gray-100 dark:hover:bg-stone-900" data-test="track-{{ $track->id }}">
                         <x-artwork-thumb :src="$track->image" :seed="$track->title" icon="fa-solid fa-music" size="h-11 w-11" class="shrink-0" />

@@ -45,25 +45,23 @@
         @if($popular !== [])
             <section>
                 <h2 class="mb-3 text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">Popular</h2>
-                <x-card flush>
-                    <div class="divide-y divide-gray-100 dark:divide-stone-800/70" data-test="popular">
-                        @foreach($popular as $i => $track)
-                            <div class="flex items-center gap-3 px-4 py-2.5 sm:px-5" data-test="popular-{{ $track->id }}">
-                                <button type="button" wire:click="playExternal('track', '{{ $track->id }}')" aria-label="Play {{ $track->title }}" title="Play"
-                                        class="flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm text-gray-900 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-stone-800"><i class="fa-solid fa-play text-xs"></i></button>
-                                <div class="h-10 w-10 flex-none overflow-hidden rounded-xl">
-                                    <x-artwork-thumb :src="$track->image" :seed="$track->title" icon="fa-solid fa-music" size="w-full h-full" rounded="rounded-none" />
-                                </div>
-                                <p class="min-w-0 flex-1 truncate text-sm text-gray-900 dark:text-gray-100">{{ $track->title }}@if($track->libraryId) <i class="fa-solid fa-circle-check ml-1 text-[11px] text-gray-400 dark:text-gray-600" title="In your library"></i>@endif</p>
-                                <button type="button" wire:click="toggleWant(@js($payload($track)))" data-test="want-{{ $track->id }}"
-                                        aria-label="{{ $wished[$track->id] ? 'Take off the wishlist' : 'Add to the wishlist' }}" title="{{ $wished[$track->id] ? 'On the wishlist' : 'Want to buy or rip this song' }}"
-                                        class="flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm transition-colors hover:bg-gray-100 dark:hover:bg-stone-800 {{ $wished[$track->id] ? 'text-amber-500' : 'text-gray-300 dark:text-stone-600' }}">
-                                    <i class="fa-{{ $wished[$track->id] ? 'solid' : 'regular' }} fa-star"></i>
-                                </button>
+                <x-ranked-list :count="count($popular)" data-test="popular">
+                    @foreach($popular as $i => $track)
+                        <div class="flex items-center gap-3 px-4 py-2.5 sm:px-5" data-test="popular-{{ $track->id }}">
+                            <button type="button" wire:click="playExternal('track', '{{ $track->id }}')" aria-label="Play {{ $track->title }}" title="Play"
+                                    class="flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm text-gray-900 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-stone-800"><i class="fa-solid fa-play text-xs"></i></button>
+                            <div class="h-10 w-10 flex-none overflow-hidden rounded-xl">
+                                <x-artwork-thumb :src="$track->image" :seed="$track->title" icon="fa-solid fa-music" size="w-full h-full" rounded="rounded-none" />
                             </div>
-                        @endforeach
-                    </div>
-                </x-card>
+                            <p class="min-w-0 flex-1 truncate text-sm text-gray-900 dark:text-gray-100">{{ $track->title }}@if($track->libraryId) <i class="fa-solid fa-circle-check ml-1 text-[11px] text-gray-400 dark:text-gray-600" title="In your library"></i>@endif</p>
+                            <button type="button" wire:click="toggleWant(@js($payload($track)))" data-test="want-{{ $track->id }}"
+                                    aria-label="{{ $wished[$track->id] ? 'Take off the wishlist' : 'Add to the wishlist' }}" title="{{ $wished[$track->id] ? 'On the wishlist' : 'Want to buy or rip this song' }}"
+                                    class="flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm transition-colors hover:bg-gray-100 dark:hover:bg-stone-800 {{ $wished[$track->id] ? 'text-amber-500' : 'text-gray-300 dark:text-stone-600' }}">
+                                <i class="fa-{{ $wished[$track->id] ? 'solid' : 'regular' }} fa-star"></i>
+                            </button>
+                        </div>
+                    @endforeach
+                </x-ranked-list>
             </section>
         @endif
 

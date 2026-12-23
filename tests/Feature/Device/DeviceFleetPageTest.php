@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Device;
 
+use App\Domain\Device\DeviceCache;
 use App\Domain\Device\State;
 use App\Livewire\DeviceEventsFeed;
 use App\Livewire\DeviceFleet;
@@ -32,6 +33,20 @@ class DeviceFleetPageTest extends TestCase
             $this->get($url)->assertOk();
         }
         $this->get('/devices')->assertSee('Kitchen')->assertSee('1 device');
+    }
+
+    public function test_playing_cards_share_a_row_in_pairs_and_an_odd_one_is_wider(): void
+    {
+        $half = 'min-[1440px]:col-span-3';
+        $wide = 'lg:col-span-4';
+        Device::factory()->create();
+        $spans = fn (string $class) => substr_count(Livewire::test(DeviceFleet::class)->set('view', 'cards')->html(), $class);
+
+        foreach ([1 => [0, 1], 2 => [2, 0], 3 => [2, 1]] as $playing => [$halves, $wides]) {
+            DeviceCache::markListenerAlive(Device::factory()->inState(State::Playing)->create()->id);
+            $this->assertSame($halves, $spans($half), "{$playing} playing: halves");
+            $this->assertSame($wides, $spans($wide), "{$playing} playing: wide");
+        }
     }
 
     public function test_the_summary_numbers_filter_and_the_table_shows_problems(): void

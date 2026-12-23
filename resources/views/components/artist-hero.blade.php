@@ -49,9 +49,9 @@
     @php $collage = $gallery->map(fn ($u) => \App\Domain\Artwork\LibraryItemArtwork::proxy($u, 320))->filter()->take(3)->values(); @endphp
     @if($collage->count() > 1)
         {{-- A tilted collage of the artist's gallery, fading out to the left like the library hub's --}}
-        <div class="hero-collage pointer-events-none absolute inset-y-0 right-0 hidden w-1/3 items-center justify-center gap-3 xl:flex" aria-hidden="true">
+        <div class="hero-collage pointer-events-none absolute inset-y-0 right-0 hidden w-1/3 items-center justify-center gap-3 xl:flex 3xl:gap-6" aria-hidden="true">
             @foreach($collage as $i => $thumb)
-                <img src="{{ $thumb }}" alt="" loading="lazy" class="h-64 w-32 rounded-2xl object-cover shadow-xl ring-1 ring-black/10 {{ ['-rotate-6 translate-y-4', 'rotate-3 -translate-y-6', '-rotate-3 translate-y-8'][$i] }}">
+                <img src="{{ $thumb }}" alt="" loading="lazy" class="h-64 w-32 3xl:h-80 3xl:w-56 rounded-2xl object-cover shadow-xl ring-1 ring-black/10 {{ ['-rotate-6 translate-y-4', 'rotate-3 -translate-y-6', '-rotate-3 translate-y-8'][$i] }}">
             @endforeach
         </div>
     @endif
@@ -86,7 +86,7 @@
                 </div>
             @endif
             @if($details['bio'])
-                <p class="mt-3 line-clamp-3 max-w-2xl text-sm leading-relaxed opacity-75">{{ $details['bio'] }}</p>
+                <p class="mt-3 line-clamp-3 max-w-2xl 3xl:max-w-4xl text-sm leading-relaxed opacity-75">{{ $details['bio'] }}</p>
             @endif
             @if($details['wikipedia_url'] || $links)
                 <div class="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs opacity-75 md:justify-start">

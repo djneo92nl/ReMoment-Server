@@ -105,7 +105,7 @@ class ArtistController extends Controller
             ->when($source !== null, fn ($q) => LibrarySources::availableFrom($q, $source))
             ->withCount('plays')
             ->orderByDesc('plays_count')
-            ->limit(10)
+            ->limit(12) // the last two only show where the list has three columns
             ->get();
 
         $recentPlays = Play::whereHas('track', fn ($q) => $q->where('artist_id', $artist->id))

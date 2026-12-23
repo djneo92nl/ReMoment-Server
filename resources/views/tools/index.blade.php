@@ -6,7 +6,7 @@
     @if($tools === [])
         <x-empty-state icon="screwdriver-wrench" title="No tools in this profile" text="Tools such as the stem mixer need the Full profile." />
     @else
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-test="tools">
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4" data-test="tools">
             @foreach($tools as $tool)
                 <x-card compact :href="route($tool['route'])" class="p-5" data-tool="{{ $tool['key'] }}">
                     <div class="flex items-center gap-4">

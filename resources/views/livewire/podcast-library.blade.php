@@ -13,7 +13,7 @@
         @if($podcasts === [])
             <x-empty-state icon="podcast" title="No podcasts yet" text="Add the RSS address of a show to follow it." />
         @else
-            <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3" data-test="podcast-rows">
+            <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4" data-test="podcast-rows">
                 @foreach($podcasts as $p)
                     <div class="group flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-gray-100 dark:hover:bg-stone-900 {{ $current && $current['id'] === $p['id'] ? 'bg-gray-100 dark:bg-stone-900' : '' }}" wire:key="podcast-{{ $p['id'] }}" data-test="podcast-{{ $p['id'] }}">
                         <button type="button" wire:click="select({{ $current && $current['id'] === $p['id'] ? 'null' : $p['id'] }})" class="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Episodes of {{ $p['title'] }}">

@@ -6,7 +6,7 @@ Status: **built 2026-11-26** (steps 1 to 9; see "Built" at the end), **nothing v
 
 | Surface | State |
 |---|---|
-| `/devices` | Card grid (`device-card`), playing devices span two columns, hidden toggle. No sort, filter, grouping (rooms exist now), table view or health summary. |
+| `/devices` | Card grid (`device-card`), playing devices first (two share a row from 1440px, an odd one spans two thirds), hidden toggle. No sort, filter, grouping (rooms exist now), table view or health summary. |
 | `/devices/{id}` | Now-playing card, queue, history, sources, node panel, "Details" (IP, driver, last seen, MQTT topic). **Everything technical is behind "More details"**: capabilities as badges, raw meta rows, the cache card. |
 | `/settings/developer` › Devices | `DeviceInspector` (admin): raw driver calls with the exception text, `CallTimings` (last 30 calls, **cache only, only calls made from that page**). |
 | `ListenerStatus` (cache) | state, since, reason, pid, ip, failures, retry_at, last_error. Shown only on `/settings/health` and in `GET /api/admin/health`. IP changes are a fleet-wide list of 50. |

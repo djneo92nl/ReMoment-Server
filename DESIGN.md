@@ -64,6 +64,7 @@ Use the components; do not paste class strings.
 - Vertical rhythm: `gap-6` between blocks, `mb-10` after the page header.
 - The sticky player bar is the bottom edge of the app. It is `sticky`, not `fixed`, so content ends above it; never add bottom padding to compensate.
 - Grids are CSS grid with `gap-4`/`gap-6`; album/artist grids use `<x-album-grid>`.
+- **Ultra-wide (`3xl`, 1920px):** add columns, don't stretch them: compact rows 3 → 4, card grids 4 → 6, ranked track lists `<x-ranked-list>` (1 / 2 / 3 columns), and the device page puts the playing card beside the queue.
 
 ## 6. Depth & elevation
 

@@ -72,7 +72,7 @@
                     </div>
                 @endif
 
-                <div class="grid grid-cols-1 gap-x-4 md:grid-cols-2 xl:grid-cols-3">
+                <div class="grid grid-cols-1 gap-x-4 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
                     @foreach($others as $station)
                         <div x-show="(!genre || genre === @js($station->genre)) && (!q || @js(mb_strtolower($station->name)).includes(q.toLowerCase()))">
                             <x-radio-row :station="$station" :art="$art[$station->id]" />

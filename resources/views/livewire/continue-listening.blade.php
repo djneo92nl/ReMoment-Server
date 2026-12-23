@@ -3,7 +3,7 @@
         <section>
             <h2 class="mb-3 text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">Continue listening</h2>
             @if($notice)<p class="mb-2 text-xs text-amber-600 dark:text-amber-400" role="status">{{ $notice }}</p>@endif
-            <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3" data-test="position-rows">
+            <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4" data-test="position-rows">
                 @foreach($rows as $row)
                     @php
                         $left = $row['duration'] ? max(0, $row['duration'] - $row['position']) : null;

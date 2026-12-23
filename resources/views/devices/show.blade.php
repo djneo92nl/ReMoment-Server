@@ -55,10 +55,13 @@
     @endphp
 
     {{-- The one surface of this page is what is playing. Everything under it sits on the page: `flat` (app.css) drops the card look of the components inside, headings and hairlines separate the sections. --}}
-    <div class="max-w-6xl mx-auto space-y-12">
-        <livewire:device-card :device="$device" :standalone="true" :key="'dc-show-'.$device->id" />
+    {{-- Ultra-wide: what is playing moves to a column of its own on the left. --}}
+    <div class="max-w-6xl mx-auto grid grid-cols-1 gap-12 3xl:max-w-none 3xl:grid-cols-12 3xl:items-start">
+        <div class="min-w-0 3xl:col-span-5">
+            <livewire:device-card :device="$device" :standalone="true" :key="'dc-show-'.$device->id" />
+        </div>
 
-        <div class="flat grid gap-x-16 gap-y-12 lg:grid-cols-5">
+        <div class="flat min-w-0 grid gap-x-16 gap-y-12 lg:grid-cols-5 3xl:col-span-7">
 
             <div class="lg:col-span-3 space-y-12 min-w-0">
                 @if(rescue(fn () => $device->driver instanceof \App\Integrations\Philips\VideoPlayerDriver, false))

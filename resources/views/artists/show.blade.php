@@ -45,52 +45,50 @@
                 @if($topTracks->isNotEmpty())
                     <section>
                         <h2 class="mb-3 text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">Popular</h2>
-                        <x-card flush>
-                            <div class="divide-y divide-gray-100 dark:divide-stone-800/70">
-                                @foreach($topTracks as $i => $track)
-                                    @php
-                                        $artUrl = \App\Domain\Artwork\LibraryItemArtwork::proxy(\App\Domain\Artwork\LibraryArtwork::coverUrl($track->images) ?? \App\Domain\Artwork\LibraryArtwork::coverUrl($track->album?->images), 120);
-                                        $canPlayHere = \App\Domain\Library\LibraryPlayback::trackPlayable($track, $pinned) && ($pinned !== null || $playableDevices->isNotEmpty());
-                                        $playAction = \App\Support\DeviceAction::template('tracks.play', ['track' => $track]);
-                                    @endphp
-                                    <div class="group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-gray-50 sm:px-5 dark:hover:bg-stone-800/30">
-                                        {{-- The rank; the play button takes its place on hover or focus, and on touch screens --}}
-                                        <div class="relative h-8 w-8 flex-none">
-                                            <span class="absolute inset-0 flex items-center justify-center text-sm tabular-nums text-gray-400 dark:text-stone-500 {{ $canPlayHere ? 'group-hover:hidden group-focus-within:hidden [@media(hover:none)]:hidden' : '' }}">{{ $i + 1 }}</span>
-                                            @if($canPlayHere)
-                                                @if($pinned)
-                                                    <form method="POST" action="{{ str_replace('{id}', $pinned->id, $playAction) }}" class="hidden group-hover:block group-focus-within:block [@media(hover:none)]:block">
-                                                        @csrf
-                                                        <button type="submit" class="{{ $rowBtn }} text-gray-900 hover:bg-gray-200 dark:text-gray-100 dark:hover:bg-stone-700" title="Play on {{ $pinned->device_name }}" aria-label="Play {{ $track->name }} on {{ $pinned->device_name }}"><i class="fa-solid fa-play text-xs"></i></button>
-                                                    </form>
-                                                @else
-                                                    <button type="button" class="{{ $rowBtn }} hidden text-gray-900 hover:bg-gray-200 group-hover:flex group-focus-within:flex dark:text-gray-100 dark:hover:bg-stone-700 [@media(hover:none)]:flex" @click="$dispatch('open-player-panel')" title="Choose a player to play on" aria-label="Choose a player to play {{ $track->name }} on"><i class="fa-solid fa-play text-xs"></i></button>
-                                                @endif
-                                            @endif
-                                        </div>
-                                        <div class="h-10 w-10 flex-none overflow-hidden rounded-xl bg-gray-100 dark:bg-stone-800">
-                                            @if($artUrl)
-                                                <img src="{{ $artUrl }}" alt="" loading="lazy" class="h-full w-full object-cover">
+                        <x-ranked-list :count="$topTracks->count()">
+                            @foreach($topTracks as $i => $track)
+                                @php
+                                    $artUrl = \App\Domain\Artwork\LibraryItemArtwork::proxy(\App\Domain\Artwork\LibraryArtwork::coverUrl($track->images) ?? \App\Domain\Artwork\LibraryArtwork::coverUrl($track->album?->images), 120);
+                                    $canPlayHere = \App\Domain\Library\LibraryPlayback::trackPlayable($track, $pinned) && ($pinned !== null || $playableDevices->isNotEmpty());
+                                    $playAction = \App\Support\DeviceAction::template('tracks.play', ['track' => $track]);
+                                @endphp
+                                <div class="group {{ $i >= 10 ? 'hidden 3xl:flex' : 'flex' }} items-center gap-3 px-4 py-2.5 transition-colors hover:bg-gray-50 sm:px-5 dark:hover:bg-stone-800/30">
+                                    {{-- The rank; the play button takes its place on hover or focus, and on touch screens --}}
+                                    <div class="relative h-8 w-8 flex-none">
+                                        <span class="absolute inset-0 flex items-center justify-center text-sm tabular-nums text-gray-400 dark:text-stone-500 {{ $canPlayHere ? 'group-hover:hidden group-focus-within:hidden [@media(hover:none)]:hidden' : '' }}">{{ $i + 1 }}</span>
+                                        @if($canPlayHere)
+                                            @if($pinned)
+                                                <form method="POST" action="{{ str_replace('{id}', $pinned->id, $playAction) }}" class="hidden group-hover:block group-focus-within:block [@media(hover:none)]:block">
+                                                    @csrf
+                                                    <button type="submit" class="{{ $rowBtn }} text-gray-900 hover:bg-gray-200 dark:text-gray-100 dark:hover:bg-stone-700" title="Play on {{ $pinned->device_name }}" aria-label="Play {{ $track->name }} on {{ $pinned->device_name }}"><i class="fa-solid fa-play text-xs"></i></button>
+                                                </form>
                                             @else
-                                                <div class="flex h-full w-full items-center justify-center"><i class="fa-solid fa-music text-xs text-gray-300 dark:text-stone-600"></i></div>
+                                                <button type="button" class="{{ $rowBtn }} hidden text-gray-900 hover:bg-gray-200 group-hover:flex group-focus-within:flex dark:text-gray-100 dark:hover:bg-stone-700 [@media(hover:none)]:flex" @click="$dispatch('open-player-panel')" title="Choose a player to play on" aria-label="Choose a player to play {{ $track->name }} on"><i class="fa-solid fa-play text-xs"></i></button>
                                             @endif
-                                        </div>
-                                        <div class="min-w-0 flex-1">
-                                            <p class="truncate text-sm text-gray-900 dark:text-gray-100">{{ $track->name }}</p>
-                                            @if($track->album)
-                                                <p class="mt-0.5 truncate text-xs text-gray-400 dark:text-gray-600">
-                                                    <a href="{{ route('albums.show', $track->album) }}" class="hover:underline">{{ $track->album->name }}</a>
-                                                </p>
-                                            @endif
-                                        </div>
-                                        <span class="flex-none text-xs tabular-nums text-gray-400 dark:text-stone-500">{{ number_format($track->plays_count) }} {{ Str::plural('play', $track->plays_count) }}</span>
-                                        @if($pinned)
-                                            <x-menu label="Options"><x-queue-menu-items type="track" :id="$track->id" :label="$track->name" /></x-menu>
                                         @endif
                                     </div>
-                                @endforeach
-                            </div>
-                        </x-card>
+                                    <div class="h-10 w-10 flex-none overflow-hidden rounded-xl bg-gray-100 dark:bg-stone-800">
+                                        @if($artUrl)
+                                            <img src="{{ $artUrl }}" alt="" loading="lazy" class="h-full w-full object-cover">
+                                        @else
+                                            <div class="flex h-full w-full items-center justify-center"><i class="fa-solid fa-music text-xs text-gray-300 dark:text-stone-600"></i></div>
+                                        @endif
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-sm text-gray-900 dark:text-gray-100">{{ $track->name }}</p>
+                                        @if($track->album)
+                                            <p class="mt-0.5 truncate text-xs text-gray-400 dark:text-gray-600">
+                                                <a href="{{ route('albums.show', $track->album) }}" class="hover:underline">{{ $track->album->name }}</a>
+                                            </p>
+                                        @endif
+                                    </div>
+                                    <span class="flex-none text-xs tabular-nums text-gray-400 dark:text-stone-500">{{ number_format($track->plays_count) }} {{ Str::plural('play', $track->plays_count) }}</span>
+                                    @if($pinned)
+                                        <x-menu label="Options"><x-queue-menu-items type="track" :id="$track->id" :label="$track->name" /></x-menu>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </x-ranked-list>
                     </section>
                 @endif
 
@@ -135,7 +133,7 @@
 
             @isset($tabs['plays'])
                 <x-tabs.panel name="plays" class="{{ $panel }}">
-                    <div class="grid gap-x-8 gap-y-3 md:grid-cols-2">
+                    <div class="grid gap-x-8 gap-y-3 md:grid-cols-2 3xl:grid-cols-4">
                         @foreach($recentPlays as $play)
                             @php
                                 $playSource = $play->radioStation?->name

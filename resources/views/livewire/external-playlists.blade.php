@@ -7,7 +7,7 @@
         <x-empty-state icon="list-ul" text="{{ $name }} has no playlists for this account." />
     @else
         @if($notice)<p class="mb-3 text-xs text-amber-600 dark:text-amber-400" role="status">{{ $notice }}</p>@endif
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-test="streaming-playlists">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-6" data-test="streaming-playlists">
             @foreach($playlists as $playlist)
                 <x-card compact class="group p-5" data-test="playlist-{{ $playlist->id }}">
                     <div class="flex items-center gap-4">

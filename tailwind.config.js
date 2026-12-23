@@ -11,6 +11,8 @@ export default {
 
     theme: {
         extend: {
+            // Ultra-wide windows: more columns instead of wider ones (DESIGN.md §5)
+            screens: { '3xl': '1920px' },
             colors: {
                 // Favourite / highlight badge (album-card, artist-card, room-tile, mini-player-head)
                 fav: { DEFAULT: '#fbbf24', soft: '#fcd34d', ink: '#1f2937' },

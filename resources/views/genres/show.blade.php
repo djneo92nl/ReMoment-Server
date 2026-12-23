@@ -7,7 +7,7 @@
 
     @if($artists->isNotEmpty())
     <h2 class="text-sm font-medium uppercase tracking-wider text-gray-400 dark:text-gray-600 mb-4">Artists</h2>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-6 gap-4">
         @foreach($artists as $artist)
             @php($coverAlbum = $artist->coverAlbum())
             <x-card compact :href="route('artists.show', $artist)" class="p-5 group">
@@ -35,7 +35,7 @@
 
     @if($albums->isNotEmpty())
         <h2 class="text-sm font-medium uppercase tracking-wider text-gray-400 dark:text-gray-600 mt-10 mb-4">Albums</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-6 gap-4">
             @foreach($albums as $album)
                 <x-card compact :href="route('albums.show', $album)" class="p-5">
                     <div class="flex items-center gap-4">
