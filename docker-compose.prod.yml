@@ -76,7 +76,10 @@ services:
             # The cloud repo's relay/ directory (checked out next to this one); replace `build` with a published image when there is one.
             context: '${CLOUD_AGENT_SRC:-../ReMomentCloud/relay}'
             dockerfile: Dockerfile.agent
-        image: 'remoment/cloud-agent:latest'
+        # Once the agent image is published (ReMomentCloud: .github/workflows/agent-image.yml) set
+        # CLOUD_AGENT_IMAGE=ghcr.io/<owner>/remoment-cloud-agent:latest, drop `build` and `profiles` above, and the agent starts
+        # with the server (idle until paired in Settings > ReMoment Cloud): no command line at all.
+        image: '${CLOUD_AGENT_IMAGE:-remoment/cloud-agent:latest}'
         network_mode: host
         environment:
             REMOMENT_SERVER: 'http://127.0.0.1:${APP_PORT:-80}'
