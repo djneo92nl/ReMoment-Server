@@ -449,6 +449,8 @@ GET   /api/clients/{api_token}/artwork?cursor=        → processed library cove
 
 The artwork list is `{ data: [{ kind, hash, proxy_320, proxy_120, proxy_bg, proxy_bg_320x480, proxy_bg_480x480 }], next_cursor }`: the eight source logos (`kind: "source"`, first page only), processed playlist covers that aren't just an album's cover (`kind: "playlist"`: composites and playlists' own images, recently played first, first page only), then library albums whose cover is fully processed (`kind: "album"`), most recently played first, then the never-played rest by id. 200 albums are scanned per page (an offset cursor), so pages can be short; follow `next_cursor` until `null`. Unprocessed covers are skipped, not queued.
 
+New versions of client apps and firmware: `GET /api/client-updates/{type}/update.json` (`{ versionCode, versionName, notes, file, apk?, size, sha256, md5 }`) and the file next to it, open; published with the admin token at `POST /api/admin/client-updates/{type}` (APK, or an ESP32 `firmware.bin` for OTA). See `docs/api/client-updates.md`.
+
 See `docs/api/client-devices.md` for full request/response shapes, the registration flow, firmware implementation notes, and an Arduino sketch outline.
 
 ---

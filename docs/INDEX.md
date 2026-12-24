@@ -10,6 +10,7 @@ docs/
   ../CHANGELOG.md           What 1.0 contains, grouped, with what is unverified on real hardware (Keep a Changelog); at the repo root
   api/
     client-devices.md       Client device registration flow, all endpoints, firmware guide
+    client-updates.md       App and firmware updates for clients: manifest and file per client type (open), publish and withdraw (admin token), ESP32 over-the-air (pull with HTTPUpdate, image checks); MCP `clients` updates actions
     jellyfin.md             Jellyfin on a Philips TV: continue watching / next up and play in the Jellyfin app (GET /api/devices/{id}/jellyfin, POST .../jellyfin/play); wrappers over media-servers.md
     media-servers.md        Media servers (15, step 1): GET /api/media-servers, GET /api/devices/{id}/media (normalised items of every server that applies, merged), POST .../media/play {item, server?, position?}, `MediaItem`, capabilities, errors; MCP `media_servers`
     deep-analysis.md        Deep analysis of one track on request: POST/GET/DELETE /api/library/tracks/{id}/deep-analysis (open, no admin token), kinds `sections`, `stems`, `stem_audio`, `mood` and `section_sound`, states, where the result shows

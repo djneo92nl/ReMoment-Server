@@ -6229,6 +6229,40 @@ paths:
               schema: { type: object, properties: { job: { $ref: "#/components/schemas/NodeJob" } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /client-updates/{type}/update.json:
+    parameters:
+      - { $ref: "#/components/parameters/clientUpdateType" }
+    get:
+      tags: [Clients]
+      summary: The newest app or firmware release for a client type
+      description: "Update when `versionCode` is higher than the client's own build number. See docs/api/client-updates.md (with the ESP32 over-the-air example)."
+      operationId: getClientUpdate
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClientUpdateManifest" }
+        "404": { description: "Unknown type, or nothing published" }
+  /client-updates/{type}/{file}:
+    parameters:
+      - { $ref: "#/components/parameters/clientUpdateType" }
+      - { name: file, in: path, required: true, schema: { type: string }, example: moment-12.apk }
+    get:
+      tags: [Clients]
+      summary: Download a release's file (`file` of update.json)
+      operationId: downloadClientUpdate
+      responses:
+        "200":
+          description: The file, with Content-Length
+          headers:
+            x-MD5: { description: "MD5 of the file, which Arduino's HTTPUpdate checks", schema: { type: string } }
+          content:
+            application/vnd.android.package-archive:
+              schema: { type: string, format: binary }
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { description: No such file }
   /clients/register:
     post:
       tags: [Clients]
@@ -6646,6 +6680,79 @@ paths:
             application/yaml: { schema: { type: string } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /admin/client-updates:
+    get:
+      tags: [Admin]
+      summary: The published app and firmware releases, per client type
+      operationId: listClientUpdates
+      security: [{ adminToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type: { type: string, example: moment }
+                        label: { type: string }
+                        format: { type: string, enum: [apk, esp32] }
+                        releases:
+                          type: array
+                          description: Newest first
+                          items: { $ref: "#/components/schemas/ClientUpdateRelease" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/client-updates/{type}:
+    parameters:
+      - { $ref: "#/components/parameters/clientUpdateType" }
+    post:
+      tags: [Admin]
+      summary: Publish a release (an APK, or an ESP32 firmware.bin)
+      operationId: publishClientUpdate
+      security: [{ adminToken: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, version_code, version_name]
+              properties:
+                file: { type: string, format: binary }
+                version_code: { type: integer, minimum: 1, maximum: 2147483647, description: Higher than the published one }
+                version_name: { type: string, maxLength: 50, example: 0.1.12 }
+                notes: { type: string, nullable: true, maxLength: 2000 }
+      responses:
+        "201":
+          description: Published
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/ClientUpdateRelease" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: Unknown client type }
+        "409": { description: "`version_not_newer`" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /admin/client-updates/{type}/{versionCode}:
+    parameters:
+      - { $ref: "#/components/parameters/clientUpdateType" }
+      - { name: versionCode, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [Admin]
+      summary: Withdraw a release; the one before it is offered again
+      operationId: withdrawClientUpdate
+      security: [{ adminToken: [] }]
+      responses:
+        "200": { description: "{ status: ok }" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: No such release }
   /admin/clients:
     get:
       tags: [Admin]
@@ -8512,6 +8619,13 @@ components:
       scheme: bearer
       description: The api_token of an approved node client. Reaches only the /nodes routes.
   parameters:
+    clientUpdateType:
+      name: type
+      in: path
+      required: true
+      description: "A client type of config/client_updates.php"
+      schema: { type: string }
+      example: moment
     nodeJob:
       name: job
       in: path
@@ -8614,6 +8728,29 @@ components:
               playlist: { type: string }
 
   schemas:
+    ClientUpdateManifest:
+      type: object
+      required: [versionCode, versionName, notes, file, size, sha256, md5]
+      properties:
+        versionCode: { type: integer }
+        versionName: { type: string }
+        notes: { type: string }
+        file: { type: string, description: Relative to the address of update.json }
+        apk: { type: string, description: "The same as `file`, for an APK only" }
+        size: { type: integer, description: Bytes }
+        sha256: { type: string }
+        md5: { type: string }
+    ClientUpdateRelease:
+      type: object
+      properties:
+        version_code: { type: integer }
+        version_name: { type: string }
+        notes: { type: string }
+        file: { type: string }
+        size: { type: integer, description: Bytes }
+        sha256: { type: string }
+        md5: { type: string }
+        published_at: { type: string, format: date-time }
     NumberSetting:
       type: object
       properties:

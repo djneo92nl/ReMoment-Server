@@ -93,6 +93,7 @@ This is the first public release. It collects everything built so far; there are
 - **Admin API** for apps: health, clients, devices and discovery, radio, library settings and maintenance, analysis, queues, backups, app tokens, sync, rips.
 - **MCP server** at `/mcp` so an AI agent can control devices and manage the library; admin tools appear only with the admin token. Tools go through the REST API, so there is one implementation.
 - **Client devices** (ESP32, Raspberry Pi, apps) register themselves, are approved by the admin and see only their assigned devices.
+- **Client updates:** the server stores and serves new versions of client apps and firmware (`/api/client-updates/{type}`), published with the admin token: the APK of ReMoment on Moment and ESP32 firmware for over-the-air updates, checked for chip, size and completeness at the upload. The firmware's own side is not built yet, so flashing over the air is **unverified** on hardware.
 
 ### Not in this release
 

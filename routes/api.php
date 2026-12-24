@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AlertController;
 use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\BeolinkStreamController;
 use App\Http\Controllers\Api\ClientController;
+use App\Http\Controllers\Api\ClientUpdateController;
 use App\Http\Controllers\Api\DeepAnalysisController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\DeviceSettingsController;
@@ -292,6 +293,10 @@ Route::get('/clients/{apiToken}/devices', [ClientController::class, 'devices']);
 Route::put('/clients/{apiToken}/heartbeat', [ClientController::class, 'heartbeat']);
 Route::get('/clients/{apiToken}/artwork', [ClientController::class, 'artwork']);
 
+// Updates for client apps and firmware, per client type (docs/api/client-updates.md); publishing is in the admin group
+Route::get('/client-updates/{type}/update.json', [ClientUpdateController::class, 'manifest']);
+Route::get('/client-updates/{type}/{file}', [ClientUpdateController::class, 'download']);
+
 // Scenes: household-wide step lists, open like playlists and multiroom presets (docs/api/scenes.md)
 Route::get('/scenes', [SceneController::class, 'index']);
 Route::post('/scenes', [SceneController::class, 'store']);
@@ -421,6 +426,11 @@ Route::middleware('admin.token')->group(function () {
     Route::post('/admin/clients/{client}/approve', [\App\Http\Controllers\Api\AdminClientController::class, 'approve']);
     Route::post('/admin/clients/{client}/reject', [\App\Http\Controllers\Api\AdminClientController::class, 'reject']);
     Route::post('/admin/clients/{client}/regenerate-token', [\App\Http\Controllers\Api\AdminClientController::class, 'regenerateToken']);
+
+    // Updates for client apps and firmware: list, publish, withdraw (docs/api/client-updates.md)
+    Route::get('/admin/client-updates', [ClientUpdateController::class, 'index']);
+    Route::post('/admin/client-updates/{type}', [ClientUpdateController::class, 'store']);
+    Route::delete('/admin/client-updates/{type}/{versionCode}', [ClientUpdateController::class, 'destroy'])->whereNumber('versionCode');
 
     // Radio stations: add, change, remove and the stream finder (docs/api/admin-radio.md)
     Route::get('/admin/radio-stations', [\App\Http\Controllers\Api\AdminRadioStationController::class, 'index']);
