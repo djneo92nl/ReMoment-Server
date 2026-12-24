@@ -50,6 +50,17 @@ trait PlayQueueControls
     }
 
     /**
+     * The stream URL of the queue item a now-playing notification names; null when it has none or is not the playing
+     * one (or the next: the notification can be ahead of the queue's own pointer).
+     */
+    public function playingItemUrl(string $itemId): ?string
+    {
+        $items = $this->deviceApiClient()->getStrict('BeoZone/Zone/PlayQueue', ['offset' => 0, 'count' => 2])['playQueue']['playQueueItem'] ?? [];
+
+        return collect($items)->firstWhere('id', $itemId)['track']['dlna']['url'] ?? null;
+    }
+
+    /**
      * Empties the speaker's play queue, item by item through the ids it lists (its own `delete` links), so
      * what it played before cannot play on after the library content. Best effort: a queue that cannot be
      * read or an item that cannot be removed never blocks playback.

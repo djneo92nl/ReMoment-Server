@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Domain\Device\DeviceCache;
 use App\Domain\Device\State;
+use App\Domain\Media\NowPlaying;
+use App\Events\Device\NowPlayingUpdated;
 use App\Integrations\BangOlufsen\Ase\MusicPlayerDriver;
 use App\Integrations\BangOlufsen\Ase\Services\DeviceListener;
 use App\Models\Device;
@@ -12,6 +14,7 @@ use App\Models\Media\Artist;
 use App\Models\Media\Metadata;
 use App\Models\Media\Track;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\Support\FakeAseConnector;
 use Tests\TestCase;
 
@@ -155,5 +158,79 @@ class AsePlayQueueTest extends TestCase
         ]);
 
         $this->assertSame(['http://x/a.jpg'], $nowPlaying->album->images);
+    }
+
+    /** Sends a stored-music notification as a Beoplay M5 reports our stream (2026-12-24) and returns what the listener announces. */
+    private function notifyStoredMusic(MusicPlayerDriver $driver, array $data): NowPlaying
+    {
+        Event::fake([NowPlayingUpdated::class]);
+        $listener = new class('http://example.test', $driver) extends DeviceListener
+        {
+            public function __construct(string $url, private readonly MusicPlayerDriver $driver)
+            {
+                parent::__construct($url);
+            }
+
+            protected function driverFor(string $deviceId): mixed
+            {
+                return $this->driver;
+            }
+
+            public function notify(array $payload, string $id): void
+            {
+                $this->applyNotification($payload, $id);
+            }
+        };
+
+        $listener->notify(['notification' => ['type' => 'NOW_PLAYING_STORED_MUSIC', 'kind' => 'playing', 'data' => $data + [
+            'name' => 'About A Girl', 'duration' => 200, 'trackId' => '', 'trackImage' => [], 'artist' => '', 'artistImage' => [],
+            'album' => '', 'albumImage' => [], 'genre' => '', 'originalSource' => 'DLNA', 'playQueueId' => 'music', 'playQueueItemId' => 'plid-12',
+        ]]], (string) $driver->device->id);
+
+        return Event::dispatched(NowPlayingUpdated::class)->sole()[0]->nowPlaying;
+    }
+
+    private function seedPlaying(FakeAseConnector $api, string $url): void
+    {
+        $api->seed('BeoZone/Zone/PlayQueue?offset=0&count=2', ['playQueue' => ['playQueueItem' => [['id' => 'plid-12', 'track' => ['dlna' => ['url' => $url]]]]]]);
+    }
+
+    public function test_a_notification_without_artist_and_album_gets_them_from_the_library(): void
+    {
+        $this->track('About A Girl', 'http://dlna.test/1.flac');
+        [$driver, $api] = $this->aseWithQueue([]);
+        $this->seedPlaying($api, 'http://dlna.test/1.flac');
+
+        $nowPlaying = $this->notifyStoredMusic($driver, []);
+
+        $this->assertSame('Nirvana', $nowPlaying->track->artist->name);
+        $this->assertSame('Unplugged', $nowPlaying->album->name);
+        $this->assertSame(['http://dlna.test/cover.jpg'], $nowPlaying->track->images);
+    }
+
+    public function test_names_the_speaker_reports_are_kept_without_asking_for_its_queue(): void
+    {
+        [$driver, $api] = $this->aseWithQueue([]);
+
+        $nowPlaying = $this->notifyStoredMusic($driver, ['artist' => 'Own Artist', 'album' => 'Own Album']);
+
+        $this->assertSame('Own Artist', $nowPlaying->track->artist->name);
+        $this->assertSame('Own Album', $nowPlaying->album->name);
+        $this->assertSame([], $api->requests);
+    }
+
+    public function test_another_queue_item_an_unknown_track_or_a_failing_queue_leaves_the_names_empty(): void
+    {
+        $this->track('About A Girl', 'http://dlna.test/1.flac');
+        [$driver, $api] = $this->aseWithQueue([]);
+
+        // no route seeded: the queue answers 404
+        $this->assertSame('', $this->notifyStoredMusic($driver, [])->track->artist->name);
+
+        $this->seedPlaying($api, 'http://dlna.test/unknown.flac');
+        $this->assertSame('', $this->notifyStoredMusic($driver, [])->track->artist->name);
+
+        $this->seedPlaying($api, 'http://dlna.test/1.flac');
+        $this->assertSame('', $this->notifyStoredMusic($driver, ['playQueueItemId' => 'plid-99'])->track->artist->name);
     }
 }

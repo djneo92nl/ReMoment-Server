@@ -9,6 +9,7 @@ use App\Domain\Device\DeviceCache;
 use App\Domain\Device\ListenerStatus;
 use App\Domain\Device\PlaybackModes;
 use App\Domain\Device\State;
+use App\Domain\Library\DlnaTrackLookup;
 use App\Domain\Library\LibraryIdentity;
 use App\Domain\Media\AlbumData;
 use App\Domain\Media\ArtistData;
@@ -228,7 +229,7 @@ class DeviceListener implements DeviceListenerInterface
             case 'NOW_PLAYING_STORED_MUSIC':
                 event(new NowPlayingUpdated(
                     deviceId: $deviceId,
-                    nowPlaying: $this->parseStoredMusic($data),
+                    nowPlaying: $this->parseStoredMusic($this->withLibraryNames($data, $deviceId)),
                     sourceType: 'music',
                 ));
                 break;
@@ -341,6 +342,37 @@ class DeviceListener implements DeviceListenerInterface
         );
 
         return $nowPlaying;
+    }
+
+    /**
+     * Fills an empty artist or album of a stored-music notification from the library. The speaker refuses both on a
+     * DLNA queue item, so it only knows them when it reads them from the stream's own tags, and often reports ''. The
+     * queue item it names still has our stream URL, which leads to the track.
+     */
+    private function withLibraryNames(array $payload, string $deviceId): array
+    {
+        $payload['artist'] ??= '';
+        $payload['album'] ??= '';
+        $itemId = $payload['playQueueItemId'] ?? '';
+
+        if ($itemId === '' || ($payload['artist'] !== '' && $payload['album'] !== '')) {
+            return $payload;
+        }
+
+        try {
+            $driver = $this->driverFor($deviceId);
+            $url = $driver instanceof MusicPlayerDriver ? $driver->playingItemUrl($itemId) : null;
+            $track = $url ? DlnaTrackLookup::byUrl($url) : null;
+        } catch (\Throwable $e) {
+            Log::debug("ASE listener [{$deviceId}] library lookup of the playing item failed: {$e->getMessage()}");
+
+            return $payload;
+        }
+
+        $payload['artist'] = $payload['artist'] ?: ($track?->artist?->name ?? '');
+        $payload['album'] = $payload['album'] ?: ($track?->album?->name ?? '');
+
+        return $payload;
     }
 
     /**
