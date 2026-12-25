@@ -60,7 +60,7 @@ Use the components; do not paste class strings.
 ## 5. Layout principles
 
 - Left sidebar (`md+`) / top bar + drawer (below `md`); one shared nav list (`<x-nav-item>`), one active-route helper.
-- Main padding `px-5 sm:px-8 lg:px-12`; content `max-w-*` chosen per page *type*: forms/settings `max-w-2xl`, lists/grids full width, detail pages `max-w-4xl`.
+- Main padding `px-5 sm:px-8 lg:px-12`; content `max-w-*` chosen per page *type*: forms/settings `max-w-2xl` (the settings index puts its groups in 2 columns from `xl`, 3 from `3xl`), lists/grids full width, detail pages `max-w-4xl`.
 - Vertical rhythm: `gap-6` between blocks, `mb-10` after the page header.
 - The sticky player bar is the bottom edge of the app. It is `sticky`, not `fixed`, so content ends above it; never add bottom padding to compensate.
 - Grids are CSS grid with `gap-4`/`gap-6`; album/artist grids use `<x-album-grid>`.

@@ -5,9 +5,9 @@
     <div class="w-8 h-8 rounded-xl {{ $iconBg }} flex items-center justify-center flex-shrink-0">
         <i class="{{ $icon }} {{ $iconColor }} text-sm"></i>
     </div>
-    <div class="flex-1 min-w-0 text-[15px] text-gray-900 dark:text-gray-100">{{ $label }}</div>
+    <div class="{{ $slot->isNotEmpty() ? 'flex-none' : 'flex-1 min-w-0' }} text-[15px] text-gray-900 dark:text-gray-100">{{ $label }}</div>
     @if($slot->isNotEmpty())
-        <div class="text-sm text-gray-400 dark:text-gray-600 flex items-center gap-1">
+        <div class="flex-1 min-w-0 flex items-center justify-end gap-1 text-right text-sm text-gray-500 dark:text-gray-400">
             {{ $slot }}
         </div>
     @endif

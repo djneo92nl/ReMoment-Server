@@ -19,7 +19,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-DWL3c8Ht.css",
+    "file": "assets/app-BLUWbcJX.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -28,7 +28,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-2Z45aXNi.js",
+    "file": "assets/app-5R1DYizC.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -38,7 +38,7 @@
     ]
   },
   "resources/js/mixer/beats-client.js": {
-    "file": "assets/beats-client-B3gJgE3p.js",
+    "file": "assets/beats-client-DRYCkEOM.js",
     "name": "beats-client",
     "src": "resources/js/mixer/beats-client.js",
     "isDynamicEntry": true,
@@ -47,7 +47,7 @@
     ]
   },
   "resources/js/mixer/engine.js": {
-    "file": "assets/engine-Dtde92RB.js",
+    "file": "assets/engine-BsG9cI3K.js",
     "name": "engine",
     "src": "resources/js/mixer/engine.js",
     "isDynamicEntry": true,
