@@ -2,7 +2,7 @@
 
 One registry and one settings page for the keys of the external services, so each service is not its own form, storage rule and health probe, and so a hosted relay can later stand in for the user's own keys without a rewrite. Every public install brings its own keys (Spotify Development Mode allows 5 users per Client ID; Last.fm, Discogs, AcoustID and TheAudioDB have their own terms).
 
-Page: **Settings › Services & keys** (`/settings/services`, admin login, Livewire `App\Livewire\ServiceCredentialsManager`). Services in 1.0: Spotify, Last.fm, ListenBrainz, Discogs, AcoustID, TheAudioDB, and Jellyfin (a media server on your own network, for TV now playing and its watch lists). Jellyfin is also a row of `media_servers` that points at these credentials (`credential = 'jellyfin'`); saving a complete key creates the row through the declaration's `onChanged` hook, see [media-servers.md](media-servers.md).
+Page: **Settings › Services & keys** (`/settings/services`, admin login, Livewire `App\Livewire\ServiceCredentialsManager`). Services in 1.0: Spotify, Last.fm, ListenBrainz, Discogs, AcoustID, TheAudioDB, the optional AI assistant, and Jellyfin (a media server on your own network, for TV now playing and its watch lists). Jellyfin is also a row of `media_servers` that points at these credentials (`credential = 'jellyfin'`); saving a complete key creates the row through the declaration's `onChanged` hook, see [media-servers.md](media-servers.md).
 
 ## The registry
 
@@ -31,6 +31,7 @@ The clients use it: `SpotifyTokenService` (`clientId()`/`clientSecret()` delegat
 | Discogs | `token` (`discogs_token`, secret) | `DISCOGS_TOKEN` | `https://api.discogs.com` |
 | AcoustID | `api_key` (`acoustid_api_key`, secret) | `ACOUSTID_API_KEY` | `https://api.acoustid.org/v2` |
 | TheAudioDB | `api_key` (`audiodb_api_key`, secret, optional) | `AUDIODB_API_KEY` (default `123`, the public test key) | `https://www.theaudiodb.com/api/v1/json` |
+| AI assistant | `api_key` (`ai_api_key`, secret), `model` (`ai_model`), `daily_limit` (`ai_daily_limit`), `share_names` (`ai_share_names`, a choice: `CredentialField::$options`) | `AI_API_KEY`, `AI_MODEL`, `AI_DAILY_LIMIT`, `AI_SHARE_NAMES`; `AI_BASE_URL` for the address | `https://generativelanguage.googleapis.com/v1beta/openai` (see [ai.md](ai.md)) |
 
 Base-URL override keys are `{id}_base_url`. An `.env`-only install behaves exactly as before: the setting is empty, the fallback is used.
 

@@ -3194,6 +3194,101 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ListeningInsights" } } } }
         "422": { description: "Bad `days`, or not available in the Control profile (`not_available_in_profile`)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /library/ai:
+    get:
+      tags: [Library]
+      summary: Whether the AI assistant is set up, what it may send, and today's use of the daily limit
+      operationId: getAiStatus
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+                  shares_names: { type: boolean, description: "Artist and track names may be sent to the provider; needed for method `pick`" }
+                  daily_limit: { type: integer }
+                  used_today: { type: integer }
+  /library/ai/playlists:
+    post:
+      tags: [Library]
+      summary: Make a playlist or a mood from a sentence
+      description: "Open, counts against the household's daily limit. Can take up to 80 seconds. See docs/api/ai.md."
+      operationId: createAiPlaylist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prompt]
+              properties:
+                prompt: { type: string, minLength: 3, maxLength: 500 }
+                kind: { type: string, enum: [playlist, mood], default: playlist }
+                method: { type: string, enum: [rules, pick], default: rules, description: "`rules`: a smart playlist; `pick`: fixed tracks picked by name (needs `shares_names`, ignored for a mood)" }
+                limit: { type: integer, minimum: 1, maximum: 500 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  name: { type: string }
+                  description: { type: string, nullable: true }
+                  kind: { type: string, enum: [playlist, mood] }
+                  smart: { type: boolean }
+                  icon: { type: string, nullable: true }
+                  color: { type: string, nullable: true }
+                  track_count: { type: integer }
+                  rules_summary: { type: string, nullable: true }
+        "422": { description: "Bad input, `ai_not_configured`, `ai_names_not_shared`, `ai_no_match` or `not_available_in_profile`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "`ai_daily_limit`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { description: "`ai_failed`: the provider refused, failed or was too slow", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /library/ai/analysis:
+    get:
+      tags: [Library]
+      summary: Today's AI analysis of the listening, null when none was made; never asks the provider
+      operationId: getAiAnalysis
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365, default: 90 } }
+        - { $ref: "#/components/parameters/client" }
+        - { $ref: "#/components/parameters/scope" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { nullable: true, allOf: [{ $ref: "#/components/schemas/AiListeningAnalysis" }] }
+    post:
+      tags: [Library]
+      summary: Put the household's listening into words
+      description: "Kept for the day; the same request again costs nothing unless `refresh`. A new one counts against the daily limit. See docs/api/ai.md."
+      operationId: createAiAnalysis
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365, default: 90 } }
+        - { $ref: "#/components/parameters/client" }
+        - { $ref: "#/components/parameters/scope" }
+        - { name: refresh, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/AiListeningAnalysis" }
+        "422": { description: "Bad input, `ai_not_configured`, `ai_not_enough_plays` or `not_available_in_profile`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "`ai_daily_limit`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { description: "`ai_failed`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /library/health:
     get:
       tags: [Library]
@@ -3658,6 +3753,41 @@ paths:
                   status: { type: string, example: ok }
                   queued: { type: integer }
         "422": { $ref: "#/components/responses/DeviceError" }
+  /devices/{device}/library/play-ai:
+    parameters: [{ $ref: "#/components/parameters/device" }]
+    post:
+      tags: [Library playback]
+      summary: Play what a sentence asks for, without saving a playlist
+      description: "Replaces the device's queue with tracks chosen by the AI assistant, only ones the device can play, and starts it. Counts against the daily limit; can take up to 80 seconds. Besides the device errors: 422 `ai_not_configured`, `ai_names_not_shared`, `ai_no_match`. See docs/api/ai.md."
+      operationId: playAi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prompt]
+              properties:
+                prompt: { type: string, minLength: 3, maxLength: 500 }
+                kind: { type: string, enum: [playlist, mood], default: playlist }
+                method: { type: string, enum: [rules, pick], default: rules, description: "`rules`: a smart playlist; `pick`: fixed tracks picked by name (needs `shares_names`, ignored for a mood)" }
+                limit: { type: integer, minimum: 1, maximum: 500 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  name: { type: string }
+                  description: { type: string }
+                  queued: { type: integer }
+        "422": { $ref: "#/components/responses/DeviceError" }
+        "429": { description: "`ai_daily_limit`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { description: "`ai_failed` or `driver_error`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { $ref: "#/components/responses/DeviceError" }
   /devices/{device}/library/play-wishlist:
     parameters: [{ $ref: "#/components/parameters/device" }]
     post:
@@ -9384,6 +9514,7 @@ components:
             push: { type: boolean, description: "The server holds a VAPID key pair, so POST /push/subscribe can deliver Web Push (web only; a native app does not use it). Present only when true." }
             podcasts: { type: boolean, description: "Podcasts are available (GET /api/podcasts; Standard and Full). Present only when true." }
             ha_discovery: { type: boolean, description: "Home Assistant MQTT discovery is switched on. Present only when true." }
+            ai: { type: boolean, description: "An AI provider is set up: POST /library/ai/playlists and /library/ai/analysis. Present only when true." }
 
     ExportRequest:
       type: object
@@ -9888,6 +10019,27 @@ components:
       properties:
         data: { type: array, items: { $ref: "#/components/schemas/PlayHistoryEntry" } }
         next_cursor: { type: string, nullable: true }
+    AiListeningAnalysis:
+      type: object
+      description: Written by a language model from totals; can be wrong.
+      properties:
+        days: { type: integer }
+        generated_at: { type: string, format: date-time }
+        summary: { type: string }
+        observations:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              text: { type: string }
+        ideas:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              prompt: { type: string, description: "Can be sent to POST /library/ai/playlists as it is" }
     ListeningInsights:
       type: object
       properties:
@@ -10504,7 +10656,7 @@ components:
           description: Present when the library track has lyrics.
           properties:
             plain: { type: string, nullable: true }
-            synced: { type: string, nullable: true, description: LRC text with [mm:ss.xx] stamps }
+            synced: { type: string, nullable: true, description: "LRC text with [mm:ss.xx] stamps" }
             language: { type: string, nullable: true, description: "ISO 639-1 code detected from the lyrics" }
         waveform:
           type: array

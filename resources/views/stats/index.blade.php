@@ -32,6 +32,10 @@
         </x-card>
     </div>
 
+    @if(\App\Domain\Ai\Ai::enabled())
+        <livewire:ai-listening-analysis />
+    @endif
+
     {{-- Last 30 days trend --}}
     @php $trendMax = $last30Days->max() ?: 1; @endphp
     <x-card class="p-6 md:p-8 mb-6">

@@ -2,6 +2,7 @@
 
 namespace App\Domain\System;
 
+use App\Domain\Ai\Ai;
 use App\Domain\Analysis\AudioAnalysis;
 use App\Domain\Analysis\DeepAnalysis;
 use App\Domain\Analysis\StemWeights;
@@ -85,6 +86,8 @@ final class ServerFeatures
             'push' => self::push() ? true : null,
             // Home Assistant MQTT discovery is switched on (docs/architecture/home-assistant.md).
             'ha_discovery' => Profile::allows('home_assistant') && HomeAssistant::enabled() ? true : null,
+            // An AI provider is set up: POST /api/library/ai/playlists and /ai/analysis work (docs/api/ai.md); Standard and Full.
+            'ai' => Ai::enabled() ? true : null,
         ];
 
         return $features + array_filter($optional, fn ($value) => $value !== null);

@@ -27,7 +27,12 @@ class ServiceCredentialsManager extends Component
 
         foreach (ServiceCredentials::all() as $id => $service) {
             foreach ($service->fields as $f) {
-                $this->inputs[$id][$f->name] = $f->secret || ServiceCredentials::origin($id, $f->name) !== 'settings' ? '' : ServiceCredentials::value($id, $f->name);
+                $this->inputs[$id][$f->name] = match (true) {
+                    $f->secret => '',
+                    // A choice shows what is in use, so saving never hides an .env value behind the first option.
+                    $f->options !== [] => ServiceCredentials::value($id, $f->name) ?: (string) array_key_first($f->options),
+                    default => ServiceCredentials::origin($id, $f->name) === 'settings' ? ServiceCredentials::value($id, $f->name) : '',
+                };
             }
             $this->baseUrls[$id] = $this->overridden($id);
         }

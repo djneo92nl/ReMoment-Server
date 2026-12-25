@@ -82,6 +82,7 @@ class ReMomentServer extends Server
         Tools\LibrarySuggestions::class,
         Tools\ListeningStats::class,
         Tools\ListeningInsights::class,
+        Tools\AiAssistant::class,
         Tools\ContinueListening::class,
         Tools\Podcasts::class,
         Tools\EditTags::class,

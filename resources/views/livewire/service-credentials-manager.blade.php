@@ -51,11 +51,17 @@
                                 </span>
                             @endif
                         </label>
-                        <x-text-input id="{{ $id }}-{{ $f->name }}" class="w-full"
-                                      :type="$f->secret ? 'password' : ($f->type === 'url' ? 'url' : 'text')"
-                                      wire:model="inputs.{{ $id }}.{{ $f->name }}" autocomplete="off"
-                                      :invalid="$errors->has('inputs.'.$id.'.'.$f->name)"
-                                      placeholder="{{ $f->secret && $row['set'] ? 'Leave empty to keep' : $f->label }}" />
+                        @if($f->options)
+                            <x-select id="{{ $id }}-{{ $f->name }}" class="w-full" wire:model="inputs.{{ $id }}.{{ $f->name }}" :invalid="$errors->has('inputs.'.$id.'.'.$f->name)">
+                                @foreach($f->options as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                            </x-select>
+                        @else
+                            <x-text-input id="{{ $id }}-{{ $f->name }}" class="w-full"
+                                          :type="$f->secret ? 'password' : ($f->type === 'url' ? 'url' : 'text')"
+                                          wire:model="inputs.{{ $id }}.{{ $f->name }}" autocomplete="off"
+                                          :invalid="$errors->has('inputs.'.$id.'.'.$f->name)"
+                                          placeholder="{{ $f->secret && $row['set'] ? 'Leave empty to keep' : $f->label }}" />
+                        @endif
                         @if($f->hint)<p class="text-xs text-gray-400 dark:text-gray-600 mt-1">{{ $f->hint }}</p>@endif
                         @error('inputs.'.$id.'.'.$f->name)<p class="text-xs text-red-600 dark:text-red-400 mt-1">{{ $message }}</p>@enderror
                     </div>

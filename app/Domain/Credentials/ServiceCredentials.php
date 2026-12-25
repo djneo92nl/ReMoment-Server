@@ -369,6 +369,28 @@ final class ServiceCredentials
                 // The server becomes a row of `media_servers` once its key is set (docs/architecture/media-servers.md).
                 onChanged: fn () => \App\Domain\MediaServers\MediaServers::syncFromCredentials('jellyfin'),
             ),
+            new ServiceDeclaration(
+                id: 'ai',
+                label: 'AI assistant',
+                icon: 'fa-solid fa-wand-magic-sparkles',
+                purpose: 'Optional: makes playlists and moods from a sentence and puts your listening into words. Works with Google Gemini, OpenAI, OpenRouter, Ollama and every other service with an OpenAI-compatible API.',
+                fields: [
+                    new CredentialField('api_key', 'API key', 'ai_api_key', 'ai.api_key', type: 'password', secret: true, required: true, hint: 'A local Ollama needs no key: enter "ollama".'),
+                    new CredentialField('model', 'Model', 'ai_model', 'ai.model', rules: ['regex:/^[A-Za-z0-9._:\/@-]{1,200}$/'], hint: 'Default gemini-flash-lite-latest. Another provider needs the name of one of its own models.'),
+                    new CredentialField('daily_limit', 'Requests per day', 'ai_daily_limit', 'ai.daily_limit', rules: ['integer', 'between:0,10000'], hint: 'Default 50, for the whole household: everyone can use AI without logging in. One request is usually one call to the provider, sometimes two or three.'),
+                    new CredentialField('share_names', 'Send artist and track names', 'ai_share_names', 'ai.share_names', rules: ['in:0,1'], hint: 'Without names the AI gets your request, genres, tags and totals. With names it can also pick tracks by hand and name artists in the listening analysis.', options: ['0' => 'No', '1' => 'Yes, also artists, tracks and most played']),
+                ],
+                baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+                probes: ['ai'],
+                link: ['label' => 'aistudio.google.com/apikey', 'url' => 'https://aistudio.google.com/apikey'],
+                steps: [
+                    'For Gemini: sign in at Google AI Studio, create an API key and paste it into the field here.',
+                    'For another provider: open "Advanced: API address" and enter its OpenAI-compatible address, for example https://api.openai.com/v1, https://openrouter.ai/api/v1 or http://192.168.1.20:11434/v1 for Ollama, and fill in the model.',
+                    'Save and press Test.',
+                ],
+                terms: 'A hosted provider receives what you ask it and may charge for it; what it keeps depends on your plan there. With Ollama nothing leaves your network.',
+                baseUrlConfig: 'ai.base_url',
+            ),
         ];
     }
 }

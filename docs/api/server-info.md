@@ -86,6 +86,7 @@ One class builds it, `App\Domain\System\ServerFeatures::all()` (workstream 8.7).
 | `sub_devices` | `host` and `sub_devices` in the device detail, the admin link routes (all profiles) | [sub-devices.md](sub-devices.md) |
 | `push` | the server holds a VAPID key pair, so `POST /api/push/subscribe` can deliver a Web Push for warning and critical alerts (a native app does not use it) | [pwa.md](../frontend/pwa.md) |
 | `ha_discovery` | Home Assistant MQTT discovery is switched on | [home-assistant.md](../architecture/home-assistant.md) |
+| `ai` | an AI provider is set up and the profile has the library: playlists from a sentence, listening analysis | [ai.md](ai.md) |
 
 `deezer` and `tidal` are not built and never present until workstream 5. To add a key, add it to `ServerFeatures`, to this table, to the `ServerInfo` schema of `openapi.yaml` and to `tests/Feature/Api/ServerFeaturesTest.php`.
 

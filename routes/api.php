@@ -275,6 +275,12 @@ Route::get('/library/artists/{artist}/plays', [\App\Http\Controllers\Api\PlayHis
 Route::get('/library/stats', [\App\Http\Controllers\Api\ListeningStatsController::class, 'index']);
 Route::get('/library/overview', [LibraryController::class, 'overview']);
 Route::get('/library/insights', [\App\Http\Controllers\Api\ListeningInsightsController::class, 'index']);
+// AI assistant (docs/api/ai.md): open like playlists and stats, held to the household's daily limit
+Route::get('/library/ai', [\App\Http\Controllers\Api\AiController::class, 'status']);
+Route::post('/devices/{device}/library/play-ai', [\App\Http\Controllers\Api\AiController::class, 'play']);
+Route::post('/library/ai/playlists', [\App\Http\Controllers\Api\AiController::class, 'playlist']);
+Route::get('/library/ai/analysis', [\App\Http\Controllers\Api\AiController::class, 'cachedAnalysis']);
+Route::post('/library/ai/analysis', [\App\Http\Controllers\Api\AiController::class, 'analysis']);
 Route::get('/library/health', [LibraryController::class, 'health']);
 Route::get('/library/health/{report}', [LibraryController::class, 'healthReport']);
 Route::get('/library/genres', [LibraryController::class, 'genres']);

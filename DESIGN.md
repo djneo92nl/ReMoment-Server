@@ -89,7 +89,7 @@ Mobile first at 375px, no horizontal page scroll. Breakpoint `md` (768px) switch
 
 Dark is the reference (the app is dark); light must hold the same hierarchy.
 
-- **Hero** (`<x-library-hero>`): the scope's name in a round icon tile, `N albums · N artists · N playlists`, a Shuffle pill, and a tilted collage of the newest covers that fades out to the left. The background is the first cover's tint fading into the page (`.tint-hero`).
+- **Hero** (`<x-library-hero>`): the scope's name in a round icon tile, `N albums · N artists · N playlists`, a Shuffle pill (beside it, with an AI provider set up, an ask field as a pill of the same height), and a tilted collage of the newest covers that fades out to the left. The background is the first cover's tint fading into the page (`.tint-hero`).
 - **Chips** (`<x-chip>`): one scrolling row linking to Albums, Artists, Playlists, Genres, Radio, Favorites, with counts.
 - **Shelves** (`<x-shelf>`): a bold `text-xl` heading (a link with `›` when it has a destination) over a sideways scroller that bleeds to the page edges, snap points, no scrollbar. Cards are fixed width (`w-40`, artists `w-36`, genre tiles `w-44`).
 - **Tinted cards:** `ArtworkTint` turns a cover's first colour into two surfaces, deep for dark mode and pastel for light mode, plus an ink that always reaches AA contrast (the tint is nudged until it does). The `.tint` class in `app.css` picks the variant from `prefers-color-scheme`; a cover without colours keeps the plain surface. Applies to album cards (`tinted`), `<x-media-card>` (playlists, radio, mixed recents) and `<x-genre-tile>`.

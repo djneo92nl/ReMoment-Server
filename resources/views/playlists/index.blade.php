@@ -8,6 +8,12 @@
                            @class(['rounded-[10px] px-3 py-1.5 transition-colors', 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900' => $source === $key, 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' => $source !== $key])>{{ $label }}</a>
                     @endforeach
                 </div>
+                @if(\App\Domain\Ai\Ai::enabled())
+                <x-secondary-button type="button" @click="$dispatch('open-modal', 'create-ai-playlist')">
+                    <i class="fa-solid fa-robot"></i>
+                    <span class="hidden sm:inline">Ask AI</span>
+                </x-secondary-button>
+                @endif
                 <x-secondary-button type="button" @click="$dispatch('open-modal', 'create-smart-playlist')">
                     <i class="fa-solid fa-wand-magic-sparkles"></i>
                     <span class="hidden sm:inline">New smart playlist</span>
@@ -71,6 +77,21 @@
             </form>
         </div>
     </x-modal>
+
+    @if(\App\Domain\Ai\Ai::enabled())
+    <x-modal name="create-ai-playlist" maxWidth="md">
+        <div class="bg-white dark:bg-stone-900 rounded-2xl overflow-hidden">
+            <div class="flex items-start justify-between px-6 pt-6 pb-4 border-b border-gray-100 dark:border-stone-800">
+                <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">Ask AI for a playlist</h3>
+                <button type="button" @click="$dispatch('close-modal', 'create-ai-playlist')" aria-label="Close"
+                        class="ml-4 flex items-center justify-center w-7 h-7 rounded-xl text-gray-400 dark:text-gray-600 hover:bg-gray-100 dark:hover:bg-stone-800 hover:text-gray-600 dark:hover:text-gray-300 transition-colors flex-shrink-0">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+            <livewire:ai-playlist-maker />
+        </div>
+    </x-modal>
+    @endif
 
     <x-modal name="create-smart-playlist" maxWidth="sm">
         <div class="bg-white dark:bg-stone-900 rounded-2xl overflow-hidden">

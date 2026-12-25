@@ -24,6 +24,10 @@ One call returns everything the view needs; every artwork cover is read from the
 - `POST /library/tracks/shuffle` (`library.tracks.shuffle`): a random sample of up to `LibraryController::SHUFFLE_TRACKS` (100) tracks of the page's selection (all tracks, or the posted `match`/`rules`/`q`/`fav`, via `TrackBrowse::query`) that the pinned player can play (`LibraryPlayback::playableTracks`), queued shuffled through `playTracks`. Same REST path as `POST /api/devices/{id}/library/play-tracks`.
 - `GET /library/favorites` (`library.favorites`): favourite albums and artists of the scope.
 
+## Ask and play
+
+With an AI provider set up, `<livewire:ai-play />` sits beside Shuffle in the hero: a sentence ("a calm evening mood") fills the queue of the pinned player and starts it, without a playlist; with no player pinned it opens the player panel, as Shuffle does. It asks "What do you want to hear?"; clicking into it shows three ideas for the time of day (the browser's clock: night before 5, morning before 12, afternoon before 18, evening), and tapping one plays it. See [../architecture/ai.md](../architecture/ai.md).
+
 ## Not on the page any more
 The old "Recently played" track list (it listed plays of tracks that are not in the library too) is replaced by the shelf of albums/playlists/stations. Text-only plays are in `/history`.
 

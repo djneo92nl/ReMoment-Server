@@ -1,6 +1,6 @@
 @props(['hero', 'scope'])
 @php $pinned = app(\App\Support\SelectedDevice::class)->device(); @endphp
-{{-- The top of /library: the scope's name and counts, a Shuffle button, a tilted collage of the newest covers fading into the page, all tinted by the first cover. --}}
+{{-- The top of /library: the scope's name and counts, a Shuffle button (and an ask field with an AI provider set up), a tilted collage of the newest covers fading into the page, all tinted by the first cover. --}}
 <div class="tint-hero relative overflow-hidden rounded-3xl px-6 py-7 sm:px-8 sm:py-9" style="{{ $hero['tint'] }}">
     @if($hero['covers'])
         <div class="hero-collage pointer-events-none absolute inset-y-0 right-0 w-3/5" aria-hidden="true">
@@ -24,14 +24,19 @@
         </p>
         @if($hero['albums'] > 0)
             @php $shuffleClass = 'inline-flex items-center gap-2 rounded-full bg-gray-900 px-6 py-3 text-base font-medium text-white shadow-sm transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200'; @endphp
-            @if($pinned)
-                <form method="POST" action="{{ route('library.shuffle') }}" class="mt-6">
-                    @csrf
-                    <button type="submit" class="{{ $shuffleClass }}" title="Shuffle on {{ $pinned->device_name }}"><i class="fa-solid fa-shuffle"></i>Shuffle</button>
-                </form>
-            @else
-                <button type="button" class="{{ $shuffleClass }} mt-6" @click="$dispatch('open-player-panel')" title="Choose a player to shuffle on"><i class="fa-solid fa-shuffle"></i>Shuffle</button>
-            @endif
+            <div class="mt-6 flex flex-wrap items-start gap-3">
+                @if($pinned)
+                    <form method="POST" action="{{ route('library.shuffle') }}">
+                        @csrf
+                        <button type="submit" class="{{ $shuffleClass }}" title="Shuffle on {{ $pinned->device_name }}"><i class="fa-solid fa-shuffle"></i>Shuffle</button>
+                    </form>
+                @else
+                    <button type="button" class="{{ $shuffleClass }}" @click="$dispatch('open-player-panel')" title="Choose a player to shuffle on"><i class="fa-solid fa-shuffle"></i>Shuffle</button>
+                @endif
+                @if(\App\Domain\Ai\Ai::enabled())
+                    <livewire:ai-play />
+                @endif
+            </div>
         @endif
     </div>
 </div>

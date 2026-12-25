@@ -96,6 +96,7 @@ class ExternalServices
             'audiodb' => ['TheAudioDB', 'Metadata', fn () => $this->audioDb()],
             'discogs' => ['Discogs', 'Metadata', fn () => $this->discogs()],
             'jellyfin' => ['Jellyfin', 'Media servers', fn () => $this->jellyfin()],
+            'ai' => ['AI assistant', 'AI', fn () => $this->ai()],
             'wikipedia' => ['Wikipedia', 'Metadata', fn () => $this->reachable('https://en.wikipedia.org/api/rest_v1/page/summary/Radiohead')],
             'coverart' => ['Cover Art Archive', 'Metadata', fn () => $this->reachable('https://coverartarchive.org/release-group/'.self::PROBE_MBID)],
             'radiobrowser' => ['radio-browser.info', 'Metadata', fn () => $this->reachable('https://de1.api.radio-browser.info/json/stats')],
@@ -383,6 +384,24 @@ class ExternalServices
         return $response->ok()
             ? ServiceCheck::ok('Token accepted for '.$response->json('username'))
             : ServiceCheck::error('Token rejected: check it in Settings › Services');
+    }
+
+    /** Lists the provider's models: free, and it needs the key. */
+    private function ai(): ServiceCheck
+    {
+        if (!ServiceCredentials::configured('ai')) {
+            return ServiceCheck::disabled('No AI key set (Settings › Services): AI playlists and analysis are off');
+        }
+
+        $response = $this->http()->withToken(ServiceCredentials::value('ai', 'api_key'))->get(ServiceCredentials::baseUrl('ai').'/models');
+
+        if ($check = $this->byStatus($response)) {
+            return $check;
+        }
+
+        return $response->ok()
+            ? ServiceCheck::ok('Reachable, key accepted')
+            : ServiceCheck::error('Refused (HTTP '.$response->status().'): check the key and the address in Settings › Services');
     }
 
     private function jellyfin(): ServiceCheck

@@ -10,6 +10,7 @@ final readonly class CredentialField
      * @param  string  $setting  key in the `settings` table
      * @param  string|null  $config  config() path of the `.env` fallback
      * @param  list<string>  $rules  Laravel validation rules applied on save when a value is given
+     * @param  array<string, string>  $options  value => label: the field is a choice (shown with the value in use)
      */
     public function __construct(
         public string $name,
@@ -21,5 +22,6 @@ final readonly class CredentialField
         public bool $required = false,
         public array $rules = [],
         public ?string $hint = null,
+        public array $options = [],
     ) {}
 }
