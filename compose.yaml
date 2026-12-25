@@ -24,6 +24,7 @@ services:
             # Second listen port of the dev Caddyfile (docker/frankenphp/Caddyfile.dev).
             SUPERVISOR_PHP_ALT_PORT: '${APP_PORT_ALT:-8080}'
             FRANKENPHP_THREADS: '${FRANKENPHP_THREADS:-4}'
+            FRANKENPHP_MAX_THREADS: '${FRANKENPHP_MAX_THREADS:-}'
             # classic (every request boots the app) | worker (Octane: the app stays in memory; docs/architecture/frankenphp.md).
             FRANKENPHP_MODE: '${FRANKENPHP_MODE:-classic}'
             FRANKENPHP_WORKERS: '${FRANKENPHP_WORKERS:-2}'
@@ -34,6 +35,7 @@ services:
             - '.:/var/www/html'
             - './docker/8.4/supervisord.conf:/etc/supervisor/conf.d/supervisord.conf'
             - './docker/frankenphp/Caddyfile.dev:/etc/caddy/Caddyfile'
+            - './docker/frankenphp/php.ini:/usr/local/etc/php/conf.d/99-remoment.ini'
             - './docker/frankenphp/Caddyfile.dev.worker:/etc/caddy/Caddyfile.worker'
             # The entrypoint is mounted too, so it can never be older than the supervisor config above (an image built
             # before profiles failed with "ENV_START_HISTORY_QUEUE cannot be expanded"); profile-env.sh comes from the

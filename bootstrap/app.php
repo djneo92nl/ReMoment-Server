@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
     // would register each one a second time.
     ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(\App\Http\Middleware\ServeFilesThroughCaddy::class);
         // EnforceProfile is prepended: it must answer before route model binding turns a gated URL into a 404.
         $middleware->web(prepend: [EnforceProfile::class, \App\Http\Middleware\WarnWhenExposed::class], append: [\App\Http\Middleware\ResolveOwner::class, RedirectToSetupWizard::class]);
         $middleware->api(prepend: [EnforceProfile::class, \App\Http\Middleware\WarnWhenExposed::class], append: [\App\Http\Middleware\ResolveOwner::class, NowHumming::class]);

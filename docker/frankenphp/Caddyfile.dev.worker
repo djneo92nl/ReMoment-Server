@@ -1,7 +1,7 @@
 {
 	# Development, Octane worker mode (FRANKENPHP_MODE=worker, docs/architecture/frankenphp.md), two ports as in Caddyfile.dev: the app boots once per worker and
 	# stays in memory, so a request costs milliseconds instead of a full framework boot. Costs RAM per worker; opt-in.
-	# Selected by start-container (CADDYFILE). Keep the site block in step with Caddyfile.
+	# Selected by start-container (CADDYFILE). The site block lacks the tuning of the classic Caddyfile.
 	admin off
 	auto_https off
 	persist_config off
@@ -9,7 +9,8 @@
 		num_threads {$FRANKENPHP_THREADS:4}
 		worker {
 			file /var/www/html/public/frankenphp-worker.php
-			# Needs num_threads above to be larger than this: the other threads still serve /stream, uploads and so on.
+			# Every request that is not a static file goes to these workers, /stream included: as many slow transfers as
+			# there are workers block the app. The tuning of the classic Caddyfile (sendfile, max_threads, encode) is not here yet.
 			num {$FRANKENPHP_WORKERS:2}
 			# A worker restarts itself after MAX_REQUESTS requests (env, default 500 from start-container) to cap leaks.
 		}

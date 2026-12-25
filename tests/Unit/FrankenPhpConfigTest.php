@@ -63,4 +63,34 @@ class FrankenPhpConfigTest extends TestCase
         $this->assertStringContainsString('Caddyfile.worker', file_get_contents(base_path('docker/frankenphp/Dockerfile')));
         $this->assertStringContainsString('Caddyfile.dev.worker:/etc/caddy/Caddyfile.worker', file_get_contents(base_path('compose.yaml')));
     }
+
+    #[DataProvider('threads')]
+    public function test_start_container_picks_a_thread_maximum_frankenphp_accepts(string $profile, array $env, string $expected): void
+    {
+        $script = file_get_contents(base_path('docker/8.4/start-container'));
+        preg_match('/(# FRANKENPHP_MODE.*?)exec \/usr\/bin\/supervisord/s', $script, $m);
+
+        $result = Process::env(['PROFILE' => $profile, 'FRANKENPHP_THREADS' => '', 'FRANKENPHP_MAX_THREADS' => '', ...$env])
+            ->run(['bash', '-c', $m[1].'echo "$FRANKENPHP_THREADS $FRANKENPHP_MAX_THREADS"']);
+
+        $this->assertSame($expected, trim($result->output()));
+    }
+
+    public static function threads(): array
+    {
+        return [
+            'default' => ['standard', [], '4 16'],
+            'control stays small' => ['control', [], '4 6'],
+            'set by hand' => ['control', ['FRANKENPHP_MAX_THREADS' => '10'], '4 10'],
+            'never below num_threads' => ['standard', ['FRANKENPHP_THREADS' => '20'], '20 20'],
+        ];
+    }
+
+    public function test_the_classic_caddyfiles_differ_only_in_their_ports(): void
+    {
+        $site = fn (string $file) => preg_replace('/^.*?\n:[^\n]*\{\n|^[ \t]*(#[^\n]*)?\n/sm', '', file_get_contents(base_path("docker/frankenphp/{$file}")));
+
+        $this->assertStringContainsString('env REMOMENT_SENDFILE 1', $site('Caddyfile'));
+        $this->assertSame($site('Caddyfile'), $site('Caddyfile.dev'));
+    }
 }

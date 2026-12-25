@@ -32,6 +32,8 @@ services:
             PROFILE: '${PROFILE:-standard}'
             # FrankenPHP PHP threads serving requests concurrently (docker/frankenphp/Caddyfile).
             FRANKENPHP_THREADS: '${FRANKENPHP_THREADS:-4}'
+            # The most it may grow to when all are busy; empty = 16, or 6 in the control profile (start-container).
+            FRANKENPHP_MAX_THREADS: '${FRANKENPHP_MAX_THREADS:-}'
             # classic (default) | worker (Octane, opt-in, Standard and Full only; costs RAM per worker, docs/architecture/frankenphp.md).
             FRANKENPHP_MODE: '${FRANKENPHP_MODE:-classic}'
             FRANKENPHP_WORKERS: '${FRANKENPHP_WORKERS:-2}'

@@ -7,12 +7,24 @@ Production and development serve the web UI and REST API with **FrankenPHP** (Ca
 | File | Role |
 |---|---|
 | `docker/frankenphp/Dockerfile` | Production app image, `FROM dunglas/frankenphp:1-php8.4` (Debian, thread-safe PHP). Adds the PHP extensions, ffmpeg, fpcalc, librsvg, supervisor, Node and Composer (the Ansible deploy runs `composer` and `npm` inside the container). Build context is `./docker` |
-| `docker/frankenphp/Caddyfile` | `admin off`, `auto_https off`, listens on `:{$APP_PORT:80}`, root `public/`, 300 MB request body limit, `php_server` |
-| `docker/frankenphp/php.ini` | Same limits as the Sail image (300M uploads, `variables_order=EGPCS`) |
+| `docker/frankenphp/Caddyfile` | `admin off`, `auto_https off`, listens on `:{$APP_PORT:80}`, root `public/`, 300 MB request body limit, compression, asset caching, file sending, `php_server` (see Tuning) |
+| `docker/frankenphp/php.ini` | Same limits as the Sail image (300M uploads, `variables_order=EGPCS`) and OPcache's interned strings buffer |
 | `docker/8.4/supervisord.prod.conf` | `[program:php]` runs `frankenphp run`; queue workers, scheduler and `device:listen` are unchanged (CLI `php`, symlinked to `/usr/bin/php`) |
-| `docker-compose.prod.yml` | Builds the image; `FRANKENPHP_THREADS` (default 4) sets the PHP threads that serve requests concurrently |
+| `docker-compose.prod.yml` | Builds the image; `FRANKENPHP_THREADS` (default 4) sets the PHP threads that serve requests concurrently, `FRANKENPHP_MAX_THREADS` how far they may grow |
 
-Development (`compose.yaml`) builds the same image with `DEV=true` (adds xdebug and pcov, both off until asked) and image name `remoment/app-dev`; the Sail image (`docker/8.4/Dockerfile`) is no longer used by compose. It differs from production in three files: `docker/frankenphp/Caddyfile.dev` (listens on 80 and `APP_PORT_ALT`, replacing the old `php-alt` `artisan serve`, because Docker Desktop drops port bindings when two host ports share a container port), `docker/8.4/supervisord.conf`, and bind mounts of the Caddyfiles and of `start-container` (the entrypoint can then never be older than the supervisor config; it runs as `bash start-container` because the file is not executable on the host). `composer dev` on the host (Herd) still uses `artisan serve`.
+Development (`compose.yaml`) builds the same image with `DEV=true` (adds xdebug and pcov, both off until asked) and image name `remoment/app-dev`; the Sail image (`docker/8.4/Dockerfile`) is no longer used by compose. It differs from production in these files: `docker/frankenphp/Caddyfile.dev` (listens on 80 and `APP_PORT_ALT`, replacing the old `php-alt` `artisan serve`, because Docker Desktop drops port bindings when two host ports share a container port), `docker/8.4/supervisord.conf`, and bind mounts of the Caddyfiles, `php.ini` and `start-container` (the entrypoint can then never be older than the supervisor config; it runs as `bash start-container` because the file is not executable on the host). `composer dev` on the host (Herd) still uses `artisan serve`.
+
+## Tuning (classic mode)
+
+Measured on the dev server, 2026-12-25.
+
+- **Caddy sends the local files.** `php_server` sets `REMOMENT_SENDFILE`; `App\Http\Middleware\ServeFilesThroughCaddy` then lets every `response()->file()` / `->download()` answer with only an `X-Accel-Redirect` path, and the `intercept` block sends the file (Range, HEAD and the DLNA headers included). Before, a stream held one of the 4 PHP threads while it played, so four streams blocked the API (`/api/info` took 9 s), and PHP cut every transfer after 30 s: in thread-safe PHP `max_execution_time` is wall-clock time. A temporary file with `deleteFileAfterSend()` must not go this way: PHP deletes it before Caddy opens it (see `DiagnosticsController`).
+- **No time limit on what PHP still sends** (remote disks, `/cloud-stream`, any other web server): the same middleware calls `set_time_limit(0)` for file and streamed responses. Other requests keep the 30 s.
+- **Threads grow when all are busy.** `FRANKENPHP_THREADS` (4) are always there, `FRANKENPHP_MAX_THREADS` (empty: 16, Control 6) is the most; idle extra ones stop again. A player's long poll (`commands?wait=25`) holds a thread for up to 25 s. A request may use up to `memory_limit` (128 MB), so keep it low on a 1 GB board.
+- **Compression** (`encode`): `/devices` is 337 KB of HTML, 15 to 17 KB on the wire. `/build/assets/*` has a hash in the name and is cached for a year.
+- **OPcache**: `interned_strings_buffer` 32 MB; the default 8 MB was full. The other defaults have room (1670 of 16229 scripts, 48 of 128 MB).
+
+Not measured on a Pi.
 
 ## Modes: classic and worker
 
@@ -21,7 +33,9 @@ Development (`compose.yaml`) builds the same image with `DEV=true` (adds xdebug 
 | Mode | Caddyfile (prod / dev) | What it is |
 |---|---|---|
 | `classic` (default) | `Caddyfile` / `Caddyfile.dev` | every request boots the app |
-| `worker` | `Caddyfile.worker` / `Caddyfile.dev.worker` | **Octane**: `FRANKENPHP_WORKERS` (default 2) workers boot the app once and keep it in memory; `MAX_REQUESTS` (default 500) makes a worker restart itself to cap leaks; the other `FRANKENPHP_THREADS` still serve what is not PHP-worker work |
+| `worker` | `Caddyfile.worker` / `Caddyfile.dev.worker` | **Octane**: `FRANKENPHP_WORKERS` (default 2) workers boot the app once and keep it in memory; `MAX_REQUESTS` (default 500) makes a worker restart itself to cap leaks |
+
+**In worker mode every request that is not a static file goes to the workers**, `/stream` included (`try_files` ends at the worker script), so with 2 workers two slow transfers block the app. The tuning above is only in the classic Caddyfiles.
 
 Worker mode is opt-in and **refused in the Control profile** (start-container falls back to classic with a message): it costs RAM per worker on the board that is the floor. Pieces: `laravel/octane` (composer), `config/octane.php` (server `frankenphp`, default flush/listeners), `public/frankenphp-worker.php` (Octane's stub, as `octane:install` writes it). Try it in dev with `FRANKENPHP_MODE=worker` in `.env`, then `docker compose up -d --force-recreate`; code changes then need `docker compose exec laravel.test supervisorctl restart php`, because the app is not re-read per request.
 
@@ -36,6 +50,7 @@ No finding that serves wrong data across requests. Request state is already in `
 
 ### Still to do before worker mode is more than a trial
 
+- Bring the Tuning section to `Caddyfile.worker` (sending files through Caddy first). Note that `set_time_limit(0)` in a worker may outlive the request.
 - **Memory soak** on a 1 GB Pi 2/3 over several days: RSS per worker, growth between restarts, with 6 listening devices. Set `FRANKENPHP_WORKERS` and `MAX_REQUESTS` from it.
 - **Hardware check run** (`scripts/hardware-check`) with `FRANKENPHP_MODE=worker`, to compare with classic (roadmap 9b item 4).
 - Verify the two items above (`config()` mutation reachability, Livewire under workers: file uploads at `/settings/storage`, `wire:poll`, the MCP endpoint's `ApiBridge` request swap).
@@ -51,7 +66,7 @@ The base image is multi-arch (amd64, arm64, arm/v7). Nothing in the Dockerfile o
 - Caddy runs as `sail` and binds port 80 through `setcap cap_net_bind_service` on the `frankenphp` binary.
 - Healthcheck: the base image probes Caddy's admin API on :2019, which is off here, so the Dockerfile replaces it with a request for `/robots.txt` on `APP_PORT` (served by Caddy, no PHP boot). It shows whether Caddy answers, not whether PHP works. Found when the Manager showed the first production `app` as `unhealthy`; unverified until the rebuilt image runs there.
 - Caddy state lives in `/data` and `/config` (`XDG_*` set in supervisor); nothing persists, there are no certificates.
-- `/stream/{track}` (Range requests) and uploads work as before. A new proxy in front would need its own body limit.
+- Uploads work as before. A new proxy in front would need its own body limit.
 - Verified on arm64: `/api/info` 200, a 50 MB POST through the body limit, PHP 8.4 ZTS with pcntl, sockets, gd, imagick, redis, igbinary, pdo_mysql, opcache.
 
 ## Not done

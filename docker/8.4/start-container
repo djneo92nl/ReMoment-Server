@@ -41,6 +41,14 @@ else
         echo "start-container: FRANKENPHP_MODE=worker is not available in the control profile, using classic" >&2
         FRANKENPHP_MODE=classic
     fi
+    # Busy threads may grow to this many (classic mode): a request can take up to memory_limit, so Control (1 GB) stays small.
+    : "${FRANKENPHP_THREADS:=4}"
+    if [ -z "$FRANKENPHP_MAX_THREADS" ]; then
+        FRANKENPHP_MAX_THREADS=16
+        [ "$(printf '%s' "${PROFILE:-standard}" | tr '[:upper:]' '[:lower:]')" = "control" ] && FRANKENPHP_MAX_THREADS=6
+    fi
+    # FrankenPHP does not start with a maximum below num_threads.
+    [ "$FRANKENPHP_MAX_THREADS" -lt "$FRANKENPHP_THREADS" ] 2>/dev/null && FRANKENPHP_MAX_THREADS="$FRANKENPHP_THREADS"
     case "$FRANKENPHP_MODE" in
         worker) CADDYFILE=/etc/caddy/Caddyfile.worker ;;
         classic) CADDYFILE=/etc/caddy/Caddyfile ;;
@@ -49,6 +57,6 @@ else
             CADDYFILE=/etc/caddy/Caddyfile
             ;;
     esac
-    export CADDYFILE FRANKENPHP_WORKERS MAX_REQUESTS
+    export CADDYFILE FRANKENPHP_THREADS FRANKENPHP_MAX_THREADS FRANKENPHP_WORKERS MAX_REQUESTS
     exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf
 fi

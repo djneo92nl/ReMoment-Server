@@ -8,7 +8,7 @@ use App\Jobs\BuildSdCardExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** Admin actions for the SD card artwork zips (one per background size) on /settings/clients. */
 class ArtworkExportController extends Controller
@@ -25,12 +25,12 @@ class ArtworkExportController extends Controller
         return back()->with('success', "Building the {$size} SD card artwork zip. Refresh this page in a minute to download it.");
     }
 
-    public function download(Request $request): StreamedResponse
+    public function download(Request $request): BinaryFileResponse
     {
         $size = (string) $request->query('size', ArtworkBackgrounds::DEFAULT);
 
         abort_unless(ArtworkBackgrounds::isSize($size) && SdCardExport::meta($size) !== null, 404);
 
-        return Storage::disk('local')->download(SdCardExport::zipPath($size), SdCardExport::downloadName($size), ['Content-Type' => 'application/zip']);
+        return response()->download(Storage::disk('local')->path(SdCardExport::zipPath($size)), SdCardExport::downloadName($size), ['Content-Type' => 'application/zip']);
     }
 }

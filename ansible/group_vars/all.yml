@@ -88,6 +88,7 @@ queue_workers: 2
 # worker; refused in the control profile, still a trial: see "Still to do" in the doc).
 frankenphp_mode: classic
 frankenphp_threads: 4        # PHP threads serving requests at the same time; lower on a 1 GB board
+frankenphp_max_threads: ''   # the most it may grow to when all are busy; empty = 16, or 6 in the control profile
 frankenphp_workers: 2        # worker mode only
 frankenphp_max_requests: 500 # worker mode only: a worker restarts itself after this many requests
 

@@ -6,6 +6,8 @@
 	frankenphp {
 		# PHP threads. Default is 2 x CPU; a Pi 2 (1 GB) stays small.
 		num_threads {$FRANKENPHP_THREADS:4}
+		# Extra threads started when all are busy (a player's long poll holds one for 25 s) and stopped again when idle.
+		max_threads {$FRANKENPHP_MAX_THREADS:16}
 	}
 }
 
@@ -17,5 +19,28 @@
 		max_size 300MB
 	}
 
-	php_server
+	# HTML, JSON, CSS and JS; Caddy leaves audio and images alone.
+	encode zstd br gzip
+
+	# Vite puts a content hash in the name, so a file never changes. `file`: a missing one must not be remembered.
+	@built {
+		path /build/assets/*
+		file
+	}
+	header @built Cache-Control "public, max-age=31536000, immutable"
+
+	# PHP answers a local file with only its path (App\Http\Middleware\ServeFilesThroughCaddy) and is free again; Caddy sends the bytes.
+	intercept {
+		@accel header X-Accel-Redirect *
+		handle_response @accel {
+			root * /
+			rewrite * {resp.header.X-Accel-Redirect}
+			header -X-Accel-Redirect
+			file_server
+		}
+	}
+
+	php_server {
+		env REMOMENT_SENDFILE 1
+	}
 }
