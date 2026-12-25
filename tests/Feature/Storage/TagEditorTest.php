@@ -374,7 +374,7 @@ class TagEditorTest extends TestCase
         $this->assertSame(2, Track::count());
 
         // Retagging the second like the first lands both on the same album; the merge command still runs clean.
-        $second = File::orderByDesc('id')->first();
+        $second = File::where('path', 'b/1.mp3')->firstOrFail(); // not by id: the order files are scanned in differs per system
         $this->editor()->edit($second, ['title' => 'Same Song', 'album' => 'LP'], organize: false);
 
         $this->assertSame(1, Album::count());

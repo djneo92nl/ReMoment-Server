@@ -941,6 +941,22 @@ TABLE storage_locations [autoincrement]
   idx storage_locations_name_unique UNIQUE (name)
   fk (library_owner_id) -> library_owners(id) ON DELETE SET NULL ON UPDATE NO ACTION
 
+TABLE suggested_artists [autoincrement]
+  col created_at datetime NULL default=-
+  col dismissed_at datetime NULL default=-
+  col id integer NOT NULL default=- pk=1
+  col image_url text NULL default=-
+  col mbid varchar NULL default=-
+  col name varchar NOT NULL default=-
+  col name_key varchar NOT NULL default=-
+  col score double NOT NULL default='0'
+  col seeds text NOT NULL default=-
+  col spotify_checked_at datetime NULL default=-
+  col spotify_id varchar NULL default=-
+  col updated_at datetime NULL default=-
+  idx suggested_artists_name_key_unique UNIQUE (name_key)
+  idx suggested_artists_score_index INDEX (score)
+
 TABLE sync_artifacts [autoincrement]
   col created_at datetime NULL default=-
   col error varchar NULL default=-
@@ -1055,6 +1071,8 @@ TABLE wanted_tracks [autoincrement]
   col id integer NOT NULL default=- pk=1
   col image_url text NULL default=-
   col source varchar NOT NULL default='manual'
+  col spotify_checked_at datetime NULL default=-
+  col spotify_uri varchar NULL default=-
   col title varchar NOT NULL default=-
   col title_key varchar NOT NULL default=-
   col track_id integer NULL default=-

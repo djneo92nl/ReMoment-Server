@@ -1048,6 +1048,24 @@ TABLE storage_locations [engine=InnoDB collation=utf8mb4_unicode_ci]
   idx storage_locations_name_unique UNIQUE BTREE (name)
   fk storage_locations_library_owner_id_foreign (library_owner_id) -> library_owners(id) ON DELETE SET NULL ON UPDATE RESTRICT
 
+TABLE suggested_artists [engine=InnoDB collation=utf8mb4_unicode_ci]
+  col created_at timestamp NULL default=NULL
+  col dismissed_at timestamp NULL default=NULL
+  col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
+  col image_url text NULL default=NULL collate=utf8mb4_unicode_ci
+  col mbid varchar(36) NULL default=NULL collate=utf8mb4_unicode_ci
+  col name varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col name_key varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
+  col score double NOT NULL default=0
+  col seeds longtext NOT NULL default=- collate=utf8mb4_bin
+  col spotify_checked_at timestamp NULL default=NULL
+  col spotify_id varchar(64) NULL default=NULL collate=utf8mb4_unicode_ci
+  col updated_at timestamp NULL default=NULL
+  idx PRIMARY UNIQUE BTREE (id)
+  idx suggested_artists_name_key_unique UNIQUE BTREE (name_key)
+  idx suggested_artists_score_index INDEX BTREE (score)
+  check seeds json_valid(`seeds`)
+
 TABLE sync_artifacts [engine=InnoDB collation=utf8mb4_unicode_ci]
   col created_at timestamp NULL default=NULL
   col error varchar(500) NULL default=NULL collate=utf8mb4_unicode_ci
@@ -1177,6 +1195,8 @@ TABLE wanted_tracks [engine=InnoDB collation=utf8mb4_unicode_ci]
   col id bigint(20) unsigned NOT NULL default=- extra=auto_increment
   col image_url text NULL default=NULL collate=utf8mb4_unicode_ci
   col source varchar(12) NOT NULL default='manual' collate=utf8mb4_unicode_ci
+  col spotify_checked_at timestamp NULL default=NULL
+  col spotify_uri varchar(64) NULL default=NULL collate=utf8mb4_unicode_ci
   col title varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
   col title_key varchar(255) NOT NULL default=- collate=utf8mb4_unicode_ci
   col track_id bigint(20) unsigned NULL default=NULL
