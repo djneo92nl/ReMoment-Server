@@ -2,7 +2,7 @@
 
 One registry and one settings page for the keys of the external services, so each service is not its own form, storage rule and health probe, and so a hosted relay can later stand in for the user's own keys without a rewrite. Every public install brings its own keys (Spotify Development Mode allows 5 users per Client ID; Last.fm, Discogs, AcoustID and TheAudioDB have their own terms).
 
-Page: **Settings › Services & keys** (`/settings/services`, admin login, Livewire `App\Livewire\ServiceCredentialsManager`). Services in 1.0: Spotify, Last.fm, Discogs, AcoustID, TheAudioDB, and Jellyfin (a media server on your own network, for TV now playing and its watch lists). Jellyfin is also a row of `media_servers` that points at these credentials (`credential = 'jellyfin'`); saving a complete key creates the row through the declaration's `onChanged` hook, see [media-servers.md](media-servers.md).
+Page: **Settings › Services & keys** (`/settings/services`, admin login, Livewire `App\Livewire\ServiceCredentialsManager`). Services in 1.0: Spotify, Last.fm, ListenBrainz, Discogs, AcoustID, TheAudioDB, and Jellyfin (a media server on your own network, for TV now playing and its watch lists). Jellyfin is also a row of `media_servers` that points at these credentials (`credential = 'jellyfin'`); saving a complete key creates the row through the declaration's `onChanged` hook, see [media-servers.md](media-servers.md).
 
 ## The registry
 
@@ -19,7 +19,7 @@ Everything reads through it:
 | `save($id, $values)` | empty secret = keep; empty other field = clear; runs `onChanged` |
 | `secretSettingKeys()` | the keys the backup and the diagnostics bundle must leave out |
 
-The clients use it: `SpotifyTokenService` (`clientId()`/`clientSecret()` delegate), `SpotifyLibraryApi`, `LastfmSessionService`, `LastfmInfoClient`, `DiscogsClient`, `AudioDbClient`, `AcoustIdStage`, and the probes in `ExternalServices`. A new client reads its key and base URL the same way, never `config()` or a URL constant.
+The clients use it: `SpotifyTokenService` (`clientId()`/`clientSecret()` delegate), `SpotifyLibraryApi`, `LastfmSessionService`, `ListenBrainzClient`, `DiscogsClient`, `AudioDbClient`, `AcoustIdStage`, and the probes in `ExternalServices`. A new client reads its key and base URL the same way, never `config()` or a URL constant.
 
 ### Settings keys
 
@@ -27,13 +27,14 @@ The clients use it: `SpotifyTokenService` (`clientId()`/`clientSecret()` delegat
 |---|---|---|---|
 | Spotify | `client_id` (`spotify_client_id`), `client_secret` (`spotify_client_secret`, secret) | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`; `SPOTIFY_API_URL` for the address | `https://api.spotify.com/v1` |
 | Last.fm | `api_key` (`lastfm_api_key`, secret), `shared_secret` (`lastfm_shared_secret`, secret) | `LASTFM_API_KEY`, `LASTFM_SHARED_SECRET` | `https://ws.audioscrobbler.com/2.0` |
+| ListenBrainz | `token` (`listenbrainz_token`, secret; most of it works without) | `LISTENBRAINZ_TOKEN` | `https://api.listenbrainz.org/1` (similar artists use the fixed `labs.api.listenbrainz.org`) |
 | Discogs | `token` (`discogs_token`, secret) | `DISCOGS_TOKEN` | `https://api.discogs.com` |
 | AcoustID | `api_key` (`acoustid_api_key`, secret) | `ACOUSTID_API_KEY` | `https://api.acoustid.org/v2` |
 | TheAudioDB | `api_key` (`audiodb_api_key`, secret, optional) | `AUDIODB_API_KEY` (default `123`, the public test key) | `https://www.theaudiodb.com/api/v1/json` |
 
 Base-URL override keys are `{id}_base_url`. An `.env`-only install behaves exactly as before: the setting is empty, the fallback is used.
 
-## Adding a service (Deezer, ListenBrainz, Tidal)
+## Adding a service (Deezer, Tidal)
 
 Add one `new ServiceDeclaration(...)` to `ServiceCredentials::declare()` with its fields, base URL, probe ids and steps; add a probe to `ExternalServices::probes()` if it has none; make its client read `ServiceCredentials::value()`/`baseUrl()`. The page, the masking, encryption, backup exclusion and the Test button follow from the declaration. `tests/Feature/ServiceCredentialsTest` checks that every declared probe id exists.
 
@@ -59,6 +60,7 @@ Shown on the page (the declaration's `steps`); sources checked 2026-10-27.
 |---|---|---|
 | Spotify | Dashboard with a Premium account, create an app (Web API), add the redirect URI `{APP_URL}/settings/spotify/callback`, copy Client ID and secret, Connect. Development Mode: 5 users per Client ID | `spotify-app-setup.md` / `spotify-api-audit.md` (earlier research) |
 | Last.fm | API account at `last.fm/api/account/create`, copy key and shared secret, Connect. Non-commercial use only; commercial or research use: contact partners@last.fm; limits are Last.fm's to set | `last.fm/api` and `last.fm/api/tos` (the create page itself needs a login, so its form fields were not read) |
+| ListenBrainz | Log in at listenbrainz.org with a free MusicBrainz account, Settings, copy the User token | the settings page was not read (it needs a login) |
 | Discogs | Settings › Developers › Generate new token | the repository's earlier note (`config/metadata.php`); discogs.com answered 403 to automated fetching, so **limits and terms are unconfirmed**: "check the service's terms" |
 | AcoustID | Register an application at `acoustid.org/new-application`; use the application key, not the personal one. Free for non-commercial use, 3 requests/second; commercial use via acoustid.biz | `acoustid.org/webservice` |
 | Jellyfin | Dashboard › Advanced › API Keys, add a key, paste it; set the server address as Base URL. Used by the Philips TV listener (`Integrations/Jellyfin`) for the title the Jellyfin app plays | the Jellyfin REST API (`GET /Sessions`); **unverified against a real server**: no key was available |

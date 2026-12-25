@@ -63,7 +63,7 @@ class ExternalArtist extends Component
             'failed' => $failed,
             'connected' => (bool) $catalogue?->enabled(),
             'name' => ucfirst($this->provider),
-            'payload' => fn (ExternalItem $t) => ['title' => $t->title, 'artist' => $t->artist, 'album' => null, 'image' => $t->image],
+            'payload' => fn (ExternalItem $t) => ['title' => $t->title, 'artist' => $t->artist, 'album' => null, 'image' => $t->image, 'spotify_id' => $t->id],
         ]);
     }
 }

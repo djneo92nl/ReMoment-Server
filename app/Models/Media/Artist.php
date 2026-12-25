@@ -3,6 +3,7 @@
 namespace App\Models\Media;
 
 use App\Domain\Artwork\LibraryArtwork;
+use App\Domain\Library\ListenCounts;
 use App\Domain\Library\Normalizer;
 use App\Models\Concerns\Favoritable;
 use App\Models\Media\Concerns\HasGenres;
@@ -70,7 +71,7 @@ class Artist extends Model
         return $this->metaValue('country');
     }
 
-    /** The Wikipedia summary when there is one, else the Last.fm bio, else TheAudioDB's. */
+    /** The Wikipedia summary when there is one, else the bio Last.fm gave earlier, else TheAudioDB's. */
     public function bio(): ?string
     {
         return $this->manualValue('bio') ?? $this->metaValue('wikipedia_extract') ?? $this->metaValue('bio') ?? $this->metaValue('audiodb_bio');
@@ -92,14 +93,15 @@ class Artist extends Model
             'mood' => $this->metaValue('mood'),
             'style' => $this->metaValue('style'),
             'tags' => $this->metaJson('tags'),
-            'listeners' => $this->metaInt('lastfm_listeners'),
-            'playcount' => $this->metaInt('lastfm_playcount'),
+            ...ListenCounts::of($this),
         ];
     }
 
+    /** @return list<string> names, closest first: ListenBrainz', else what Last.fm gave earlier */
     public function similarArtists(): array
     {
-        $value = $this->metadata()->where('key', 'similar_artists')->where('source', 'lastfm')->value('value');
+        $bySource = $this->metadata()->where('key', 'similar_artists')->pluck('value', 'source');
+        $value = $bySource['listenbrainz'] ?? $bySource['lastfm'] ?? null;
 
         return $value ? (json_decode($value, true) ?? []) : [];
     }
@@ -120,9 +122,9 @@ class Artist extends Model
     }
 
     /**
-     * Last.fm's similar artists that exist in the library (matched on the name key, so "The National" finds
-     * "National"), in Last.fm's order of relevance, never the artist itself; only artists with an album, so the
-     * app has a page to open. Empty while Last.fm has not been read for this artist.
+     * The similar artists that exist in the library (matched on the name key, so "The National" finds
+     * "National"), closest first, never the artist itself; only artists with an album, so the
+     * app has a page to open. Empty while no source has been read for this artist.
      *
      * @return \Illuminate\Support\Collection<int, static>
      */

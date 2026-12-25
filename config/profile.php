@@ -68,7 +68,7 @@ return [
         'alerts' => ['label' => 'Alerts, health and backup', 'profiles' => ['control', 'standard', 'full']],
 
         'library' => ['label' => 'Library browsing, playlists, library cache, artwork prerender, Spotify browse', 'profiles' => ['standard', 'full']],
-        'enrichment' => ['label' => 'Metadata enrichment (MusicBrainz, Wikipedia, Last.fm, lyrics ...)', 'profiles' => ['standard', 'full']],
+        'enrichment' => ['label' => 'Metadata enrichment (MusicBrainz, Wikipedia, ListenBrainz, lyrics ...)', 'profiles' => ['standard', 'full']],
         'podcasts' => ['label' => 'Podcasts: RSS subscriptions, episodes streamed to speakers, resume', 'profiles' => ['standard', 'full']],
         'dlna' => ['label' => 'DLNA servers and scan', 'profiles' => ['standard', 'full']],
         'file_storage' => ['label' => 'Own files: storage locations, indexing, import, streaming to speakers', 'profiles' => ['standard', 'full']],
@@ -96,7 +96,7 @@ return [
         'analysis' => ['api/library/tracks/*/mixes-with', 'api/library/tracks/*/similar', 'api/devices/*/library/play-similar', 'api/library/journey', 'api/devices/*/library/play-journey', 'settings/analysis', 'settings/analysis/*', 'api/admin/analysis', 'api/admin/analysis/*', 'settings/library-health', 'settings/library-health/*', 'api/library/health', 'api/library/health/*'],
         'catalogue' => [
             'api/library/wishlist', 'api/library/new-releases', 'api/library/wanted-tracks', 'api/library/wanted-tracks/*',
-            'api/library/catalogue/*', 'api/library/physical', 'api/library/physical/*', 'api/library/artists/*/discography',
+            'api/library/catalogue/*', 'api/library/physical', 'api/library/physical/*', 'api/library/artists/*/discography', 'api/devices/*/library/play-wishlist', 'api/library/suggested-artists/*',
             'library/wishlist', 'library/collection',
         ],
         'file_storage' => [

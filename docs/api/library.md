@@ -57,9 +57,9 @@ Streaming is never merged with local: `albums` are those with a track in one lib
 
 **`artwork`** is the artist's own photo (`photo` meta, else TheAudioDB thumb, else the Spotify image) through the artwork pipeline, square `proxy_*` keys; `null` when the artist has none or while it is processed (queued). Unlike `ArtistItem.artwork` it never falls back to an album cover, so a client can choose its own fallback (the Moment tablet's now playing shows the photo, else the cover). Additive.
 
-**`related_artists`** — `[ { "id", "name", "artwork": LibraryArtwork|null }, … ]`: the artist's Last.fm similar artists (stored by the Last.fm enrichment as `similar_artists`) that exist in the library and have albums, so every `id` opens with `GET /api/library/artists/{id}`. Matched on the name key (`Normalizer::artist`), most relevant first (Last.fm's order), never the artist itself, at most 12. `artwork` is the artist's image, the same one `ArtistItem.artwork` shows in the artist lists: their photo, else the cover of their most played album; `null` while it is processed. Empty array while Last.fm has not been read for the artist or none of the similar artists is in the library. Additive; same `422 not_available_in_profile` as the rest of the library under the Control profile.
+**`related_artists`** — `[ { "id", "name", "artwork": LibraryArtwork|null }, … ]`: the artist's similar artists (ListenBrainz, else what Last.fm gave earlier; stored as `similar_artists`) that exist in the library and have albums, so every `id` opens with `GET /api/library/artists/{id}`. Matched on the name key (`Normalizer::artist`), most relevant first (the source's order), never the artist itself, at most 12. `artwork` is the artist's image, the same one `ArtistItem.artwork` shows in the artist lists: their photo, else the cover of their most played album; `null` while it is processed. Empty array while no source has been read for the artist or none of the similar artists is in the library. Additive; same `422 not_available_in_profile` as the rest of the library under the Control profile.
 
-**ArtistDetails** — `{ "type": "group"|"person"|…|null, "country": "GB"|null, "area": "London"|null, "begin_date": "1994"|null, "end_date": null, "bio": "…"|null, "wikipedia_url": "…"|null, "links": { "official": "…", "discogs": "…", … } }`. `bio` is the Wikipedia summary, else the Last.fm bio. Dates are MusicBrainz partial dates (`1994`, `1994-05`, `1994-05-12`). `links` keys that may occur: `official`, `wikidata`, `wikipedia`, `discogs`, `allmusic`, `lastfm`, `bandcamp`, `songkick`, `youtube`, `twitter`, `instagram`, `facebook`, `spotify`, `apple_music`, `deezer`, `tidal`. Besides: `"images": { "thumb": "https://…", "fanart": "…", "logo": "…", "banner": "…" }` (TheAudioDB, any key may be absent; remote originals), `"mood"`, `"style"`, `"tags": ["Shoegaze", …]` (Last.fm), `"listeners"`, `"playcount"` (Last.fm, integers). Every field is filled in as enrichment reaches the artist (see `docs/architecture/metadata-enrichment.md`), so all may be `null`/empty.
+**ArtistDetails** — `{ "type": "group"|"person"|…|null, "country": "GB"|null, "area": "London"|null, "begin_date": "1994"|null, "end_date": null, "bio": "…"|null, "wikipedia_url": "…"|null, "links": { "official": "…", "discogs": "…", … } }`. `bio` is the Wikipedia summary, else the bio Last.fm gave earlier. Dates are MusicBrainz partial dates (`1994`, `1994-05`, `1994-05-12`). `links` keys that may occur: `official`, `wikidata`, `wikipedia`, `discogs`, `allmusic`, `lastfm`, `bandcamp`, `songkick`, `youtube`, `twitter`, `instagram`, `facebook`, `spotify`, `apple_music`, `deezer`, `tidal`. Besides: `"images": { "thumb": "https://…", "fanart": "…", "logo": "…", "banner": "…" }` (TheAudioDB, any key may be absent; remote originals), `"mood"`, `"style"`, `"tags": ["Shoegaze", …]`, `"listeners"`, `"playcount"` (integers) and `"listeners_source"` (`listenbrainz` or `lastfm`: where both numbers come from; ListenBrainz has far fewer users, so never compare numbers of different sources). Every field is filled in as enrichment reaches the artist (see `docs/architecture/metadata-enrichment.md`), so all may be `null`/empty.
 
 ### `GET /api/library/albums/{id}?device_id=`
 
@@ -78,12 +78,14 @@ Streaming is never merged with local: `albums` are those with a track in one lib
     "release_date": "2003-09-15", "country": "GB", "track_count": 14, "disc_count": 1,
     "summary": "…", "wikipedia_url": "…", "format": "Vinyl, LP, Album", "mood": "Dreamy", "style": "Rock/Pop", "theme": null,
     "rating": 8.7, "tags": ["Alternative Rock"], "credits": { "producer": ["Rich Costey"] }, "discogs_url": "…",
-    "listeners": 1200, "playcount": 99000
+    "listeners": 1200, "playcount": 99000, "listeners_source": "listenbrainz"
   },
   "playable": true,
-  "tracks": [ { "id": 34, "name": "Intro", "duration": 213, "playable": true, "favorite": false, "details": TrackDetails } ]
+  "tracks": [ { "id": 34, "name": "Intro", "duration": 213, "playable": true, "favorite": false, "number": 1, "disc": 1, "details": TrackDetails } ]
 }
 ```
+
+`tracks` are in album order (disc, number, then tracks without one). `number` and `disc` are the track's own position from its tags, `null` when it has none; show `number` rather than counting rows, since the library may lack tracks of the album.
 
 `sources` lists where the album's visible tracks come from: `files`, `dlna` and/or `spotify`, in that order (a track merged from both counts for both; `App\Domain\Library\LibrarySources::ofTracks`). Playlists (`GET /api/library/playlists/{id}`) have the same field.
 

@@ -107,7 +107,7 @@
                             @if($sTrack['local'])
                                 <span class="text-xs text-gray-500 flex-shrink-0">In library</span>
                             @endif
-                            <button type="button" wire:click="toggleWant(@js(['title' => $sTrack['name'], 'artist' => $sTrack['artist'], 'album' => $sTrack['album'], 'image' => $sTrack['image']]))" @click.stop data-test="want-{{ $sTrack['id'] }}"
+                            <button type="button" wire:click="toggleWant(@js(['title' => $sTrack['name'], 'artist' => $sTrack['artist'], 'album' => $sTrack['album'], 'image' => $sTrack['image'], 'spotify_id' => $sTrack['id']]))" @click.stop data-test="want-{{ $sTrack['id'] }}"
                                     aria-label="{{ $sTrack['wished'] ? 'Take off the wishlist' : 'Add to the wishlist' }}" title="{{ $sTrack['wished'] ? 'On the wishlist' : 'Want to buy or rip this song' }}"
                                     class="flex-shrink-0 text-xs {{ $sTrack['wished'] ? 'text-amber-500' : 'text-gray-400 dark:text-stone-500' }}"><i class="fa-{{ $sTrack['wished'] ? 'solid' : 'regular' }} fa-star"></i></button>
                         </div>

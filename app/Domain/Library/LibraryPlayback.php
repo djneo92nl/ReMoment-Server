@@ -284,6 +284,22 @@ class LibraryPlayback
     }
 
     /**
+     * Plays Spotify tracks the library does not hold, in the given order (at most MAX_SPOTIFY_URIS).
+     *
+     * @param  Collection<int, string>  $uris
+     */
+    public function playSpotifyUris(Device $device, Collection $uris, bool $shuffle = false): PlaybackResult
+    {
+        if ($uris->isEmpty() || !self::canPlaySpotify($device)) {
+            throw new NotPlayableException("Those tracks can't be played from Spotify on {$device->device_name}.");
+        }
+
+        $this->playOnSpotify($device, $uris, shuffle: $shuffle);
+
+        return new PlaybackResult(PlaybackResult::VIA_SPOTIFY, min($uris->count(), self::MAX_SPOTIFY_URIS), $uris->count());
+    }
+
+    /**
      * Plays an item of an external catalogue without it being in the library (a search or "More on Spotify" result):
      * Spotify as the album or artist context, or the track URI. Other providers join with workstream 5.
      */

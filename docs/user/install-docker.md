@@ -62,7 +62,7 @@ Notes:
 - `COMPOSE_PROFILES` selects containers: `db` (MariaDB, Standard and Full), and for Full the optional `analysis`, `structure`, `stems` and `search` (Meilisearch, unused by the app). Without `db` there is no MariaDB, which is right for Control only. Stream sidecars have their own profiles: `spotify-stream`, `beolink-stream`, `radio-relay`; see the architecture docs `spotify-stream.md`, `beolink-stream.md`, `radio-relay.md`.
 - `APP_PORT` (default 80) is the port the web server listens on. Mosquitto always uses 1883 (MQTT) and 9001 (MQTT over WebSocket).
 - Own music: `MUSIC_DIR` (default `/srv/music`) and `LIBRARY_DIR` (default `/srv/library`) are mounted into the app at the same paths; create them first. Add both as storage locations later at `/settings/storage`.
-- API keys (Spotify, Last.fm, Discogs, ...) are better entered in the web UI at `/settings/services`; `.env` works as a fallback.
+- API keys (Spotify, Last.fm, ListenBrainz, Discogs, ...) are better entered in the web UI at `/settings/services`; `.env` works as a fallback.
 
 ## 3. Start
 

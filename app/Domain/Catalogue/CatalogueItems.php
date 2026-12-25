@@ -5,6 +5,7 @@ namespace App\Domain\Catalogue;
 use App\Domain\Artwork\LibraryItemArtwork;
 use App\Domain\Availability\Providers;
 use App\Domain\Library\LibrarySources;
+use App\Domain\Library\SpotifyUri;
 use App\Models\Device;
 use App\Models\Media\Album;
 use App\Models\Media\AlbumAvailability;
@@ -173,5 +174,23 @@ final class CatalogueItems
                     : LibraryItemArtwork::forUrl($covers[$row->id]),
             ];
         })->all();
+    }
+
+    /**
+     * Where a card of this item goes in the web UI: the library's album, else the album's Spotify page (tracks, play, want), else null.
+     *
+     * @param  array<string, mixed>  $item  an item of present()
+     */
+    public static function albumUrl(array $item): ?string
+    {
+        if ($item['album_id'] !== null) {
+            return route('albums.show', $item['album_id']);
+        }
+
+        $answer = array_column($item['availability'], 'external_id', 'provider')[SpotifyAvailability::PROVIDER] ?? null;
+        $id = SpotifyUri::albumId($answer);
+
+        return $id !== null && preg_match('/^[A-Za-z0-9]{10,40}$/D', $id) && app(SpotifyAvailability::class)->enabled()
+            ? route('external.album', ['provider' => 'spotify', 'id' => $id]) : null;
     }
 }

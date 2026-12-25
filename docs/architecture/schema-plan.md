@@ -57,7 +57,8 @@ Columns / secondary indexes / foreign keys come from the MariaDB baseline dump. 
 | `catalogue_artists` | MusicBrainz sync state per artist | 3 | `create_catalogue_tables` | 7/1/1 | M | no | yes |
 | `catalogue_albums` | release-groups of library artists | 3 | `create_catalogue_tables` | 18/5/2 | **M to L** (about 10 per artist) | no | yes |
 | `album_availability` | provider answers (negative cache) | 3 | `create_catalogue_tables` | 11/3/2 | M | no | yes |
-| `wanted_tracks` | wished songs | 3 | `create_wanted_tracks_table` | 13/3/1 | S | no | yes |
+| `wanted_tracks` | wished songs | 3 | `create_wanted_tracks_table`, `add_spotify_uri_to_wanted_tracks` | 15/3/1 | S | no | yes |
+| `suggested_artists` | artists the library lacks, refilled nightly (after the review, 2026-12-24) | 3 | `create_suggested_artists_table` | 12/2/0 | S | no | yes |
 | `physical_items` | CDs, records, tapes | 6 | `create_physical_items_table` | 20/6/2 | S to M | no | yes |
 | `migrations` | Laravel | framework | (by `migrate`) | 3 | S | yes | skipped |
 

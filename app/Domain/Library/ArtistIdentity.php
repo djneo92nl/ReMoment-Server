@@ -7,7 +7,7 @@ use App\Models\Media\Artist;
 use App\Services\MusicBrainz\MusicBrainzClient;
 
 /**
- * Which MusicBrainz / Spotify / Last.fm artist this library artist is, and fetching their data again. A wrong
+ * Which MusicBrainz / Spotify artist this library artist is, and fetching their data again. A wrong
  * match (another artist with the same name) is fixed by a manual id (ArtistOverrides): the data the old match
  * brought is dropped and everything is fetched again from the right one. Search calls are made on the spot and
  * may throw on a network error; the caller shows it.
@@ -15,13 +15,13 @@ use App\Services\MusicBrainz\MusicBrainzClient;
 final class ArtistIdentity
 {
     /** Sources whose rows and `enriched_at` markers belong to the matched external artist. */
-    private const MATCHED = [Enrichment::MUSICBRAINZ, Enrichment::AUDIODB, 'wikipedia'];
+    private const MATCHED = [Enrichment::MUSICBRAINZ, Enrichment::AUDIODB, Enrichment::LISTENBRAINZ, 'wikipedia'];
 
     /** Source name => the enrichment job source it is fetched by. */
     public const SOURCES = [
         Enrichment::MUSICBRAINZ => 'MusicBrainz and Wikipedia',
         Enrichment::AUDIODB => 'TheAudioDB',
-        Enrichment::LASTFM => 'Last.fm',
+        Enrichment::LISTENBRAINZ => 'ListenBrainz',
     ];
 
     /** @return array<string, array{value: ?string, manual: bool}> */
@@ -35,7 +35,6 @@ final class ArtistIdentity
         return [
             'mbid' => ['value' => Enrichment::mbid($artist), 'manual' => ArtistOverrides::isSet($artist, 'mbid')],
             'spotify_id' => $row('spotify_id'),
-            'lastfm_name' => ['value' => $artist->metaValue('lastfm_name') ?? $artist->name, 'manual' => ArtistOverrides::isSet($artist, 'lastfm_name')],
             'audiodb_id' => $row('audiodb_id'),
             'wikidata_id' => $row('wikidata_id'),
         ];
@@ -106,12 +105,6 @@ final class ArtistIdentity
         self::refetch($artist, [], spotify: true);
     }
 
-    public static function setLastfmName(Artist $artist, string $name): void
-    {
-        ArtistOverrides::set($artist, 'lastfm_name', trim($name));
-        self::refetch($artist, [Enrichment::LASTFM]);
-    }
-
     /** Goes back to the automatic match for one mapping and fetches again. */
     public static function reset(Artist $artist, string $key): void
     {
@@ -123,7 +116,6 @@ final class ArtistIdentity
                 self::refetch($artist);
             })(),
             'spotify_id' => self::refetch($artist, [], spotify: true),
-            'lastfm_name' => self::refetch($artist, [Enrichment::LASTFM]),
             default => null,
         };
     }
@@ -150,6 +142,9 @@ final class ArtistIdentity
 
         $markers = collect($sources)->flatMap(fn ($s) => $s === Enrichment::MUSICBRAINZ ? [$s, 'wikipedia'] : [$s])->all();
         $artist->metadata()->where('key', 'enriched_at')->whereIn('source', $markers)->delete();
+        if (in_array(Enrichment::LISTENBRAINZ, $sources, true)) {
+            $artist->metadata()->where('key', ListenCounts::CHECKED)->delete();   // the counts follow with the next daily run
+        }
         $artist->unsetRelation('metadata');
 
         $queued = Enrichment::queueArtist($artist);

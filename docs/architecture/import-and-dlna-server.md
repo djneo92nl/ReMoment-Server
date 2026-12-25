@@ -74,6 +74,16 @@ After the file is indexed `LibraryIdentity` merges it with the track the scan cr
 - REST (admin token): `POST /api/admin/import/dlna/plan`, `POST /api/admin/import/dlna`, `GET /api/admin/import/batches`, `GET /api/admin/import/batches/{batch}`, `DELETE /api/admin/import/batches/{batch}` (cancel queued). MCP tool `import_library`. Docs: `docs/api/import.md`.
 - Progress shows on the existing queued-task status (`StorageTasks`) and the alerts layer (`import.failed` when more than N items failed).
 
+### A.5b Deleting a server
+
+`/settings/dlna` > Delete (`DELETE /settings/dlna/{server}`, admin login; `App\Domain\Library\DlnaServerRemover`, job `RemoveDlnaServer` on the storage worker) deletes the server and the library that came from it, without contacting the server.
+
+- A track that is also an own file, or on another DLNA server, only loses this source. All others are removed, also those left with just a Spotify id (Spotify is not a library).
+- Plays stay as text plays. Favourites on removed tracks and their places in playlists are lost. Albums and artists left empty go.
+- Cover addresses on the server are cleared from what stays, so nothing keeps asking for them.
+- Refused while an import from the server is queued or running. The page shows "Deleting…" meanwhile; after a failure the button is back and a second run continues.
+- *Discover servers* lists a server again when it is still on the network, empty until it is scanned.
+
 ### A.6 Risks and open points
 
 - Servers that need the `User-Agent` or `getcontentFeatures.dlna.org: 1` header to serve the original: send both (`getcontentFeatures.dlna.org: 1`, `transferMode.dlna.org: Streaming`).

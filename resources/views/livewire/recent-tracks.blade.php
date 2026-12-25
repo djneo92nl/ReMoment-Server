@@ -23,7 +23,7 @@
                                     class="flex h-9 w-9 items-center justify-center rounded-full text-gray-900 transition hover:bg-gray-200 dark:text-gray-100 dark:hover:bg-stone-800 {{ $shown }}"><i class="fa-solid fa-play text-sm"></i></button>
                         @else
                             {{-- A streaming track: want it (wishlist), never favorite it --}}
-                            <button type="button" wire:click="toggleWant(@js(['title' => $row['title'], 'artist' => $row['artist'], 'album' => null, 'image' => $row['image']]))" data-test="want-{{ $row['id'] }}"
+                            <button type="button" wire:click="toggleWant(@js(['title' => $row['title'], 'artist' => $row['artist'], 'album' => null, 'image' => $row['image'], 'spotify_id' => $row['id']]))" data-test="want-{{ $row['id'] }}"
                                     aria-label="{{ $wished[$row['id']] ? 'Take off the wishlist' : 'Add to the wishlist' }}" title="{{ $wished[$row['id']] ? 'On the wishlist' : 'Want to buy or rip this song' }}"
                                     class="flex h-9 w-9 items-center justify-center transition {{ $wished[$row['id']] ? 'text-amber-500' : $shown.' text-gray-400 hover:text-amber-500 dark:text-gray-500' }}"><i class="fa-{{ $wished[$row['id']] ? 'solid' : 'regular' }} fa-star text-sm"></i></button>
                             <button type="button" wire:click="playExternal('track', '{{ $row['id'] }}')" aria-label="Play {{ $row['title'] }}" title="Play on the pinned player"

@@ -36,10 +36,18 @@ Other providers than Spotify (Deezer, Tidal, media servers) are not built yet; t
 A song wished for from the play history, a radio station or by hand (`wanted_tracks`): something to buy or rip, not an album. One wish per artist and title (spelling differences like "The Band" or "(Remastered 2011)" are one song); household-wide.
 
 ```json
-{ "id": 7, "artist": "Station Band", "title": "Radio Song", "album": "Some LP", "track_id": null, "fulfilled": false, "source": "radio", "wanted_at": "2026-10-28T12:00:00+00:00", "artwork": null }
+{ "id": 7, "artist": "Station Band", "title": "Radio Song", "album": "Some LP", "track_id": null, "spotify_uri": null, "fulfilled": false, "source": "radio", "wanted_at": "2026-10-28T12:00:00+00:00", "artwork": null }
 ```
 
 `track_id` is the library track of the song when there is one. The wish closes (`fulfilled`, and it leaves the wishlist) when that track has an own file or is on a DLNA server; saving it in Spotify does not close it.
+
+`spotify_uri` is where the song can be listened to before it is bought or ripped. A song wished on a Spotify page brings it along; any other is searched once in the background (`catalogue:wanted-tracks`, nightly 03:10, is the safety net) and stored only when artist and title are the same after normalizing. Null means not looked up yet or not found; not found is asked again after 30 days.
+
+```
+POST /api/devices/{id}/library/play-wishlist  { song_id?, shuffle? }   → { status, queued, skipped }
+```
+
+Without `song_id` it plays every open wished song Spotify has, newest first, as one Spotify queue (at most 100); `skipped` counts the ones left out. With `song_id` it plays that song: the library's copy when the device plays it, else Spotify. Wished albums are not part of it. Listening never closes a wish. `422 not_playable` when nothing can play, `403` for a client token. MCP: `play_from_library` with `type: "wishlist"` (optional `id`, `shuffle`).
 
 ## Endpoints
 
@@ -55,7 +63,7 @@ PUT /api/library/catalogue/{id}/ignored  { "ignored": true }   → { "ignored": 
 ```
 
 `availability` for Spotify fills in a little after the first look at an artist's discography (a background lookup; reload to see it), then stays for 180 days (7 for a wished album, 90 when Spotify did not have it). ```
-POST   /api/library/wanted-tracks  { artist, title, album?, image_url?, source?: history|radio|manual|streaming }   → WantedSong   201 new, 200 when it was already wished
+POST   /api/library/wanted-tracks  { artist, title, album?, image_url?, spotify_uri?, source?: history|radio|manual|streaming }   → WantedSong   201 new, 200 when it was already wished
 DELETE /api/library/wanted-tracks/{id}                                                                    → { status: "ok" }
 ```
 

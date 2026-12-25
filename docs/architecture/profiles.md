@@ -34,7 +34,7 @@ Kept in step with `config/profile.php` by `tests/Unit/ProfileDocsTest.php`.
 | `line_in` | Line-in on a node as a stream source (needs a node with the role) | yes | yes | yes |
 | `alerts` | Alerts, health and backup | yes | yes | yes |
 | `library` | Library browsing, playlists, library cache, artwork prerender, Spotify browse | – | yes | yes |
-| `enrichment` | Metadata enrichment (MusicBrainz, Wikipedia, Last.fm, lyrics ...) | – | yes | yes |
+| `enrichment` | Metadata enrichment (MusicBrainz, Wikipedia, ListenBrainz, lyrics ...) | – | yes | yes |
 | `podcasts` | Podcasts: RSS subscriptions, episodes streamed to speakers, resume | – | yes | yes |
 | `dlna` | DLNA servers and scan | – | yes | yes |
 | `file_storage` | Own files: storage locations, indexing, import, streaming to speakers | – | yes | yes |

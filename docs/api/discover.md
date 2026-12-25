@@ -1,6 +1,6 @@
 # Discover API: `GET /api/library/discover`
 
-The Discover shelves as data (workstream 4): a list of **sections**, each with a title, a description, a `kind` and items that carry a **`reason` in words**. The web page [`/library/discover`](../frontend/discover.md) draws the same list. Open like the rest of the library API (no login, household-wide: there is no per-user state, "you" is the household). Lay sections out by `kind` and a new shelf needs no client release.
+The Discover shelves as data (workstream 4): a list of **sections**, each with a title, a description, a `kind` and items that carry a **`reason` in words**. The web page [`/library/discover`](../frontend/discover.md) draws the same list. Open like the rest of the library API (no login, household-wide: there is no per-user state, "you" is the household). Lay sections out by `kind` and a new shelf needs no client release; skip a `kind` you do not know.
 
 ```
 GET /api/library/discover?sections=&limit=&seed=&scope=&client=   → { data: [ DiscoverSection ] }
@@ -36,6 +36,7 @@ A section with no items is **left out**, so a small or new library answers a sho
 | Key | `kind` | What it is | Item adds |
 |---|---|---|---|
 | `new_releases` | `catalogue` | New and upcoming albums and EPs of your artists that the library lacks (the `CatalogueItem` of [availability.md](availability.md), the same as `GET /api/library/new-releases`). Left out for a `client` token (the catalogue is not for client devices) and where the profile has no catalogue. | `release_date`; reason "Released 3 Nov 2026" or "Coming 5 Dec" |
+| `suggested_artists` | `external_artist` | **Artists you don't have yet**: artists people play together with the ones you play most (ListenBrainz), with no own file, DLNA track or disc in the library. A pick of the day from the best 60, refilled nightly ([streaming-discovery.md](../architecture/streaming-discovery.md)). Left out for a `client` token and where the profile has no catalogue. | `spotify_id` (null when Spotify lacks the artist or is not connected; open with `GET /api/library/external/spotify/artists/{id}`, play with `play-external`), `lastfm_url`; `id` is the suggestion's, **not a library artist's**; reason "Similar to Radiohead and Feist" |
 | `forgotten_favorites` | `album` | Favorite albums not played for `stale_days` (180) or not at all, the most played first, never played last. | `favorite`, `play_days`, `last_played_at` (null when never) |
 | `used_to_play` | `album` | Albums that are not favorites, played on at least `album_min_days` (4) different days, with no play for `stale_days`. | `play_days`, `last_played_at` |
 | `on_this_day` | `album` | Albums you played within `on_this_day_window` (3) days of today's date in an earlier year (up to 10 years back), most days first. | `play_days`, `last_played_at` (the latest play in the window); reason "Played on 21 Nov 2025 (1 year ago)" |
@@ -51,7 +52,7 @@ A section with no items is **left out**, so a small or new library answers a sho
 | `similar_tracks` | `track` | **Full, with sound embeddings.** Tracks that sound like the track with an embedding played last within `mix_seed_days` (`SimilarTracks`). Left out without such a play. Carries `seed` `{ id, name, artist_name }`. | `similarity`, `distance`; reason "Sounds like {track} by {artist}" |
 | `random_albums` | `album` | Albums of the scope at random. | – |
 
-The sections come in this order: `new_releases`, `daily_mix`, the rediscover shelves (`forgotten_favorites`, `used_to_play`, `on_this_day`, `forgotten_artists`, `forgotten_tracks`, `not_played_in_a_year`, `buried_treasure`, `deep_cuts`, `released_on_this_day`), `mixes_well`, `similar_tracks`, `listening_modes`, `random_albums`.
+The sections come in this order: `daily_mix`, `suggested_artists`, the rediscover shelves (`forgotten_favorites`, `used_to_play`, `on_this_day`, `forgotten_artists`, `forgotten_tracks`, `not_played_in_a_year`, `buried_treasure`, `deep_cuts`, `released_on_this_day`), `mixes_well`, `similar_tracks`, `listening_modes`, `random_albums`, `new_releases`.
 
 ## How "loved" and "forgotten" are decided
 
@@ -64,6 +65,10 @@ Only the play history and the favorites, no external calls and no table.
 - All the numbers are in `config/discover.php` (`DISCOVER_STALE_DAYS`, `DISCOVER_LONG_AGO_DAYS`, `DISCOVER_ITEMS`, `DISCOVER_CACHE_SECONDS`); a client never decides them.
 
 Each rediscover shelf is one aggregate query over `plays`; its selection (ids and the numbers behind the reason) is cached `DISCOVER_CACHE_SECONDS` (300), and the items are loaded fresh with their relations, so the query count does not grow with the number of items. The random picks are not cached.
+
+## Not interested: `PUT /api/library/suggested-artists/{id}/dismissed`
+
+Body `{ "dismissed": true }` takes a suggested artist off the shelf for good (household-wide), `false` brings it back → `{ dismissed }`. `403` for a client token, `404` unknown id. MCP: `catalogue` with `action: "dismiss_artist"` or `"undismiss_artist"`.
 
 ## Errors and profiles
 

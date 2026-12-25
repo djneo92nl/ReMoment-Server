@@ -9,7 +9,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('The MusicBrainz discography of the library: what an artist released (albums and EPs) and whether each is owned, streamable or only known (missing), and the household wishlist. action: discography (needs artist_id; optional availability owned|streamable|missing, wanted, ignored), wishlist (optional cursor), item (needs id, a catalogue entry), wish / unwish (needs id: put it on or take it off the household wishlist, something to buy or rip), ignore / unignore (needs id: "not interested", hides it), wish_song (needs artist and title, optional album: a song to buy or rip, e.g. heard on the radio), unwish_song (needs id of a wished song, see `songs` in the wishlist), new_releases (optional days: new and upcoming albums and EPs of the artists in the library that the library lacks). Pass device_id to see where each entry can play. Full shapes: docs/api/availability.md.')]
+#[Description('The MusicBrainz discography of the library: what an artist released (albums and EPs) and whether each is owned, streamable or only known (missing), and the household wishlist. action: discography (needs artist_id; optional availability owned|streamable|missing, wanted, ignored), wishlist (optional cursor), item (needs id, a catalogue entry), wish / unwish (needs id: put it on or take it off the household wishlist, something to buy or rip), ignore / unignore (needs id: "not interested", hides it), wish_song (needs artist and title, optional album: a song to buy or rip, e.g. heard on the radio), unwish_song (needs id of a wished song, see `songs` in the wishlist), new_releases (optional days: new and upcoming albums and EPs of the artists in the library that the library lacks), dismiss_artist / undismiss_artist (needs id of an artist in the `suggested_artists` section of browse_library kind discover: "not interested"). Pass device_id to see where each entry can play. Full shapes: docs/api/availability.md.')]
 class Catalogue extends Tool
 {
     use CallsApi;
@@ -17,9 +17,9 @@ class Catalogue extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'action' => $schema->string()->enum(['discography', 'wishlist', 'item', 'wish', 'unwish', 'ignore', 'unignore', 'wish_song', 'unwish_song', 'new_releases'])->required(),
+            'action' => $schema->string()->enum(['discography', 'wishlist', 'item', 'wish', 'unwish', 'ignore', 'unignore', 'wish_song', 'unwish_song', 'new_releases', 'dismiss_artist', 'undismiss_artist'])->required(),
             'artist_id' => $schema->integer()->description('discography: the library artist'),
-            'id' => $schema->integer()->description('item, wish, unwish, ignore, unignore: the catalogue entry id; unwish_song: the wished song id'),
+            'id' => $schema->integer()->description('item, wish, unwish, ignore, unignore: the catalogue entry id; unwish_song: the wished song id; dismiss_artist, undismiss_artist: the suggested artist id'),
             'artist' => $schema->string()->description('wish_song: the artist'),
             'title' => $schema->string()->description('wish_song: the song title'),
             'album' => $schema->string()->description('wish_song: the album, if known'),
@@ -35,7 +35,7 @@ class Catalogue extends Tool
     public function handle(Request $request): Response
     {
         $data = $request->validate([
-            'action' => 'required|in:discography,wishlist,item,wish,unwish,ignore,unignore,wish_song,unwish_song,new_releases',
+            'action' => 'required|in:discography,wishlist,item,wish,unwish,ignore,unignore,wish_song,unwish_song,new_releases,dismiss_artist,undismiss_artist',
             'artist_id' => 'nullable|integer', 'id' => 'nullable|integer',
             'availability' => 'nullable|in:owned,streamable,missing', 'wanted' => 'nullable|boolean', 'ignored' => 'nullable|boolean',
             'cursor' => 'nullable|string', 'device_id' => 'nullable|integer', 'days' => 'nullable|integer|min:1|max:365',
@@ -58,6 +58,12 @@ class Catalogue extends Tool
             return isset($data['id'])
                 ? $this->api('DELETE', 'library/wanted-tracks/'.$data['id'])
                 : Response::error('invalid (422): unwish_song needs an id.');
+        }
+
+        if (in_array($data['action'], ['dismiss_artist', 'undismiss_artist'], true)) {
+            return isset($data['id'])
+                ? $this->api('PUT', 'library/suggested-artists/'.$data['id'].'/dismissed', ['dismissed' => $data['action'] === 'dismiss_artist'])
+                : Response::error('invalid (422): '.$data['action'].' needs an id.');
         }
 
         if (in_array($data['action'], ['wish', 'unwish', 'ignore', 'unignore'], true)) {

@@ -66,7 +66,7 @@ class StreamingSection extends Component
             'wished' => $wished,
             'error' => $error,
             'title' => self::TITLES[$this->section] ?? $this->section,
-            'payload' => fn (ExternalItem $t) => ['title' => $t->title, 'artist' => $t->artist, 'album' => null, 'image' => $t->image],
+            'payload' => fn (ExternalItem $t) => ['title' => $t->title, 'artist' => $t->artist, 'album' => null, 'image' => $t->image, 'spotify_id' => $t->id],
         ]);
     }
 }

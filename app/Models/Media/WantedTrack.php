@@ -13,7 +13,7 @@ class WantedTrack extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['wanted_at' => 'datetime', 'fulfilled_at' => 'datetime'];
+    protected $casts = ['wanted_at' => 'datetime', 'fulfilled_at' => 'datetime', 'spotify_checked_at' => 'datetime'];
 
     protected static function booted(): void
     {

@@ -70,7 +70,7 @@ class LastfmSessionService
             ->post(ServiceCredentials::baseUrl('lastfm').'/', $params);
 
         if ($response->failed()) {
-            throw new \RuntimeException("Last.fm request failed ({$params['method']}): HTTP {$response->status()}");
+            throw new \RuntimeException("Last.fm request failed ({$params['method']}): HTTP {$response->status()}".($response->json('error') !== null ? ", error {$response->json('error')}: {$response->json('message')}" : ''));
         }
 
         $data = $response->json() ?? [];

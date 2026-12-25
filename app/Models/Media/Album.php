@@ -20,7 +20,7 @@ class Album extends Model
     use Favoritable, HasGenres, ReadsMetadata;
 
     /** Metadata keys an album card (library, albums list) reads; load only these for a list of albums. */
-    public const CARD_METADATA = ['label', 'release_type', 'lastfm_listeners', 'rating'];
+    public const CARD_METADATA = ['label', 'release_type', 'rating', ...\App\Domain\Library\ListenCounts::METADATA];
 
     protected $table = 'albums';
 
@@ -115,8 +115,7 @@ class Album extends Model
             'tags' => $this->metaJson('tags'),
             'credits' => (object) $this->credits(),
             'discogs_url' => $this->metaValue('discogs_url'),
-            'listeners' => $this->metaInt('lastfm_listeners'),
-            'playcount' => $this->metaInt('lastfm_playcount'),
+            ...\App\Domain\Library\ListenCounts::of($this),
         ];
     }
 }

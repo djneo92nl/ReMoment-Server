@@ -85,7 +85,7 @@
                              label="Services & keys">
                 @php($missingServices = collect(\App\Domain\Credentials\ServiceCredentials::all())->keys()->reject(fn ($id) => \App\Domain\Credentials\ServiceCredentials::configured($id))->count())
                 @if($missingServices > 0)
-                    {{ $missingServices }} not set &middot; Spotify, Last.fm, Discogs, AcoustID, TheAudioDB
+                    {{ $missingServices }} not set &middot; Spotify, Last.fm, ListenBrainz, Discogs, AcoustID, TheAudioDB
                 @else
                     <span class="inline-flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>All keys set

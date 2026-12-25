@@ -9,12 +9,13 @@ use App\Models\Media\CatalogueAlbum;
 use App\Models\Media\Track;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\FakesSpotify;
 use Tests\TestCase;
 
 /** The discography panel on the artist page, the wishlist page and its shelf on /library (guest accessible like favourites). */
 class CatalogueWebTest extends TestCase
 {
-    use RefreshDatabase;
+    use FakesSpotify, RefreshDatabase;
 
     private Artist $artist;
 
@@ -83,6 +84,23 @@ class CatalogueWebTest extends TestCase
         Livewire::test(Catalogue::class, ['artistId' => $this->artist->id])
             ->assertSee('Owned')->assertDontSee('Want')
             ->assertSee(route('albums.show', Album::where('name', 'Mine')->value('id')), false);
+    }
+
+    public function test_an_album_on_spotify_opens_its_spotify_page(): void
+    {
+        $row = $this->row('Streamed Album', (int) now()->year, ['first_release_date' => now()->subDays(3)->toDateString()]);
+        $this->row('Nowhere', 2005);
+        \App\Models\Media\AlbumAvailability::create(['catalogue_album_id' => $row->id, 'provider' => 'spotify', 'status' => 'available', 'external_id' => 'spotify:album:4aawyAB9vmqN3uQ7FjRGTy', 'confidence' => 90, 'match' => 'search', 'checked_at' => now()]);
+        $url = route('external.album', ['provider' => 'spotify', 'id' => '4aawyAB9vmqN3uQ7FjRGTy']);
+
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->connectSpotify();
+        $html = Livewire::test(Catalogue::class, ['artistId' => $row->artist_id])->assertSeeHtml($url)->html();
+        $this->assertSame(2, substr_count($html, 'href="'.$url), 'the cover and the title; the other album is no link');
+        Livewire::test(\App\Livewire\DiscoverHub::class, ['scope' => 'all'])->assertSee('Streamed Album')->assertSeeHtml($url);
+
+        $this->disconnectSpotify();
+        Livewire::test(Catalogue::class, ['artistId' => $row->artist_id])->assertDontSeeHtml($url);
     }
 
     public function test_wishlist_page_and_library_shelf(): void

@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * What the Library page shows of the enrichment (genres, moods, tempo, ratings, Last.fm similar artists,
+ * What the Library page shows of the enrichment (genres, moods, tempo, ratings, similar artists,
  * how complete it all is), for what a scope shows (`$hidden` as for LibrarySources). The expensive parts are
  * cached for a few minutes per scope, so a visit costs one cache read.
  */
@@ -177,7 +177,7 @@ final class LibraryOverview
     }
 
     /**
-     * Artists of the scope that Last.fm calls similar to the ones played most, and not played much themselves.
+     * Artists of the scope similar to the ones played most, and not played much themselves.
      *
      * @param  Collection<int, Artist>  $topArtists
      * @return Collection<int, Artist>

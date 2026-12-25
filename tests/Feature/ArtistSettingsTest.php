@@ -147,17 +147,18 @@ class ArtistSettingsTest extends TestCase
         $this->assertNull(ArtistIdentity::parseSpotifyId('nope'));
     }
 
-    public function test_the_lastfm_name_is_used_for_the_lookup_and_refetch_clears_markers(): void
+    public function test_fetching_listenbrainz_again_clears_its_markers(): void
     {
         Bus::fake();
         $artist = $this->artist();
-        Enrichment::markDone($artist, 'lastfm');
+        Enrichment::markDone($artist, 'listenbrainz');
+        Enrichment::save($artist, 'listens_checked_at', now()->toIso8601String(), 'string', 'listenbrainz');
         $this->actingAs(User::factory()->create());
 
-        Livewire::test(ArtistSettings::class, ['artist' => $artist])->set('lastfmInput', 'HAYLEY')->call('saveLastfmName');
+        Livewire::test(ArtistSettings::class, ['artist' => $artist])->call('refetch', 'listenbrainz');
 
-        $this->assertSame('HAYLEY', Artist::find($artist->id)->metaValue('lastfm_name'));
-        $this->assertFalse(Enrichment::isDone(Artist::find($artist->id), 'lastfm'));
+        $this->assertFalse(Enrichment::isDone(Artist::find($artist->id), 'listenbrainz'));
+        $this->assertNull(Artist::find($artist->id)->metaValue('listens_checked_at'));
     }
 
     public function test_rename_and_merge(): void

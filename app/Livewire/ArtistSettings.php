@@ -41,8 +41,6 @@ class ArtistSettings extends Component
 
     public string $spotifyInput = '';
 
-    public string $lastfmInput = '';
-
     /** @var list<array{id: string, name: string, detail: string}>|null */
     public ?array $mbCandidates = null;
 
@@ -176,25 +174,10 @@ class ArtistSettings extends Component
         $this->done('identity', 'Spotify match changed. The photo is being fetched again.');
     }
 
-    public function saveLastfmName(): void
-    {
-        $this->guard();
-
-        if (trim($this->lastfmInput) === '') {
-            $this->problems['identity'] = 'Enter the name Last.fm uses.';
-
-            return;
-        }
-
-        ArtistIdentity::setLastfmName($this->artist, $this->lastfmInput);
-        $this->lastfmInput = '';
-        $this->done('identity', 'Last.fm name changed. Its data is being fetched again.');
-    }
-
     public function resetMapping(string $key): void
     {
         $this->guard();
-        abort_unless(in_array($key, ['mbid', 'spotify_id', 'lastfm_name'], true), 422);
+        abort_unless(in_array($key, ['mbid', 'spotify_id'], true), 422);
 
         ArtistIdentity::reset($this->artist, $key);
         $this->done('identity', 'Back to the automatic match.');
@@ -206,7 +189,7 @@ class ArtistSettings extends Component
         abort_unless($source === '' || isset(ArtistIdentity::SOURCES[$source]), 422);
 
         $queued = ArtistIdentity::refetch($this->artist, $source === '' ? [] : [$source]);
-        $this->done('identity', $queued > 0 ? 'Fetching again. This can take a few minutes.' : 'Nothing to fetch: there is no MusicBrainz match yet, and Last.fm is not set up.');
+        $this->done('identity', $queued > 0 ? 'Fetching again. This can take a few minutes.' : 'Nothing to fetch: there is no MusicBrainz match yet.');
     }
 
     public function rename(): void

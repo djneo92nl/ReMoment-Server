@@ -114,7 +114,7 @@ final class SmartFields
                 )),
                 fn () => self::metadataValues('release_type')),
 
-            new SmartField('tag', 'Last.fm tag', SmartField::TEXT, self::CONTAINS,
+            new SmartField('tag', 'Tag', SmartField::TEXT, self::CONTAINS,
                 fn (Builder $q, string $op, $v) => self::negatable($q, $op === 'not_contains', fn ($w) => $w->where(function ($any) use ($v) {
                     foreach ([[Track::class, 'tracks.id'], [Album::class, 'tracks.album_id'], [Artist::class, 'tracks.artist_id']] as [$type, $column]) {
                         $any->orWhereExists(fn ($s) => self::metadata($s, $type, $column, ['tags'])->where('metadata.value', 'like', "%{$v}%"));

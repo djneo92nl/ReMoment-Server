@@ -18,6 +18,9 @@
         @if(session('success'))
             <x-alert type="success">{{ session('success') }}</x-alert>
         @endif
+        @if(session('error'))
+            <x-alert type="error">{{ session('error') }}</x-alert>
+        @endif
 
         <x-alert type="info">
             Click <strong>Discover servers</strong> to find DLNA/UPnP media servers on your network, then
@@ -67,6 +70,10 @@
                 </div>
 
                 @foreach($servers as $server)
+                    @php
+                        $removing = \App\Domain\Library\DlnaServerRemover::isRemoving($server);
+                        $tracks = $removing ? null : \App\Domain\Library\DlnaServerRemover::counts($server);
+                    @endphp
                     <div class="grid grid-cols-12 gap-4 items-center px-8 py-5 border-b border-gray-50 dark:border-stone-800/50 last:border-0 hover:bg-gray-50/50 dark:hover:bg-stone-800/20 transition-colors">
 
                         <div class="col-span-4">
@@ -85,7 +92,10 @@
                             @endif
                         </div>
 
-                        <div class="col-span-2 flex justify-end">
+                        <div class="col-span-2 flex flex-wrap justify-end gap-2">
+                            @if($removing)
+                                <span class="text-sm text-gray-500">Deleting…</span>
+                            @else
                             <form method="POST" action="{{ route('settings.dlna.scan', $server) }}">
                                 @csrf
                                 <x-secondary-button size="sm" type="submit">
@@ -93,9 +103,19 @@
                                     Scan
                                 </x-secondary-button>
                             </form>
+                            <form method="POST" action="{{ route('settings.dlna.destroy', $server) }}"
+                                  onsubmit="return confirm({{ Js::from("Delete {$server->friendly_name}? ".number_format($tracks['removed']).' tracks leave the library, with their favourites and places in playlists. '.number_format($tracks['kept']).' tracks that another library also has stay. Play history and the files on the server are kept. This cannot be undone.') }})">
+                                @csrf
+                                @method('DELETE')
+                                <x-danger-button size="sm">
+                                    <i class="fa-solid fa-trash"></i>
+                                    Delete
+                                </x-danger-button>
+                            </form>
+                            @endif
                         </div>
 
-                        @if(\App\Domain\Profile\Profile::allows('file_storage'))
+                        @if(!$removing && \App\Domain\Profile\Profile::allows('file_storage'))
                             <div class="col-span-12">
                                 <livewire:dlna-import :server-id="$server->id" :key="'import-'.$server->id" />
                             </div>

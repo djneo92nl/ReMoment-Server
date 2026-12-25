@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Artwork\LibraryItemArtwork;
+use App\Domain\Catalogue\WishlistPlayback;
 use App\Domain\Device\Cache\Modes;
 use App\Domain\Device\Cache\Volume;
 use App\Domain\Device\DeviceRouting;
@@ -57,6 +58,7 @@ use App\Models\Media\Album;
 use App\Models\Media\Artist;
 use App\Models\Media\Playlist;
 use App\Models\Media\Track;
+use App\Models\Media\WantedTrack;
 use App\Models\RadioStation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -669,6 +671,36 @@ class DeviceController extends Controller
         return $this->playFromLibrary(
             fn () => $library->playTracks($device, $tracks),
             ['queued' => $tracks->count()],
+        );
+    }
+
+    /** Plays the wished songs Spotify has (docs/architecture/streaming-discovery.md), or one of them. */
+    public function libraryPlayWishlist(Request $request, Device $device, WishlistPlayback $wishlist): JsonResponse
+    {
+        $data = $request->validate([
+            'song_id' => ['nullable', 'integer', 'exists:wanted_tracks,id'],
+            'shuffle' => ['nullable', 'boolean'],
+        ]);
+
+        // Like the wishlist itself: for the household's apps, never for a registered client device.
+        if ($request->filled('client')) {
+            return response()->json(['error' => 'forbidden', 'message' => 'The catalogue is not available to client devices.'], 403);
+        }
+
+        if ($error = $this->assertReachable($device)) {
+            return $error;
+        }
+
+        if (!LibraryPlayback::availableFor($device)) {
+            return $this->unsupported('library_playback');
+        }
+
+        return $this->playFromLibrary(
+            fn () => isset($data['song_id'])
+                ? $wishlist->song($device, WantedTrack::findOrFail($data['song_id']))
+                : $wishlist->all($device, $request->boolean('shuffle')),
+            [],
+            withResult: fn (PlaybackResult $result) => ['queued' => $result->playable, 'skipped' => $result->skipped],
         );
     }
 

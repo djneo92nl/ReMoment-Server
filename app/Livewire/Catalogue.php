@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Domain\Catalogue\CatalogueItems;
 use App\Domain\Catalogue\SpotifyAvailability;
 use App\Domain\Catalogue\WantedTracks;
+use App\Domain\Catalogue\WishlistPlayback;
 use App\Domain\Library\LibrarySources;
 use App\Domain\Library\SpotifyUri;
 use App\Jobs\LookupSpotifyAvailability;
@@ -89,6 +90,24 @@ class Catalogue extends Component
         $this->playExternal('album', $albumId);
     }
 
+    /** Plays one wished song on the player pinned in this browser: the library's copy, else Spotify. */
+    public function playSong(int $id): void
+    {
+        if ($song = WantedTrack::find($id)) {
+            $this->onPinnedPlayer(fn (Device $device) => app(WishlistPlayback::class)->song($device, $song));
+        }
+    }
+
+    /** Plays all wished songs Spotify has, as one queue; says how many it had to leave out. */
+    public function playSongs(bool $shuffle = false): void
+    {
+        $result = $this->onPinnedPlayer(fn (Device $device) => app(WishlistPlayback::class)->all($device, $shuffle));
+
+        if ($result !== null && $result->skipped > 0) {
+            $this->notice = "Playing {$result->playable} of {$result->total} songs.";
+        }
+    }
+
     private function artist(): ?Artist
     {
         return $this->artistId ? Artist::find($this->artistId) : null;
@@ -119,7 +138,10 @@ class Catalogue extends Component
             'counts' => ['all' => count($everything), 'missing' => count(array_filter($everything, fn ($i) => $i['album_id'] === null)), 'wanted' => count(array_filter($everything, fn ($i) => $i['wanted']))],
             'playsOn' => $playsOn,
             'hasRows' => $artist !== null && CatalogueAlbum::where('artist_id', $artist->id)->exists(),
-            'songs' => $artist === null ? WantedTracks::wishlist() : [],
+            'songs' => $songs = $artist === null ? WantedTracks::wishlist() : [],
+            'spotifySongs' => count(array_filter($songs, fn ($s) => $s['spotify_uri'] !== null)),
+            'notOnSpotify' => $artist === null ? WantedTrack::whereNull('fulfilled_at')->whereNull('spotify_uri')->whereNotNull('spotify_checked_at')->pluck('id')->all() : [],
+            'spotifyConnected' => $spotify->enabled(),
             'pending' => $artist !== null && $spotify->enabled() && $spotify->staleRows($artist)->isNotEmpty(),
             'artist' => $artist,
         ]);

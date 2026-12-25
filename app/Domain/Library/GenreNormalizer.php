@@ -5,7 +5,7 @@ namespace App\Domain\Library;
 use Illuminate\Support\Str;
 
 /**
- * Turns the genre strings of every source (MusicBrainz, Spotify, DLNA tags, Last.fm) into one canonical set.
+ * Turns the genre strings of every source (MusicBrainz, Spotify, DLNA tags, ListenBrainz) into one canonical set.
  *
  * Genres are identified by a key (lower case, ASCII, "&" as "and", letters and digits only), so "hip hop",
  * "Hip-Hop" and "hiphop" are one genre; the first display name seen wins, unless ALIASES names one.

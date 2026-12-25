@@ -6,7 +6,7 @@ use App\Domain\Health\Heartbeat;
 use App\Domain\Health\QueueInspector;
 use App\Domain\Health\Queues;
 use App\Domain\Radio\NowPlayingProviders;
-use App\Jobs\EnrichAlbumLastfm;
+use App\Jobs\EnrichArtistListenBrainz;
 use App\Jobs\EnrichTrackSpotify;
 use App\Jobs\FetchSpotifyArtistImages;
 use App\Jobs\PollRadioTitle;
@@ -26,12 +26,12 @@ class QueueRunnerJobsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_spotify_and_lastfm_jobs_go_through_their_rate_limiter_without_using_tries(): void
+    public function test_spotify_and_listenbrainz_jobs_go_through_their_rate_limiter_without_using_tries(): void
     {
         $jobs = [
             new EnrichTrackSpotify(new \App\Models\Media\Track),
             new FetchSpotifyArtistImages([1]),
-            new EnrichAlbumLastfm(new \App\Models\Media\Album),
+            new EnrichArtistListenBrainz(new \App\Models\Media\Artist),
         ];
 
         foreach ($jobs as $job) {
@@ -40,7 +40,7 @@ class QueueRunnerJobsTest extends TestCase
         }
 
         $this->assertNotNull(RateLimiter::limiter('spotify'));
-        $this->assertNotNull(RateLimiter::limiter('lastfm'));
+        $this->assertNotNull(RateLimiter::limiter('listenbrainz'));
     }
 
     public function test_a_lastfm_outage_of_a_few_minutes_does_not_use_up_the_tries(): void

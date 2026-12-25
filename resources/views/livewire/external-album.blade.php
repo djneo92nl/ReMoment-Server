@@ -43,7 +43,7 @@
                         @if($track->libraryId)
                             <span class="flex-none text-xs text-gray-400 dark:text-gray-600">In library</span>
                         @endif
-                        <button type="button" wire:click="toggleWant(@js(['title' => $track->title, 'artist' => $track->artist ?? $album->artist, 'album' => $album->title, 'image' => $album->image]))" data-test="want-{{ $track->id }}"
+                        <button type="button" wire:click="toggleWant(@js(['title' => $track->title, 'artist' => $track->artist ?? $album->artist, 'album' => $album->title, 'image' => $album->image, 'spotify_id' => $track->id]))" data-test="want-{{ $track->id }}"
                                 aria-label="{{ $wished[$track->id] ? 'Take off the wishlist' : 'Add to the wishlist' }}" title="{{ $wished[$track->id] ? 'On the wishlist' : 'Want to buy or rip this song' }}"
                                 class="flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm transition-colors hover:bg-gray-100 dark:hover:bg-stone-800 {{ $wished[$track->id] ? 'text-amber-500' : 'text-gray-300 dark:text-stone-600' }}">
                             <i class="fa-{{ $wished[$track->id] ? 'solid' : 'regular' }} fa-star"></i>

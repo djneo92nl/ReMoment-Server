@@ -92,6 +92,7 @@ class ExternalServices
             'lastfm_key' => ['Last.fm API key', 'Scrobbling', fn () => $this->lastfmKey()],
             'lastfm_account' => ['Last.fm account', 'Scrobbling', fn () => $this->lastfmAccount()],
             'musicbrainz' => ['MusicBrainz', 'Metadata', fn () => $this->reachable('https://musicbrainz.org/ws/2/artist/'.self::PROBE_MBID, ['fmt' => 'json'])],
+            'listenbrainz' => ['ListenBrainz', 'Metadata', fn () => $this->listenBrainz()],
             'audiodb' => ['TheAudioDB', 'Metadata', fn () => $this->audioDb()],
             'discogs' => ['Discogs', 'Metadata', fn () => $this->discogs()],
             'jellyfin' => ['Jellyfin', 'Media servers', fn () => $this->jellyfin()],
@@ -292,8 +293,9 @@ class ExternalServices
             return ServiceCheck::disabled('No Last.fm API key set (Settings › Services)');
         }
 
+        // A login call: Last.fm answers its read calls (artist.getinfo ...) with 403 "Pro Required" for free keys. Unsigned, an accepted key gets error 13.
         $response = $this->http()->get(ServiceCredentials::baseUrl('lastfm').'/', [
-            'method' => 'artist.getinfo', 'artist' => 'Radiohead',
+            'method' => 'auth.gettoken',
             'api_key' => ServiceCredentials::value('lastfm', 'api_key'), 'format' => 'json',
         ]);
 
@@ -315,9 +317,11 @@ class ExternalServices
         try {
             $session->signedRequest(['method' => 'user.getinfo']);
         } catch (\RuntimeException $e) {
-            return str_contains($e->getMessage(), 'error 9')
-                ? ServiceCheck::error('Session expired: reconnect Last.fm in Settings')
-                : ServiceCheck::error($this->short($e->getMessage()));
+            return match (true) {
+                (bool) preg_match('/error 9\b/', $e->getMessage()) => ServiceCheck::error('Session expired: reconnect Last.fm in Settings'),
+                (bool) preg_match('/error 33\b/', $e->getMessage()) => ServiceCheck::ok('Connected as '.$session->username().' (Last.fm no longer lets a free key check the login)'),
+                default => ServiceCheck::error($this->short($e->getMessage())),
+            };
         }
 
         return ServiceCheck::ok('Scrobbling as '.$session->username());
@@ -326,7 +330,7 @@ class ExternalServices
     private function lastfmError(mixed $code, mixed $message): ?ServiceCheck
     {
         return match (true) {
-            $code === null => null,
+            $code === null, $code === 13 => null,
             in_array($code, [10, 26], true) => ServiceCheck::error('API key invalid or suspended'),
             $code === 29 => ServiceCheck::warning('Rate limited, try again later'),
             default => ServiceCheck::error("Last.fm error {$code}: {$message}"),
@@ -347,6 +351,18 @@ class ExternalServices
         }
 
         return $key === '123' ? ServiceCheck::ok('Working with the public test key (about 30 requests a minute)') : ServiceCheck::ok('Key accepted');
+    }
+
+    private function listenBrainz(): ServiceCheck
+    {
+        $token = ServiceCredentials::value('listenbrainz', 'token');
+        $response = $this->http()->withHeaders($token ? ['Authorization' => "Token {$token}"] : [])->get(ServiceCredentials::baseUrl('listenbrainz').'/validate-token');
+
+        return $this->byStatus($response) ?? match (true) {
+            !$token => ServiceCheck::ok('Reachable, without a token'),
+            $response->json('valid') === true => ServiceCheck::ok('Token accepted for '.$response->json('user_name')),
+            default => ServiceCheck::error('Token rejected: check it in Settings › Services'),
+        };
     }
 
     private function discogs(): ServiceCheck

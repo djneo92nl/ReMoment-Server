@@ -35,6 +35,10 @@ php artisan app:upgrade [--check] [--json] [--force] [--no-maintenance] [--healt
 # Diagnostics bundle (9b): one redacted zip for an issue (versions, profile, health, queues, failed jobs, devices without addresses, alerts, upgrade history, log tail; never secrets, IP/MAC addresses or library contents; no flag adds them); also `GET /api/admin/diagnostics` (admin token) and a button on /settings/health; see docs/architecture/diagnostics.md
 php artisan diagnostics:bundle [--path=]
 
+# Streaming as discovery (nightly): look up wished songs on Spotify so they can be played; refill "Artists you don't have yet" from ListenBrainz (--dry-run lists the played artists it starts from); see docs/architecture/streaming-discovery.md
+php artisan catalogue:wanted-tracks [--limit=100] [--dry-run]
+php artisan catalogue:suggest-artists [--dry-run]
+
 # Backup (database + safe settings + manifest, no secrets unless --with-secrets; scheduled nightly, keeps BACKUP_KEEP) and restore on a fresh `migrate`; see docs/architecture/backup-restore.md
 php artisan backup:run [--path=] [--keep=N] [--no-db] [--with-secrets] [--no-copy]   # then copies the archive to Setting backup_copy_path if set (atomic, same retention, a failure is the backup.copy_failed alert, never a failed backup; not with --with-secrets)
 php artisan backup:restore {archive} [--force]
@@ -70,7 +74,7 @@ php artisan peer:remove <peer>                # forget a peer (sign "Import peer
 php artisan library:import-peer [peer] [--artist=] [--album=] [--limit=] [--all] [--dry-run] [--yes]   # copy another ReMoment server's library: files plus analysis, embeddings, metadata (hash-gated); docs/api/import.md
 php artisan dlna:serve [--once]   # SSDP announcer of ReMoment as a DLNA media server (supervisor program dlna-server; idles while Settings > DLNA has it off; needs host networking); docs/architecture/dlna-server.md
 
-# Queue MusicBrainz/lyrics/Spotify/Last.fm/TheAudioDB/Discogs enrichment for tracks, artists and albums still missing a source, plus Spotify photos for artists without one (scheduled daily; artists with a Spotify id are fetched 50 per request, others looked up by exact name). --only=metadata|artist-images runs one part
+# Queue MusicBrainz/lyrics/Spotify/ListenBrainz/TheAudioDB/Discogs enrichment for tracks, artists and albums still missing a source, plus Spotify photos for artists without one (scheduled daily; artists with a Spotify id are fetched 50 per request, others looked up by exact name). --only=metadata|artist-images runs one part
 php artisan library:enrich [--only=metadata --only=artist-images] [--limit=200] [--dry-run]
 
 # Upcoming concerts of library artists from MusicBrainz events (opt-in setting `concerts_enabled`; scheduled daily 03:10 only while on): queues one lookup per artist not read in --days, drops past concerts (docs/api/concerts.md)

@@ -55,7 +55,7 @@
                     $page->details['catalog_number'] ? 'Cat. '.$page->details['catalog_number'] : null,
                     $page->details['country'],
                     $page->details['disc_count'] > 1 ? $page->details['disc_count'].' discs' : null,
-                    $page->details['listeners'] ? number_format($page->details['listeners']).' listeners on Last.fm' : null,
+                    $page->details['listeners'] ? number_format($page->details['listeners']).' listeners on '.\App\Domain\Library\ListenCounts::label($page->details['listeners_source']) : null,
                     $page->totalPlays > 0 ? number_format($page->totalPlays).' '.Str::plural('play', $page->totalPlays) : null,
                 ])->filter()->implode(' · ');
             @endphp

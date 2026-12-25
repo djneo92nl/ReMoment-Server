@@ -34,6 +34,8 @@ Shelves use `<x-shelf subtitle>` and `<x-media-card note>`, two optional props a
 
 - **Buried treasure, Deep cuts, Released on this day** are `Rediscover` shelves like the others, but they need no history, so a new or imported library is not empty. Picks are a seeded shuffle of the date (`Rediscover::dailyShuffle`): the same all day, new tomorrow. Details and thresholds: [the API doc](../api/discover.md), `config/discover.php`.
 - **Your daily mix** (`Domain\Library\DailyMix`) is the first track shelf. It alternates songs you loved, deep cuts and one track of buried-treasure albums; the shelf has a *Play today's mix* button (`DiscoverHub::playDailyMix`, on the pinned player) and the API `POST /api/devices/{id}/library/play-daily-mix`.
+- **Artists you don't have yet** (`suggested_artists`, kind `external_artist`, `Domain\Catalogue\SuggestedArtists`, [streaming-discovery.md](../architecture/streaming-discovery.md)): round cards of artists the library lacks. A card opens the artist's Spotify page and its play button plays the artist there (`external.artist.play`); without a Spotify match or connection it links to Last.fm and has no play button. The eye-slash button is "Not interested" (`DiscoverHub::dismissArtist`).
+- **New from your artists** (`new_releases`): a card opens the album's Spotify page when Spotify has it, else the artist page (`CatalogueItems::albumUrl`, shared with the Discography card).
 - **Because you played X** (`similar_tracks`, Full with embeddings) is `SimilarTracks::items()` for the track with an embedding played last; the slot that was marked in `Discover::sections()` is filled.
 
 ## Tests

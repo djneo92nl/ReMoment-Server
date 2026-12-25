@@ -45,6 +45,8 @@ Schedule::call(fn () => \App\Domain\Radio\RadioPlayLog::prune())->daily()->name(
 Schedule::command('catalogue:sync')->dailyAt('02:30')->when(fn () => Profile::allows('catalogue'));
 Schedule::command('catalogue:new-releases')->dailyAt('02:15')->when(fn () => Profile::allows('catalogue'));
 Schedule::command('catalogue:availability')->dailyAt('03:00')->when(fn () => Profile::allows('catalogue'));
+Schedule::command('catalogue:wanted-tracks')->dailyAt('03:10')->when(fn () => Profile::allows('catalogue'));
+Schedule::command('catalogue:suggest-artists')->dailyAt('03:20')->when(fn () => Profile::allows('catalogue'));
 Schedule::command('catalogue:reconcile')->dailyAt('05:00')->when(fn () => Profile::allows('catalogue'));
 
 // Audio analysis (loudness, fingerprints, BPM/key/mood) of the own files; a bounded batch on its own queue, off by default (ANALYSIS_ENABLED).

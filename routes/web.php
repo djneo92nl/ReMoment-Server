@@ -144,6 +144,7 @@ Route::post('/albums/{album}/favorite', [AlbumController::class, 'favorite'])->n
 Route::post('/albums/{album}/discover-hidden', [AlbumController::class, 'discoverHidden'])->name('albums.discover-hidden');
 Route::post('/tracks/{track}/favorite', [AlbumController::class, 'favoriteTrack'])->name('tracks.favorite');
 Route::post('/tracks/{track}/play/{device}', [DeviceController::class, 'playTrack'])->name('tracks.play');
+Route::post('/external/spotify/artists/{spotifyArtistId}/play/{device}', [DeviceController::class, 'playSpotifyArtist'])->where('spotifyArtistId', '[A-Za-z0-9]{10,40}')->name('external.artist.play');
 Route::post('/spotify/tracks/{spotifyTrackId}/play/{device}', [DeviceController::class, 'playSpotifyTrack'])->where('spotifyTrackId', '[A-Za-z0-9]+')->name('spotify.tracks.play');
 Route::get('/genres', [GenreController::class, 'index'])->name('genres.index');
 Route::get('/genres/{slug}', [GenreController::class, 'show'])->name('genres.show');
@@ -237,6 +238,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/dlna/discover', [SettingsController::class, 'dlnaDiscover'])->name('settings.dlna.discover');
     Route::post('/settings/dlna/server', [SettingsController::class, 'dlnaServerSave'])->name('settings.dlna.server');
     Route::post('/settings/dlna/{server}/scan', [SettingsController::class, 'dlnaScan'])->name('settings.dlna.scan');
+    Route::delete('/settings/dlna/{server}', [SettingsController::class, 'dlnaDestroy'])->name('settings.dlna.destroy');
 
     Route::get('/settings/storage', fn () => view('settings.storage'))->name('settings.storage');
     Route::get('/settings/storage/albums/{album}', fn (\App\Models\Media\Album $album) => view('settings.storage-album', ['album' => $album]))->name('settings.storage.album');

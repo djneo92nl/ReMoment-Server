@@ -44,7 +44,7 @@ class AlbumController extends Controller
             ->when($mood !== '', fn ($q) => LibraryOverview::whereMood($q, $mood))
             ->when(isset(LibraryOverview::TEMPOS[$tempo]), fn ($q) => LibraryOverview::whereTempo($q, $tempo))
             ->when($sort === 'rating', fn ($q) => LibraryOverview::orderByMeta($q, 'rating'))
-            ->when($sort === 'listeners', fn ($q) => LibraryOverview::orderByMeta($q, 'lastfm_listeners'))
+            ->when($sort === 'listeners', fn ($q) => LibraryOverview::orderByMeta($q, \App\Domain\Library\ListenCounts::LISTENERS))
             ->withCount('plays')
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('albums.name', 'like', "%{$search}%")

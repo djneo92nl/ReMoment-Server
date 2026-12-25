@@ -60,7 +60,7 @@
                         $trackGenres = $track->genres();
                         $isrc = $track->metaValue('isrc');
                         $popularity = $track->metaValue('spotify_popularity');
-                        $listeners = $track->metaInt('lastfm_listeners');
+                        ['listeners' => $listeners, 'playcount' => $listenPlays, 'listeners_source' => $listenSource] = \App\Domain\Library\ListenCounts::of($track);
                         $recordingMbid = $track->recordingMbid();
                         $sound = $track->sound();
                         $soundLine = $sound ? collect([
@@ -234,8 +234,8 @@
                                         <dd class="text-gray-700 dark:text-gray-300">{{ $popularity }} / 100</dd>
                                     @endif
                                     @if($listeners)
-                                        <dt class="text-gray-400 dark:text-gray-600">Last.fm</dt>
-                                        <dd class="text-gray-700 dark:text-gray-300">{{ number_format($listeners) }} listeners · {{ number_format($track->metaInt('lastfm_playcount')) }} plays</dd>
+                                        <dt class="text-gray-400 dark:text-gray-600">{{ \App\Domain\Library\ListenCounts::label($listenSource) }}</dt>
+                                        <dd class="text-gray-700 dark:text-gray-300">{{ number_format($listeners) }} listeners · {{ number_format($listenPlays) }} plays</dd>
                                     @endif
                                     @if($isrc)
                                         <dt class="text-gray-400 dark:text-gray-600">ISRC</dt>

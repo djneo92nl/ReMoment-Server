@@ -4,7 +4,7 @@
     // `tinted`: a shelf card (fixed width, footer tinted by the cover, quick-play); otherwise a grid cell.
     $quick ??= $tinted;
     $cover = \App\Domain\Artwork\LibraryItemArtwork::proxy(\App\Domain\Artwork\LibraryArtwork::coverUrl($album->images));
-    // The enrichment (genres, release type and label, Last.fm listeners, the audio analysis of own files) only where the
+    // The enrichment (genres, release type and label, listeners, the audio analysis of own files) only where the
     // list loaded it: `genreRelation`, the card metadata and `sound` (AlbumSound::attach).
     $details = $detail && $album->relationLoaded('metadata') ? $album->details() : null;
     $genres = $detail && $album->relationLoaded('genreRelation') ? array_slice($album->genres(), 0, 2) : [];
@@ -64,7 +64,7 @@
             <p class="text-[10px] leading-tight text-gray-400 dark:text-gray-600 truncate mt-1.5">
                 @if($soundLine !== '')<i class="fa-solid fa-wave-square mr-0.5"></i>{{ $soundLine }}@endif
                 @if($details['rating'] ?? null)<span title="TheAudioDB rating">{{ $soundLine !== '' ? ' · ' : '' }}★ {{ $details['rating'] }}</span>@endif
-                @if($details['listeners'] ?? null)<span title="Last.fm listeners">{{ ($soundLine !== '' || ($details['rating'] ?? null)) ? ' · ' : '' }}{{ \Illuminate\Support\Number::abbreviate($details['listeners'], maxPrecision: 1) }} listeners</span>@endif
+                @if($details['listeners'] ?? null)<span title="Listeners on {{ \App\Domain\Library\ListenCounts::label($details['listeners_source'] ?? null) }}">{{ ($soundLine !== '' || ($details['rating'] ?? null)) ? ' · ' : '' }}{{ \Illuminate\Support\Number::abbreviate($details['listeners'], maxPrecision: 1) }} listeners</span>@endif
             </p>
         @endif
     </div>

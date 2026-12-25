@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Library\Enrichment;
 use App\Jobs\EnrichAlbumMusicBrainz;
-use App\Jobs\EnrichArtistLastfm;
+use App\Jobs\EnrichArtistListenBrainz;
 use App\Jobs\EnrichArtistMusicBrainz;
 use App\Jobs\EnrichTrackLyrics;
 use App\Jobs\EnrichTrackMusicBrainz;
@@ -34,19 +34,19 @@ class LibraryEnrichmentTest extends TestCase
     public function test_queue_dispatches_each_missing_source_once(): void
     {
         Queue::fake();
-        config(['lastfm.api_key' => 'key']);
         $track = $this->track();
+        Enrichment::save($track->artist, 'mbid', 'art-1', 'string', Enrichment::MUSICBRAINZ);
 
-        $this->assertSame(4, Enrichment::queue($track));
+        $this->assertSame(5, Enrichment::queue($track));
         Queue::assertPushed(EnrichTrackMusicBrainz::class);
-        Queue::assertPushed(\App\Jobs\EnrichTrackLastfm::class);
         Queue::assertPushed(EnrichTrackLyrics::class);
-        Queue::assertPushed(EnrichArtistLastfm::class);
+        Queue::assertPushed(EnrichArtistListenBrainz::class);
 
         Enrichment::markDone($track, Enrichment::MUSICBRAINZ);
         Enrichment::markDone($track, Enrichment::LRCLIB);
-        Enrichment::markDone($track, Enrichment::LASTFM);
-        Enrichment::markDone($track->artist, Enrichment::LASTFM);
+        foreach ([Enrichment::MUSICBRAINZ, Enrichment::AUDIODB, Enrichment::LISTENBRAINZ] as $source) {
+            Enrichment::markDone($track->artist, $source);
+        }
 
         $this->assertSame(0, Enrichment::queue($track->fresh()));
     }

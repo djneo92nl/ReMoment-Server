@@ -2,12 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Domain\Catalogue\SuggestedArtists;
 use App\Domain\Library\DailyMix;
 use App\Domain\Library\Discover;
 use App\Domain\Library\DiscoverFilter;
 use App\Domain\Library\LeadingSource;
 use App\Domain\Library\LibraryPlayback;
 use App\Models\Media\Album;
+use App\Models\Media\SuggestedArtist;
 use App\Models\Media\Track;
 use App\Support\SelectedDevice;
 use Livewire\Component;
@@ -44,6 +46,14 @@ class DiscoverHub extends Component
         if ($album = Album::find($albumId)) {
             DiscoverFilter::setHidden($album, true);
             $this->notice = '"'.$album->name.'" is hidden from Discover. Show it again on its album page.';
+        }
+    }
+
+    /** "Not interested": takes a suggested artist off the shelf for good. */
+    public function dismissArtist(int $id): void
+    {
+        if ($artist = SuggestedArtist::find($id)) {
+            SuggestedArtists::dismiss($artist);
         }
     }
 

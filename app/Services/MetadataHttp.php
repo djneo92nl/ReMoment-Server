@@ -7,7 +7,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
- * The HTTP calls of the metadata services (MusicBrainz, Discogs, TheAudioDB, Last.fm, Wikipedia, LRCLIB,
+ * The HTTP calls of the metadata services (MusicBrainz, Discogs, TheAudioDB, ListenBrainz, Wikipedia, LRCLIB,
  * Cover Art Archive): one User-Agent, and one retry policy. A rate limit (429) or an outage (5xx) throws,
  * so the calling queued job is retried; every other answer is returned for the caller to read.
  */

@@ -3,6 +3,8 @@
 namespace App\Console\Commands\Library;
 
 use App\Domain\Library\Enrichment;
+use App\Domain\Library\ListenCounts;
+use App\Jobs\FetchListenCounts;
 use App\Jobs\FetchSpotifyArtistImages;
 use App\Models\Media\Artist;
 use App\Services\SpotifyTokenService;
@@ -16,7 +18,7 @@ class EnrichLibrary extends Command
     private const ARTIST_IMAGES = 'artist-images';
 
     protected $signature = 'library:enrich
-        {--only=* : Only these parts: metadata (MusicBrainz, lyrics, Spotify, Last.fm, TheAudioDB, Discogs) or artist-images (Spotify photos); default both}
+        {--only=* : Only these parts: metadata (MusicBrainz, lyrics, Spotify, ListenBrainz, TheAudioDB, Discogs) or artist-images (Spotify photos); default both}
         {--limit=200 : Maximum number of tracks (and of artists and albums, or artist photos) to queue}
         {--dry-run : Only count what is still missing}';
 
@@ -49,6 +51,15 @@ class EnrichLibrary extends Command
     {
         $missing = Enrichment::backlog()->count();
         $entities = Enrichment::artistBacklog()->count() + Enrichment::albumBacklog()->count();
+
+        $counts = ListenCounts::pending();
+
+        if ($counts > 0 && !$this->option('dry-run')) {
+            FetchListenCounts::dispatch();
+        }
+        if ($counts > 0) {
+            $this->info("{$counts} record(s) are due for listener counts and tags (ListenBrainz).");
+        }
 
         if ($missing === 0 && $entities === 0) {
             $this->info('Nothing to enrich.');

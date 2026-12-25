@@ -30,10 +30,22 @@
                 @endforeach
             </x-shelf>
 
+        @elseif($section['kind'] === 'external_artist')
+            {{-- Artists the library lacks: their page on Spotify, or Last.fm's when Spotify does not have them (or is not connected) --}}
+            <x-shelf :title="$section['title']" :subtitle="$section['description']" :id="$id" data-test="{{ $section['key'] }}">
+                @foreach($section['items'] as $item)
+                    <x-media-card :href="$item['spotify_id'] ? route('external.artist', ['provider' => 'spotify', 'id' => $item['spotify_id']]) : $item['lastfm_url']"
+                                  :src="$web($item['artwork'])" :colors="$item['artwork']['colors'] ?? null"
+                                  :title="$item['name']" :note="$item['reason']" :seed="$item['name']" round icon="fa-solid fa-microphone-lines"
+                                  :play="$item['spotify_id'] ? \App\Support\DeviceAction::template('external.artist.play', ['spotifyArtistId' => $item['spotify_id']]) : null"
+                                  :hide="'dismissArtist('.$item['id'].')'" hide-label="Not interested in this artist" />
+                @endforeach
+            </x-shelf>
+
         @elseif($section['kind'] === 'catalogue')
             <x-shelf :title="$section['title']" :subtitle="$section['description']" :id="$id" data-test="{{ $section['key'] }}">
                 @foreach($section['items'] as $item)
-                    <x-media-card :href="route('artists.show', $item['artist']['id'])" :src="$web($item['artwork'])" :colors="$item['artwork']['colors'] ?? null"
+                    <x-media-card :href="\App\Domain\Catalogue\CatalogueItems::albumUrl($item) ?? route('artists.show', $item['artist']['id'])" :src="$web($item['artwork'])" :colors="$item['artwork']['colors'] ?? null"
                                   :title="$item['title']" :subtitle="$item['artist']['name']" :note="$item['reason']" icon="fa-solid fa-compact-disc" />
                 @endforeach
             </x-shelf>

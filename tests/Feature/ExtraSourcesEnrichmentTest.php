@@ -5,10 +5,7 @@ namespace Tests\Feature;
 use App\Domain\Library\Enrichment;
 use App\Jobs\EnrichAlbumAudioDb;
 use App\Jobs\EnrichAlbumDiscogs;
-use App\Jobs\EnrichAlbumLastfm;
 use App\Jobs\EnrichArtistAudioDb;
-use App\Jobs\EnrichArtistLastfm;
-use App\Jobs\EnrichTrackLastfm;
 use App\Models\Media\Album;
 use App\Models\Media\Artist;
 use App\Models\Media\Track;
@@ -17,7 +14,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
-/** Last.fm track/album/artist info, TheAudioDB and Discogs. */
+/** TheAudioDB and Discogs; ListenBrainz has its own test. */
 class ExtraSourcesEnrichmentTest extends TestCase
 {
     use RefreshDatabase;
@@ -27,7 +24,6 @@ class ExtraSourcesEnrichmentTest extends TestCase
         parent::setUp();
 
         Http::preventStrayRequests();
-        config(['lastfm.api_key' => 'key']);
     }
 
     private function records(): array
@@ -37,77 +33,6 @@ class ExtraSourcesEnrichmentTest extends TestCase
         $track = Track::create(['artist_id' => $artist->id, 'album_id' => $album->id, 'name' => 'Song', 'source' => 'dlna']);
 
         return [$artist, $album, $track];
-    }
-
-    public function test_lastfm_artist_stores_bio_stats_and_tags_and_marks_done(): void
-    {
-        Http::fake(['ws.audioscrobbler.com/*' => Http::response(['artist' => [
-            'bio' => ['summary' => 'A band. <a href="https://last.fm/x">Read more on Last.fm</a>'],
-            'similar' => ['artist' => [['name' => 'Other']]],
-            'stats' => ['listeners' => '1200', 'playcount' => '99000'],
-            'tags' => ['tag' => [['name' => 'shoegaze'], ['name' => 'seen live'], ['name' => 'dream pop']]],
-        ]])]);
-        [$artist] = $this->records();
-
-        EnrichArtistLastfm::dispatchSync($artist);
-
-        $details = $artist->fresh()->details();
-        $this->assertSame('A band.', $details['bio']);
-        $this->assertSame(1200, $details['listeners']);
-        $this->assertSame(99000, $details['playcount']);
-        $this->assertSame(['Shoegaze', 'Dream Pop'], $details['tags'], 'noise tags dropped');
-        $this->assertSame(['Shoegaze', 'Dream Pop'], $artist->genres(), 'tags stand in while there are no genres');
-        $this->assertTrue(Enrichment::isDone($artist, Enrichment::LASTFM));
-    }
-
-    public function test_lastfm_tags_do_not_add_genres_once_there_are_some(): void
-    {
-        Http::fake(['ws.audioscrobbler.com/*' => Http::response(['artist' => ['tags' => ['tag' => [['name' => 'chillout']]]]])]);
-        [$artist] = $this->records();
-        Enrichment::save($artist, 'genres', json_encode(['jazz']), 'json', 'musicbrainz');
-
-        EnrichArtistLastfm::dispatchSync($artist);
-
-        $this->assertSame(['Jazz'], $artist->genres());
-        $this->assertSame(['Chillout'], $artist->fresh()->details()['tags']);
-    }
-
-    public function test_lastfm_track_and_album_info(): void
-    {
-        Http::fake(['ws.audioscrobbler.com/*' => Http::sequence()
-            ->push(['track' => ['listeners' => '10', 'playcount' => '20', 'toptags' => ['tag' => ['name' => 'rock']]]])
-            ->push(['album' => ['listeners' => '5', 'playcount' => '6', 'wiki' => ['summary' => 'About the LP.'], 'tags' => ['tag' => [['name' => 'indie']]]]]),
-        ]);
-        [, $album, $track] = $this->records();
-
-        EnrichTrackLastfm::dispatchSync($track);
-        EnrichAlbumLastfm::dispatchSync($album);
-
-        $this->assertSame(10, $track->fresh()->details()['listeners']);
-        $this->assertSame(['Rock'], $track->genres(), 'a lone tag is returned as an object by Last.fm');
-        $this->assertSame('About the LP.', $album->fresh()->details()['summary']);
-        $this->assertSame(5, $album->fresh()->details()['listeners']);
-        $this->assertTrue(Enrichment::isDone($track, Enrichment::LASTFM));
-        $this->assertTrue(Enrichment::isDone($album, Enrichment::LASTFM));
-    }
-
-    public function test_lastfm_not_found_marks_done_but_a_rate_limit_is_retried(): void
-    {
-        Http::fake(['ws.audioscrobbler.com/*' => Http::sequence()
-            ->push(['error' => 6, 'message' => 'Artist not found'])
-            ->push(['error' => 29, 'message' => 'Rate limit exceeded']),
-        ]);
-        [$artist, , $track] = $this->records();
-
-        EnrichArtistLastfm::dispatchSync($artist);
-        $this->assertTrue(Enrichment::isDone($artist, Enrichment::LASTFM));
-
-        try {
-            EnrichTrackLastfm::dispatchSync($track);
-            $this->fail('Expected the rate limit to be thrown.');
-        } catch (\RuntimeException) {
-        }
-        $this->assertFalse(Enrichment::isDone($track, Enrichment::LASTFM));
     }
 
     public function test_audiodb_stores_artist_images_mood_and_bio(): void
@@ -125,7 +50,7 @@ class ExtraSourcesEnrichmentTest extends TestCase
         $details = $artist->fresh()->details();
         $this->assertEquals((object) ['thumb' => 'https://img.test/thumb.jpg', 'fanart' => 'https://img.test/fan.jpg'], $details['images']);
         $this->assertSame('Dreamy', $details['mood']);
-        $this->assertSame('AudioDB bio.', $details['bio'], 'last in line after Wikipedia and Last.fm');
+        $this->assertSame('AudioDB bio.', $details['bio'], 'last in line after Wikipedia and an earlier Last.fm bio');
         $this->assertSame(['Shoegaze', 'Rock/Pop'], $artist->genres());
         Http::assertSent(fn ($request) => str_contains($request->url(), 'artist-mb.php?i=art-1'));
     }
@@ -216,9 +141,6 @@ class ExtraSourcesEnrichmentTest extends TestCase
 
         Enrichment::queue($track->load('artist', 'album'));
 
-        Queue::assertPushed(EnrichTrackLastfm::class);
-        Queue::assertPushed(EnrichArtistLastfm::class);
-        Queue::assertPushed(EnrichAlbumLastfm::class);
         Queue::assertPushed(EnrichAlbumDiscogs::class);
         Queue::assertNotPushed(EnrichArtistAudioDb::class, 'needs the MusicBrainz id first');
         Queue::assertNotPushed(EnrichAlbumAudioDb::class);
@@ -248,7 +170,7 @@ class ExtraSourcesEnrichmentTest extends TestCase
         Enrichment::save($track, 'lastfm_playcount', '20', 'int', Enrichment::LASTFM);
 
         $this->get("/artists/{$artist->id}")->assertOk()
-            ->assertDontSee('https://img.test/thumb.jpg', false)->assertSee('Dreamy')->assertSee('1,200 listeners · 99,000 scrobbles');
+            ->assertDontSee('https://img.test/thumb.jpg', false)->assertSee('Dreamy')->assertSee('1,200 listeners · 99,000 plays on Last.fm');
         $this->get("/albums/{$album->id}")->assertOk()
             ->assertSee('Vinyl, LP')->assertSee('★ 8.7 / 10')->assertSeeInOrder(['Credits', 'Producer', 'Pro Ducer'])
             ->assertSee('10 listeners · 20 plays');

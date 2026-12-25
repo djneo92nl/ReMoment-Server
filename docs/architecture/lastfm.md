@@ -1,6 +1,6 @@
 # Last.fm Integration
 
-Scrobbles playback history to Last.fm and enriches artists with bios and similar-artist data pulled from Last.fm's public API.
+Scrobbles playback history to Last.fm. Nothing is read from it: since December 2026 its read calls need a paid Pro subscription (`403`, error 33). ListenBrainz took over, see [metadata-enrichment.md](metadata-enrichment.md#listenbrainz-instead-of-lastfm).
 
 ## Configuration
 
@@ -8,10 +8,10 @@ Scrobbles playback history to Last.fm and enriches artists with bios and similar
 
 | Key | Env var | Required for |
 |-----|---------|---------------|
-| `api_key` | `LASTFM_API_KEY` | Everything — auth, scrobbling, and artist enrichment |
+| `api_key` | `LASTFM_API_KEY` | Auth and scrobbling |
 | `shared_secret` | `LASTFM_SHARED_SECRET` | Authenticated calls only (session auth, `track.scrobble`, `track.updateNowPlaying`) |
 
-Artist enrichment (`EnrichArtistLastfm`) only needs `api_key` — it calls the public `artist.getInfo` method directly and does not require a connected Last.fm account.
+Checked live 2026-12-25 with a free key: `auth.getToken`, `auth.getSession` and `track.updateNowPlaying` are not behind the Pro wall. A real scrobble was **not** tested (no account was connected).
 
 ## Account Connection
 
@@ -26,7 +26,7 @@ Connection status and the connected username are shown at `/settings/lastfm` (`S
 
 ## Signed Requests
 
-`LastfmSessionService::signedRequest(array $params)` is the single entry point for authenticated API calls (used by scrobbling and now-playing updates, not by `EnrichArtistLastfm`). It:
+`LastfmSessionService::signedRequest(array $params)` is the single entry point for authenticated API calls (used by scrobbling and now-playing updates). It:
 
 - Adds `api_key` and, if connected, the stored session key (`sk`)
 - Computes `api_sig` per Last.fm's signing algorithm (sorted params, concatenated, md5'd with the shared secret — `format` is excluded from the signature as required by the API)
@@ -43,17 +43,3 @@ Two jobs, both `ShouldQueue` with `tries = 3` / `backoff = 60`, dispatched from 
 Both no-op silently (no job dispatched to Last.fm) if no account is connected. If `signedRequest` throws, the queue worker retries the job per `tries`/`backoff` before giving up — a non-transient error (e.g. a revoked session key) will still burn all retries, since retryable and permanent Last.fm error codes aren't currently distinguished.
 
 **Per-source switch:** `/settings/lastfm` lists the streaming sources (`ScrobbleSources::STREAMING`: Spotify, Deezer, Tidal, Qobuz); an unchecked source is stored in the setting `lastfm_disabled_sources` (JSON) and its plays (`plays.source_type`) are neither sent as now-playing nor scrobbled, for services that scrobble to Last.fm themselves. Default: all on.
-
-## Artist Enrichment
-
-`EnrichArtistLastfm` (dispatched from `EnrichTrackMetadata::enrichFromLastfm()` the first time a track by a not-yet-enriched artist is played, and from the backfill command below) fetches `artist.getInfo` and stores:
-
-- `bio` — the summary text, with Last.fm's trailing "Read more on Last.fm" link stripped
-- `similar_artists` — a JSON array of similar artist names
-
-Both are stored as `Metadata` rows (`metadatable_type` = Artist, `source` = `lastfm`), keyed so re-running enrichment updates rather than duplicates.
-
-## Backfill
-
-`php artisan library:enrich` (scheduled daily) queues `EnrichArtistLastfm` — and the track and album jobs — for everything that has no `lastfm`-sourced `enriched_at` marker yet, so artists whose live enrichment never fired (e.g. no track of theirs has been played since this feature shipped) or failed are picked up. Idempotent — safe to re-run. Needs `LASTFM_API_KEY`; without it the Last.fm jobs are simply not queued.
-

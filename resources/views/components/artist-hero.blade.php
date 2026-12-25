@@ -28,7 +28,7 @@
         ucfirst((string) $details['type']) ?: null,
         $lifeSpan,
         $country ? ($details['area'] ? $details['area'].', ' : '').$country : null,
-        $details['listeners'] ? number_format($details['listeners']).' listeners · '.number_format($details['playcount']).' scrobbles on Last.fm' : null,
+        $details['listeners'] ? number_format($details['listeners']).' listeners · '.number_format($details['playcount']).' plays on '.\App\Domain\Library\ListenCounts::label($details['listeners_source']) : null,
     ])->filter()->implode(' · ');
 
     // Play follows the selected source and the pinned player, as on the album page: it plays where that player can play the source.

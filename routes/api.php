@@ -201,6 +201,7 @@ Route::post('/devices/{device}/library/play-tracks', [DeviceController::class, '
 Route::post('/devices/{device}/library/play-listening-mode', [DeviceController::class, 'libraryPlayListeningMode']);
 Route::post('/devices/{device}/library/play-similar', [DeviceController::class, 'libraryPlaySimilar']);
 Route::post('/devices/{device}/library/play-daily-mix', [DeviceController::class, 'libraryPlayDailyMix']);
+Route::post('/devices/{device}/library/play-wishlist', [DeviceController::class, 'libraryPlayWishlist']);
 Route::post('/devices/{device}/library/play-journey', [DeviceController::class, 'libraryPlayJourney']);
 Route::post('/devices/{device}/library/play-artist-tour', [DeviceController::class, 'libraryPlayArtistTour']);
 Route::get('/library/journey', [\App\Http\Controllers\Api\LibraryTourController::class, 'journey']);
@@ -235,6 +236,7 @@ Route::delete('/library/wanted-tracks/{wantedTrack}', [LibraryController::class,
 Route::get('/library/catalogue/{catalogue_album}', [LibraryController::class, 'catalogueAlbum']);
 Route::put('/library/catalogue/{catalogue_album}/wanted', [LibraryController::class, 'wantCatalogueAlbum']);
 Route::put('/library/catalogue/{catalogue_album}/ignored', [LibraryController::class, 'ignoreCatalogueAlbum']);
+Route::put('/library/suggested-artists/{suggestedArtist}/dismissed', [LibraryController::class, 'dismissSuggestedArtist']);
 Route::put('/library/artists/{artist}/favorite', [LibraryController::class, 'favoriteArtist']);
 Route::get('/library/tracks', [LibraryController::class, 'tracks']);
 Route::get('/library/albums', [LibraryController::class, 'albums']);

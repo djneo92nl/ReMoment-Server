@@ -4,6 +4,7 @@ namespace App\Domain\Library;
 
 use App\Domain\Artwork\LibraryItemArtwork;
 use App\Domain\Catalogue\CatalogueItems;
+use App\Domain\Catalogue\SuggestedArtists;
 use App\Domain\Profile\Profile;
 use App\Domain\Similar\Embeddings;
 use App\Models\Media\Album;
@@ -33,6 +34,8 @@ use Random\Randomizer;
  */
 final class Discover
 {
+    public const SUGGESTED_ARTISTS = 'suggested_artists';
+
     public const NEW_RELEASES = 'new_releases';
 
     public const MIXES_WELL = 'mixes_well';
@@ -44,13 +47,13 @@ final class Discover
     public const RANDOM_ALBUMS = 'random_albums';
 
     /**
-     * Every section key in shelf order: the daily mix and rediscover shelves, then the picks, new releases last (least interesting).
+     * Every section key in shelf order: the daily mix, artists the library lacks and the rediscover shelves, then the picks, new releases last (least interesting).
      *
      * @return list<string>
      */
     public static function keys(): array
     {
-        return [DailyMix::KEY, ...Rediscover::keys(), self::MIXES_WELL, self::SIMILAR_TRACKS, self::LISTENING_MODES, self::RANDOM_ALBUMS, self::NEW_RELEASES];
+        return [DailyMix::KEY, self::SUGGESTED_ARTISTS, ...Rediscover::keys(), self::MIXES_WELL, self::SIMILAR_TRACKS, self::LISTENING_MODES, self::RANDOM_ALBUMS, self::NEW_RELEASES];
     }
 
     /**
@@ -71,6 +74,10 @@ final class Discover
 
         if ($wanted(DailyMix::KEY)) {
             $sections[] = self::dailyMix($hidden, $now);
+        }
+
+        if ($wanted(self::SUGGESTED_ARTISTS) && $catalogue && Profile::allows('catalogue')) {
+            $sections[] = self::section(self::SUGGESTED_ARTISTS, 'Close to what you play, and not in your library.', 'external_artist', SuggestedArtists::shelf($limit, $now));
         }
 
         foreach (Rediscover::sections() as $key => $section) {
@@ -107,6 +114,7 @@ final class Discover
     {
         return [
             DailyMix::KEY => 'Your daily mix',
+            self::SUGGESTED_ARTISTS => 'Artists you don\'t have yet',
             ...array_map(fn (array $s) => $s['title'], Rediscover::sections()),
             self::MIXES_WELL => 'Mixes well with what you just played',
             self::SIMILAR_TRACKS => 'Because you played something',

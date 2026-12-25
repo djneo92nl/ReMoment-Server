@@ -30,7 +30,7 @@
                             <i class="fa-solid fa-circle-check flex-none text-[11px] text-gray-400 dark:text-gray-600" title="In your library"></i>
                         @endif
                     </p>
-                    <button type="button" wire:click="toggleWant(@js(['title' => $row['name'], 'artist' => $album->artist?->name, 'album' => $album->name, 'image' => null]))" data-test="want-{{ $row['id'] }}"
+                    <button type="button" wire:click="toggleWant(@js(['title' => $row['name'], 'artist' => $album->artist?->name, 'album' => $album->name, 'image' => null, 'spotify_id' => $row['id']]))" data-test="want-{{ $row['id'] }}"
                             aria-label="{{ $wished[$row['id']] ? 'Take off the wishlist' : 'Add to the wishlist' }}" title="{{ $wished[$row['id']] ? 'On the wishlist' : 'Want to buy or rip this song' }}"
                             class="flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm transition-colors hover:bg-gray-100 dark:hover:bg-stone-800 {{ $wished[$row['id']] ? 'text-amber-500' : 'text-gray-300 dark:text-stone-600' }}">
                         <i class="fa-{{ $wished[$row['id']] ? 'solid' : 'regular' }} fa-star"></i>

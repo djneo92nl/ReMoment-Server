@@ -34,7 +34,7 @@ class GlobalSearchSpotifyTest extends TestCase
             ->call('playExternal', 'track', 'track000000AB')
             ->assertSee('Pick a player in the bar below first.')
             ->assertDontSee('Adding')
-            ->call('toggleWant', ['title' => 'Faraway Song', 'artist' => 'Band', 'album' => 'LP', 'image' => null])
+            ->call('toggleWant', ['title' => 'Faraway Song', 'artist' => 'Band', 'album' => 'LP', 'image' => null, 'spotify_id' => 'track000000AB'])
             ->assertSee('On the wishlist');
 
         $this->assertSame(['Faraway Song'], \App\Models\Media\WantedTrack::pluck('title')->all());

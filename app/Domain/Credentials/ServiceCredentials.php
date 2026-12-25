@@ -255,7 +255,7 @@ final class ServiceCredentials
                 id: 'lastfm',
                 label: 'Last.fm',
                 icon: 'fa-brands fa-lastfm',
-                purpose: 'Scrobbling plays and artist, album and track metadata.',
+                purpose: 'Scrobbling your plays.',
                 fields: [
                     new CredentialField('api_key', 'API key', 'lastfm_api_key', 'lastfm.api_key', type: 'password', secret: true, required: true, rules: ['regex:/^[A-Za-z0-9]{16,64}$/']),
                     new CredentialField('shared_secret', 'Shared secret', 'lastfm_shared_secret', 'lastfm.shared_secret', type: 'password', secret: true, required: true, rules: ['regex:/^[A-Za-z0-9]{16,64}$/'], hint: 'Needed for scrobbling and the account login.'),
@@ -272,6 +272,25 @@ final class ServiceCredentials
                 terms: 'Last.fm limits use of its data to non-commercial purposes and asks commercial or research use to contact partners@last.fm first (last.fm/api/tos, checked 2026-10-27).',
                 callbackRoute: 'lastfm.callback',
                 account: ['label' => 'Last.fm account', 'route' => 'settings.lastfm', 'connected' => fn () => app(LastfmSessionService::class)->isConnected()],
+            ),
+            new ServiceDeclaration(
+                id: 'listenbrainz',
+                label: 'ListenBrainz',
+                icon: 'fa-solid fa-headphones',
+                purpose: 'Similar artists, listener counts and tags work without a token. With one: the most played songs on Spotify artist pages, and counts for more of your tracks.',
+                fields: [
+                    new CredentialField('token', 'User token', 'listenbrainz_token', 'metadata.listenbrainz_token', type: 'password', secret: true, required: true),
+                ],
+                baseUrl: 'https://api.listenbrainz.org/1',
+                probes: ['listenbrainz'],
+                link: ['label' => 'listenbrainz.org/settings', 'url' => 'https://listenbrainz.org/settings/'],
+                steps: [
+                    'Log in at listenbrainz.org with a MusicBrainz account (free).',
+                    'Open Settings and copy the User token.',
+                    'Paste it into the field here and save.',
+                    'The counts are fetched again with the next daily enrichment.',
+                ],
+                terms: 'ListenBrainz asks for at most one call a second. It gives its data for free; check listenbrainz.org for what your use allows.',
             ),
             new ServiceDeclaration(
                 id: 'discogs',

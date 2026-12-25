@@ -26,7 +26,7 @@ class Track extends Model
     public const DISPLAY_METADATA = [
         'dlna_url', 'lyrics_plain', 'credits', 'isrc', 'explicit', 'spotify_popularity', 'mbid',
         'mime_type', 'bit_depth', 'sample_rate', 'bitrate', 'channels', 'file_size', 'track_number', 'disc_number',
-        'lastfm_listeners', 'lastfm_playcount',
+        ...\App\Domain\Library\ListenCounts::METADATA,
     ];
 
     protected $table = 'tracks';
@@ -249,8 +249,7 @@ class Track extends Model
             'lyrics_language' => \App\Domain\Lyrics\LyricsAnalysis::language($this),
             'explicit' => ($e = $this->metaValue('explicit')) !== null ? $e === '1' : null,
             'popularity' => $this->metaInt('spotify_popularity'),
-            'listeners' => $this->metaInt('lastfm_listeners'),
-            'playcount' => $this->metaInt('lastfm_playcount'),
+            ...\App\Domain\Library\ListenCounts::of($this),
             'analysis' => $this->sound(),
             'sections' => $sections['sections'] ?? null,
             'sections_reason' => $sections['reason'] ?? null,

@@ -9,7 +9,7 @@
                         <i class="fa-solid {{ $artist ? 'fa-record-vinyl' : 'fa-star' }} mr-1.5"></i>{{ $artist ? 'Discography' : 'Wishlist' }}
                     </h2>
                     <p class="mt-1 text-xs text-gray-400 dark:text-gray-600">
-                        {{ $artist ? 'Albums and EPs from MusicBrainz. Wish for what you want to buy or rip.' : 'Albums you want to buy or rip. A wish closes by itself once the album is in your library as files.' }}
+                        {{ $artist ? 'Albums and EPs from MusicBrainz. Wish for what you want to buy or rip.' : 'Albums and songs you want to buy or rip; listen to them first. A wish closes by itself once you have it as files.' }}
                     </p>
                 </div>
                 @if($artist)
@@ -29,8 +29,17 @@
                     {{ $artist ? 'No entry matches this filter.' : 'Nothing wished for yet. Open an artist and press Want on an album you miss.' }}
                 </p>
             @else
+                @if(!$artist && $notice)<x-alert type="warning" class="mb-4">{{ $notice }}</x-alert>@endif
                 @if($songs !== [])
-                    <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-600">Songs</h3>
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-600">Songs</h3>
+                        @if($spotifyConnected && $spotifySongs > 0)
+                            <div class="flex gap-2">
+                                <x-secondary-button type="button" size="sm" wire:click="playSongs" title="Play the wished songs from Spotify on the pinned player" data-test="play-wishlist"><i class="fa-solid fa-play text-xs text-gray-400 dark:text-gray-500"></i>Play all</x-secondary-button>
+                                <x-secondary-button type="button" size="sm" wire:click="playSongs(true)" title="Shuffle the wished songs from Spotify on the pinned player"><i class="fa-solid fa-shuffle text-xs text-gray-400 dark:text-gray-500"></i>Shuffle</x-secondary-button>
+                            </div>
+                        @endif
+                    </div>
                     <ul class="mb-6 divide-y divide-gray-100 dark:divide-stone-800/70" data-test="wished-songs">
                         @foreach($songs as $song)
                             <li class="flex items-center gap-3 py-2.5">
@@ -40,6 +49,12 @@
                                     <p class="truncate text-xs text-gray-400 dark:text-gray-600">{{ $song['artist'] }}{{ $song['album'] ? ' · '.$song['album'] : '' }}</p>
                                 </div>
                                 @if($song['track_id'])<x-badge variant="info">In your library</x-badge>@endif
+                                @if($song['track_id'] || ($spotifyConnected && $song['spotify_uri']))
+                                    <button type="button" wire:click="playSong({{ $song['id'] }})" aria-label="Play {{ $song['title'] }}" title="Play on the pinned player" data-test="play-song-{{ $song['id'] }}"
+                                            class="flex h-9 w-9 flex-none items-center justify-center rounded-full text-gray-900 transition hover:bg-gray-200 dark:text-gray-100 dark:hover:bg-stone-800"><i class="fa-solid fa-play text-sm"></i></button>
+                                @elseif($spotifyConnected && in_array($song['id'], $notOnSpotify, true))
+                                    <span class="text-xs text-gray-400 dark:text-gray-600">Not found on Spotify</span>
+                                @endif
                                 <button wire:click="removeSong({{ $song['id'] }})" type="button" class="text-xs text-gray-400 underline hover:text-gray-600 dark:text-gray-600" title="Take off the wishlist">Remove</button>
                             </li>
                         @endforeach
@@ -51,22 +66,23 @@
                         @php
                             $libraries = array_values(array_unique(array_filter(array_column($item['availability'], 'library'))));
                             $devicesFor = collect($libraries)->flatMap(fn ($l) => $playsOn[$l] ?? [])->unique()->values();
+                            $url = \App\Domain\Catalogue\CatalogueItems::albumUrl($item);
                             $streamOnly = $item['state'] === 'streamable' && $item['album_id'] === null;
                         @endphp
                         <x-card compact flush class="min-w-0" data-test="catalogue-{{ $item['id'] }}">
                             <div class="aspect-square">
-                                @if($item['album_id'])
-                                    <a href="{{ route('albums.show', $item['album_id']) }}" class="block h-full">
+                                @if($url)
+                                    <a href="{{ $url }}" class="block h-full" aria-label="Open {{ $item['title'] }}">
                                 @endif
                                 <x-artwork-thumb :src="$item['artwork']['proxy_320'] ?? null" :seed="$item['title']" icon="fa-solid fa-compact-disc"
                                                  size="w-full h-full" rounded="rounded-none" class="text-3xl" />
-                                @if($item['album_id'])
+                                @if($url)
                                     </a>
                                 @endif
                             </div>
                             <div class="space-y-1.5 px-2.5 py-2">
                                 <div>
-                                    <p class="truncate text-[13px] font-medium leading-tight text-gray-900 dark:text-gray-100" title="{{ $item['title'] }}">{{ $item['title'] }}</p>
+                                    <p class="truncate text-[13px] font-medium leading-tight text-gray-900 dark:text-gray-100" title="{{ $item['title'] }}">@if($url)<a href="{{ $url }}" class="hover:underline">{{ $item['title'] }}</a>@else{{ $item['title'] }}@endif</p>
                                     <p class="mt-0.5 truncate text-[11px] text-gray-400 dark:text-gray-600">
                                         {{ $artist ? '' : $item['artist']['name'].' · ' }}{{ $item['year'] ?? 'Year unknown' }}{{ $item['type'] === 'ep' ? ' · EP' : '' }}
                                     </p>
@@ -92,7 +108,7 @@
                                     </p>
                                 @endif
 
-                                @if($notice)<p class="text-[11px] text-amber-600 dark:text-amber-400" role="status">{{ $notice }}</p>@endif
+                                @if($artist && $notice)<p class="text-[11px] text-amber-600 dark:text-amber-400" role="status">{{ $notice }}</p>@endif
                                 <div class="flex flex-wrap gap-x-3 gap-y-1 pt-0.5">
                                     @if(!$item['album_id'] || !$item['fulfilled'])
                                         @if($item['wanted'])

@@ -20,7 +20,10 @@ final class WantedTracks
 {
     public const SOURCES = ['history', 'radio', 'manual', 'streaming'];
 
-    public static function wish(string $artist, string $title, ?string $album = null, ?string $imageUrl = null, string $source = 'manual'): WantedTrack
+    /** A Spotify track URI as it is accepted from a page or a client. */
+    public const SPOTIFY_TRACK = '/^spotify:track:[A-Za-z0-9]{1,40}$/D';
+
+    public static function wish(string $artist, string $title, ?string $album = null, ?string $imageUrl = null, string $source = 'manual', ?string $spotifyUri = null): WantedTrack
     {
         $song = WantedTrack::firstOrNew([
             'artist_key' => Normalizer::artist($artist),
@@ -41,9 +44,11 @@ final class WantedTracks
 
         $song->album ??= $album !== null && trim($album) !== '' ? trim($album) : null;
         $song->image_url ??= $imageUrl !== null && trim($imageUrl) !== '' ? trim($imageUrl) : null;
+        $song->spotify_uri ??= preg_match(self::SPOTIFY_TRACK, (string) $spotifyUri) === 1 ? $spotifyUri : null;
         $song->save();
 
         self::refresh($song);
+        WantedTrackSpotify::queueFor($song);
 
         return $song;
     }
@@ -111,6 +116,7 @@ final class WantedTracks
             'title' => $song->title,
             'album' => $song->album,
             'track_id' => $song->track_id,
+            'spotify_uri' => $song->spotify_uri,
             'fulfilled' => $song->fulfilled_at !== null,
             'source' => $song->source,
             'wanted_at' => $song->wanted_at->toIso8601String(),

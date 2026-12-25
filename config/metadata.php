@@ -39,4 +39,7 @@ return [
 
     'discogs_token' => env('DISCOGS_TOKEN'),
 
+    // ListenBrainz user token, optional (listenbrainz.org/settings)
+    'listenbrainz_token' => env('LISTENBRAINZ_TOKEN'),
+
 ];

@@ -194,7 +194,7 @@ class MusicBrainzDetailsTest extends TestCase
         Enrichment::markDone($done, Enrichment::MUSICBRAINZ);
         Album::create(['artist_id' => $artist->id, 'name' => 'No mbid', 'source' => 'dlna']);
 
-        $this->assertSame(3, Enrichment::queueEntities(10), 'artist details, artist AudioDB, album details');
+        $this->assertSame(4, Enrichment::queueEntities(10), 'artist details, artist AudioDB, artist ListenBrainz, album details');
         Queue::assertPushed(EnrichArtistMusicBrainz::class, fn ($job) => $job->artist->is($artist));
         Queue::assertPushed(\App\Jobs\EnrichArtistAudioDb::class);
         Queue::assertPushed(EnrichAlbumMusicBrainz::class, 1);

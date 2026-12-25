@@ -24,11 +24,11 @@ While no device exists, opening `/devices` after signing in sends you to `/setup
 
 **Step 3: set up your library** (can be skipped; not shown in Control). Links to:
 
-- `/settings/dlna`: find DLNA servers and scan them.
+- `/settings/dlna`: find DLNA servers, scan them, or delete one with its library.
 - `/settings/storage`: add folders with your own music as storage locations (`MUSIC_DIR` and `LIBRARY_DIR`) and scan them.
 - Spotify: first enter your own app's Client ID and secret at `/settings/services` (each install uses its own; see [spotify-app-setup.md](../architecture/spotify-app-setup.md)), then connect. Last.fm scrobbling is at `/settings/lastfm`.
 
-All keys for external services (Spotify, Last.fm, Discogs, AcoustID, TheAudioDB, Jellyfin) are entered at `/settings/services`; they are stored encrypted.
+All keys for external services (Spotify, Last.fm, ListenBrainz, Discogs, AcoustID, TheAudioDB, Jellyfin) are entered at `/settings/services`; they are stored encrypted.
 
 ## What to set up next
 

@@ -155,23 +155,6 @@
                     <p class="mt-2 text-xs text-gray-500">Connect Spotify in the settings to change this.</p>
                 @endif
             </div>
-
-            {{-- Last.fm --}}
-            <div class="py-4">
-                <div class="flex items-start justify-between gap-4">
-                    <div class="min-w-0">
-                        <p class="text-sm font-medium text-gray-800 dark:text-gray-200">Last.fm <span class="font-normal text-gray-400">· bio, listeners, similar artists</span></p>
-                        <p class="mt-0.5 truncate text-xs text-gray-500">Looked up as "{{ $mappings['lastfm_name']['value'] }}"{{ $mappings['lastfm_name']['manual'] ? ' · set by you' : '' }}</p>
-                    </div>
-                    @if($mappings['lastfm_name']['manual'])
-                        <button type="button" wire:click="resetMapping('lastfm_name')" class="shrink-0 text-xs text-gray-500 underline hover:text-gray-800 dark:hover:text-gray-300">Reset</button>
-                    @endif
-                </div>
-                <form wire:submit="saveLastfmName" class="mt-3 flex gap-2">
-                    <x-text-input type="text" wire:model="lastfmInput" placeholder="The artist's name on Last.fm" aria-label="Name on Last.fm" class="min-w-0 flex-1" />
-                    <x-secondary-button type="submit">Use</x-secondary-button>
-                </form>
-            </div>
         </div>
 
         <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-5 dark:border-stone-800">

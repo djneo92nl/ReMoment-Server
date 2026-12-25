@@ -62,6 +62,21 @@ class ExternalServicesHealthTest extends TestCase
         $this->assertSame('error', $results['audiodb']['status']);
     }
 
+    public function test_a_free_lastfm_key_that_may_only_scrobble_is_accepted(): void
+    {
+        config(['lastfm.api_key' => 'key', 'lastfm.shared_secret' => 'secret']);
+        \App\Models\Setting::set('lastfm_session_key', 'session');
+        \App\Models\Setting::set('lastfm_username', 'someone');
+        Http::fake(fn ($request) => str_contains($request->url().$request->body(), 'auth.gettoken')
+            ? Http::response(['error' => 13, 'message' => 'Invalid method signature supplied'], 403)
+            : Http::response(['error' => 33, 'message' => 'Pro Required'], 403));
+
+        $results = (new ExternalServices)->refresh(['lastfm_key', 'lastfm_account']);
+
+        $this->assertSame('ok', $results['lastfm_key']['status']);
+        $this->assertSame('ok', $results['lastfm_account']['status']);
+    }
+
     public function test_missing_local_storage_directory_fails(): void
     {
         StorageLocation::create(['name' => 'Music', 'driver' => 'local', 'config' => ['root' => '/nonexistent/path'], 'role' => 'library']);

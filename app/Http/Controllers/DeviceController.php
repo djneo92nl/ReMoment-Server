@@ -143,6 +143,12 @@ class DeviceController extends Controller
         return $this->flashPlayback(fn () => $library->playSpotifyUri($device, SpotifyUri::track($spotifyTrackId)), $device, null);
     }
 
+    /** An artist the library lacks, from the Discover shelf: Spotify's own mix of the artist. */
+    public function playSpotifyArtist(string $spotifyArtistId, Device $device, LibraryPlayback $library)
+    {
+        return $this->flashPlayback(fn () => $library->playExternal($device, 'spotify', 'artist', $spotifyArtistId), $device, null);
+    }
+
     public function standby(Device $device)
     {
         try {

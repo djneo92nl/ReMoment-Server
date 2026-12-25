@@ -49,7 +49,7 @@ class ExternalPagesTest extends TestCase
             ['id' => self::TRK, 'name' => 'Opening Song', 'track_number' => 1, 'disc_number' => 1, 'duration_ms' => 200000, 'artists' => [['name' => 'Band']]],
             ['id' => 'track000000CD', 'name' => 'Closing Song', 'track_number' => 2, 'disc_number' => 1, 'duration_ms' => 180000, 'artists' => [['name' => 'Band']]],
         ], 'next' => null]);
-        // Popular tracks: no Last.fm key in tests, so Spotify's own search for the artist's tracks.
+        // Popular tracks: no ListenBrainz token in tests, so Spotify's own search for the artist's tracks.
         $api->shouldReceive('search')->andReturnUsing(fn ($q, $type) => $type === 'artist'
             ? ['artists' => ['items' => [['id' => self::ART, 'name' => 'Band']]]]
             : ['tracks' => ['items' => [
@@ -58,6 +58,20 @@ class ExternalPagesTest extends TestCase
             ]]]);
 
         return $api;
+    }
+
+    public function test_popular_songs_follow_listenbrainz_when_there_is_a_token(): void
+    {
+        $this->api();
+        config(['metadata.listenbrainz_token' => 'token']);
+        $artist = Artist::create(['name' => 'Band']);
+        \App\Domain\Library\Enrichment::save($artist, 'mbid', 'a74b1b7f-71a5-4011-9441-d0b5e4122711', 'string', 'musicbrainz');
+        Http::fake(['api.listenbrainz.org/*' => Http::response([['recording_name' => 'The Big Hit', 'total_user_count' => 5, 'total_listen_count' => 9], ['recording_name' => 'Not On Spotify', 'total_user_count' => 1, 'total_listen_count' => 1]])]);
+
+        $popular = app(\App\Domain\Availability\SpotifyBrowser::class)->popularTracks(self::ART, 'Band');
+
+        $this->assertSame(['The Big Hit'], array_map(fn ($t) => $t->title, $popular));
+        Http::assertSentCount(1);
     }
 
     public function test_the_album_page_lists_its_tracks_with_play_and_want_and_no_add(): void
@@ -73,7 +87,7 @@ class ExternalPagesTest extends TestCase
         Livewire::test(ExternalAlbum::class, ['albumId' => self::ALB])
             ->assertSee('Band')->assertSee('2 tracks')
             ->call('playExternal', 'album', self::ALB)->assertSee('Pick a player in the bar below first.')
-            ->call('toggleWant', ['title' => 'Closing Song', 'artist' => 'Band', 'album' => 'First Album', 'image' => null])
+            ->call('toggleWant', ['title' => 'Closing Song', 'artist' => 'Band', 'album' => 'First Album', 'image' => null, 'spotify_id' => self::TRK])
             ->assertSee('On the wishlist')
             ->call('toggleWant', ['title' => 'Closing Song', 'artist' => 'Band'])
             ->assertDontSee('On the wishlist');

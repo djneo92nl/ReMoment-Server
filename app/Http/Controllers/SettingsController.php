@@ -6,6 +6,7 @@ use App\Domain\Artwork\SdCardExport;
 use App\Domain\Health\Heartbeat;
 use App\Domain\Health\LibraryReports;
 use App\Domain\Lastfm\ScrobbleSources;
+use App\Domain\Library\DlnaServerRemover;
 use App\Domain\Library\LeadingSource;
 use App\Integrations\Spotify\MusicPlayerDriver as SpotifyDriver;
 use App\Models\Client;
@@ -298,9 +299,24 @@ class SettingsController extends Controller
 
     public function dlnaScan(DlnaServer $server, DlnaLibraryScanner $scanner)
     {
+        if (DlnaServerRemover::isRemoving($server)) {
+            return back()->with('error', "{$server->friendly_name} is being deleted.");
+        }
+
         $count = $scanner->scanServer($server);
 
         return back()->with('success', "Indexed {$count} tracks from {$server->friendly_name}.");
+    }
+
+    public function dlnaDestroy(DlnaServer $server)
+    {
+        if (DlnaServerRemover::isImporting($server)) {
+            return back()->with('error', "An import from {$server->friendly_name} is still running. Cancel it first.");
+        }
+
+        DlnaServerRemover::queue($server);
+
+        return back()->with('success', "Deleting {$server->friendly_name} and its library. This can take a few minutes.");
     }
 
     /** The DLNA server switch and the name its clients show (docs/architecture/import-and-dlna-server.md, part C). */

@@ -65,6 +65,18 @@ return [
     ],
 
     /*
+    | "Artists you don't have yet" (docs/architecture/streaming-discovery.md): how many played artists it starts from and how far back,
+    | how many similar artists of each ListenBrainz answer count and for how many days that answer is kept, and how many suggestions stay.
+    */
+    'suggested_artists' => [
+        'seeds' => 40,
+        'seed_days' => 180,
+        'similar' => 50,
+        'similar_days' => 14,
+        'keep' => 60,
+    ],
+
+    /*
     | Seasonal albums are not suggested out of season. An album counts when its name contains one of `terms` (any case) or it has one
     | of `genres`; `from` and `to` are "MM-DD" and may wrap over the new year. Empty the list to suggest everything all year. An
     | album can also be hidden by hand (the Discover page, the album page).

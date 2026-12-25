@@ -2,13 +2,16 @@
 
 namespace App\Domain\Availability;
 
+use App\Domain\Library\Enrichment;
 use App\Domain\Library\LibraryIdentity;
 use App\Domain\Library\Normalizer;
 use App\Domain\Library\SpotifyCatalog;
 use App\Domain\Library\SpotifyImages;
 use App\Domain\Library\SpotifyUri;
 use App\Domain\Spotify\SpotifyLibraryApi;
-use App\Services\Lastfm\LastfmInfoClient;
+use App\Models\Media\Artist;
+use App\Models\Media\SuggestedArtist;
+use App\Services\ListenBrainz\ListenBrainzClient;
 use App\Services\SpotifyTokenService;
 use Illuminate\Support\Facades\Cache;
 
@@ -167,8 +170,8 @@ final class SpotifyBrowser implements BrowsesExternalCatalogue
     }
 
     /**
-     * Spotify's own top-tracks endpoint is gone (February 2026), so: Last.fm's top tracks for the artist when a Last.fm key is set,
-     * each found on Spotify by name (one search each, cached), else one Spotify search for the artist's tracks. Only tracks of this
+     * Spotify's own top-tracks endpoint is gone (February 2026), so: ListenBrainz' most played songs of the artist when a ListenBrainz token is
+     * set and we know the artist's MusicBrainz id, each found on Spotify by name (one search each, cached), else one Spotify search for the artist's tracks. Only tracks of this
      * Spotify artist count. Cached for six hours.
      */
     public function popularTracks(string $artistId, string $artistName, int $limit = 10): array
@@ -178,6 +181,19 @@ final class SpotifyBrowser implements BrowsesExternalCatalogue
         return array_map(fn (array $t) => $this->item('track', $t), $raw);
     }
 
+    /** The artist's MusicBrainz id when the library or the suggestions know it. Another artist of the same name does no harm: only tracks of this Spotify artist count. */
+    private function mbidOf(string $artistId, string $artistName): ?string
+    {
+        if (!ListenBrainzClient::hasToken()) {
+            return null;
+        }
+
+        $artist = Artist::where('name_key', Normalizer::artist($artistName))->first();
+        $mbid = ($artist ? Enrichment::mbid($artist) : null) ?? SuggestedArtist::where('spotify_id', $artistId)->value('mbid');
+
+        return ListenBrainzClient::isMbid($mbid) ? strtolower($mbid) : null;
+    }
+
     /** @return list<array<string, mixed>> raw Spotify track objects */
     private function findPopular(string $artistId, string $artistName, int $limit): array
     {
@@ -185,9 +201,9 @@ final class SpotifyBrowser implements BrowsesExternalCatalogue
         $byArtist = fn (array $t) => collect($t['artists'] ?? [])->contains(fn ($a) => ($a['id'] ?? null) === $artistId);
         $found = [];
 
-        if (LastfmInfoClient::enabled()) {
+        if ($mbid = $this->mbidOf($artistId, $artistName)) {
             try {
-                $names = array_column(app(LastfmInfoClient::class)->get('artist.gettoptracks', ['artist' => $artistName, 'limit' => $limit + 5])['toptracks']['track'] ?? [], 'name');
+                $names = collect(app(ListenBrainzClient::class)->topRecordings($mbid))->pluck('name')->unique(Normalizer::track(...))->take($limit + 5)->all();
             } catch (\Throwable) {
                 $names = [];
             }

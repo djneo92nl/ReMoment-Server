@@ -17,7 +17,7 @@
             <option value="name" @selected($sort === 'name')>Album A–Z</option>
             <option value="artist" @selected($sort === 'artist')>Artist A–Z</option>
             <option value="rating" @selected($sort === 'rating')>Highest rated</option>
-            <option value="listeners" @selected($sort === 'listeners')>Most listened (Last.fm)</option>
+            <option value="listeners" @selected($sort === 'listeners')>Most listened (ListenBrainz)</option>
         </x-select>
         @if($filters['genres']->isNotEmpty())
             <x-select name="genre" onchange="this.form.submit()">

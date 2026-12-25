@@ -41,7 +41,7 @@
                                 <p class="truncate text-sm text-gray-900 dark:text-gray-100">{{ $track->title }}@if($track->libraryId) <i class="fa-solid fa-circle-check ml-1 text-[11px] text-gray-400 dark:text-gray-600" title="In your library"></i>@endif</p>
                                 <p class="truncate text-xs text-gray-400 dark:text-gray-600">{{ $track->artist }}</p>
                             </div>
-                            <button type="button" wire:click="toggleWant(@js(['title' => $track->title, 'artist' => $track->artist, 'album' => null, 'image' => $track->image]))" data-test="want-{{ $track->id }}"
+                            <button type="button" wire:click="toggleWant(@js(['title' => $track->title, 'artist' => $track->artist, 'album' => null, 'image' => $track->image, 'spotify_id' => $track->id]))" data-test="want-{{ $track->id }}"
                                     aria-label="{{ $wished[$track->id] ? 'Take off the wishlist' : 'Add to the wishlist' }}" title="{{ $wished[$track->id] ? 'On the wishlist' : 'Want to buy or rip this song' }}"
                                     class="flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm transition-colors hover:bg-gray-100 dark:hover:bg-stone-800 {{ $wished[$track->id] ? 'text-amber-500' : 'text-gray-300 dark:text-stone-600' }}">
                                 <i class="fa-{{ $wished[$track->id] ? 'solid' : 'regular' }} fa-star"></i>

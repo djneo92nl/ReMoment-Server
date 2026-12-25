@@ -7,6 +7,7 @@ use App\Domain\Artwork\LibraryArtwork;
 use App\Domain\Artwork\LibraryItemArtwork;
 use App\Domain\Artwork\PlaylistArtwork;
 use App\Domain\Catalogue\CatalogueItems;
+use App\Domain\Catalogue\SuggestedArtists;
 use App\Domain\Catalogue\WantedTracks;
 use App\Domain\Health\LibraryReports;
 use App\Domain\Library\AlbumKind;
@@ -41,6 +42,7 @@ use App\Models\Media\Artist;
 use App\Models\Media\CatalogueAlbum;
 use App\Models\Media\Genre;
 use App\Models\Media\Playlist;
+use App\Models\Media\SuggestedArtist;
 use App\Models\Media\Track;
 use App\Models\Media\WantedTrack;
 use App\Models\Play;
@@ -471,11 +473,12 @@ class LibraryController extends Controller
             'album' => ['nullable', 'string', 'max:255'],
             'image_url' => ['nullable', 'string', 'max:2000'],
             'source' => ['nullable', 'in:'.implode(',', WantedTracks::SOURCES)],
+            'spotify_uri' => ['nullable', 'string', 'regex:'.WantedTracks::SPOTIFY_TRACK],
         ]);
         $this->refuseClients($request);
 
         $existed = WantedTrack::where('artist_key', Normalizer::artist($data['artist']))->where('title_key', Normalizer::track($data['title']))->exists();
-        $song = WantedTracks::wish($data['artist'], $data['title'], $data['album'] ?? null, $data['image_url'] ?? null, $data['source'] ?? 'manual');
+        $song = WantedTracks::wish($data['artist'], $data['title'], $data['album'] ?? null, $data['image_url'] ?? null, $data['source'] ?? 'manual', $data['spotify_uri'] ?? null);
 
         return response()->json(WantedTracks::item($song), $existed ? 200 : 201);
     }
@@ -511,6 +514,16 @@ class LibraryController extends Controller
         $catalogueAlbum->save();
 
         return response()->json(['ignored' => $catalogueAlbum->ignored_at !== null, 'canonical_id' => $catalogueAlbum->id]);
+    }
+
+    /** "Not interested" in an artist of the `suggested_artists` Discover shelf, or shows it again. */
+    public function dismissSuggestedArtist(Request $request, SuggestedArtist $suggestedArtist): JsonResponse
+    {
+        $request->validate(['dismissed' => ['required', 'boolean']]);
+        $this->refuseClients($request);
+        SuggestedArtists::dismiss($suggestedArtist, $request->boolean('dismissed'));
+
+        return response()->json(['dismissed' => $suggestedArtist->dismissed_at !== null]);
     }
 
     private function deviceOf(Request $request): ?Device
@@ -566,6 +579,8 @@ class LibraryController extends Controller
             'favorite' => $track->favorited_at !== null,
             'plays' => $trackPlays[$track->id]['plays'],
             'last_played_at' => $trackPlays[$track->id]['last_played_at'],
+            'number' => $track->metaInt('track_number') ?: null,
+            'disc' => $track->metaInt('disc_number') ?: null,
             'details' => $track->details(),
         ])->values();
 

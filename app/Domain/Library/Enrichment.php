@@ -4,12 +4,10 @@ namespace App\Domain\Library;
 
 use App\Jobs\EnrichAlbumAudioDb;
 use App\Jobs\EnrichAlbumDiscogs;
-use App\Jobs\EnrichAlbumLastfm;
 use App\Jobs\EnrichAlbumMusicBrainz;
 use App\Jobs\EnrichArtistAudioDb;
-use App\Jobs\EnrichArtistLastfm;
+use App\Jobs\EnrichArtistListenBrainz;
 use App\Jobs\EnrichArtistMusicBrainz;
-use App\Jobs\EnrichTrackLastfm;
 use App\Jobs\EnrichTrackLyrics;
 use App\Jobs\EnrichTrackMusicBrainz;
 use App\Jobs\EnrichTrackSpotify;
@@ -18,7 +16,6 @@ use App\Models\Media\Artist;
 use App\Models\Media\Metadata;
 use App\Models\Media\Track;
 use App\Services\Discogs\DiscogsClient;
-use App\Services\Lastfm\LastfmInfoClient;
 use App\Services\SpotifyTokenService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -26,7 +23,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Per-source enrichment bookkeeping for the metadata around tracks.
  *
- * Every source (musicbrainz, lrclib, spotify, lastfm) is its own queued job and records its own
+ * Every source (musicbrainz, lrclib, spotify, listenbrainz ...) is its own queued job and records its own
  * `enriched_at` marker once it has *finished* (a "no match" counts, a failure doesn't), so a failing
  * source is retried without redoing the others. Tracks marked by the old single-job pipeline
  * (`enriched_at` from source `system`) count as done for every source.
@@ -39,6 +36,9 @@ class Enrichment
 
     public const SPOTIFY = 'spotify';
 
+    public const LISTENBRAINZ = 'listenbrainz';
+
+    /** Not read any more (its API answers `403 Pro Required` to free keys since December 2026); what it gave before is kept and still shown. */
     public const LASTFM = 'lastfm';
 
     public const AUDIODB = 'audiodb';
@@ -119,18 +119,8 @@ class Enrichment
             ->exists();
     }
 
-    /** Last.fm's `listeners` and `playcount` (artist stats, or the track/album info itself). */
-    public static function saveStats(Model $model, array $info): void
-    {
-        foreach (['listeners', 'playcount'] as $stat) {
-            if (isset($info[$stat]) && is_numeric($info[$stat])) {
-                self::save($model, 'lastfm_'.$stat, (string) (int) $info[$stat], 'int', self::LASTFM);
-            }
-        }
-    }
-
     /**
-     * Free-form tags (Last.fm), cleaned to the names GenreNormalizer accepts and kept as `tags`. They are no
+     * Free-form tags (MusicBrainz, through ListenBrainz), cleaned to the names GenreNormalizer accepts and kept as `tags`. They are no
      * genres, so they only stand in as the record's genres while it has none.
      *
      * @param  list<string>  $tags  most popular first
@@ -248,7 +238,7 @@ class Enrichment
         return self::dispatchUndone($artist, array_filter([
             self::MUSICBRAINZ => $hasMbid ? new EnrichArtistMusicBrainz($artist) : null,
             self::AUDIODB => $hasMbid ? new EnrichArtistAudioDb($artist) : null,
-            self::LASTFM => LastfmInfoClient::enabled() ? new EnrichArtistLastfm($artist) : null,
+            self::LISTENBRAINZ => $hasMbid ? new EnrichArtistListenBrainz($artist) : null,
         ]));
     }
 
@@ -260,7 +250,6 @@ class Enrichment
         return self::dispatchUndone($album, array_filter([
             self::MUSICBRAINZ => self::hasMeta($album, 'mbid', self::MUSICBRAINZ) ? new EnrichAlbumMusicBrainz($album) : null,
             self::AUDIODB => self::hasMeta($album, 'release_group_mbid') ? new EnrichAlbumAudioDb($album) : null,
-            self::LASTFM => $eligible && LastfmInfoClient::enabled() ? new EnrichAlbumLastfm($album) : null,
             self::DISCOGS => $eligible && DiscogsClient::enabled() ? new EnrichAlbumDiscogs($album) : null,
         ]));
     }
@@ -327,11 +316,7 @@ class Enrichment
         return Artist::query()
             ->whereRaw('lower(name) != ?', [strtolower(self::UNKNOWN_ARTIST)])
             ->where(function (Builder $q) use ($notDone, $hasMbid) {
-                $q->where(fn (Builder $a) => $a->where($hasMbid)->where(fn (Builder $b) => $b->where($notDone(self::MUSICBRAINZ))->orWhere($notDone(self::AUDIODB))));
-
-                if (LastfmInfoClient::enabled()) {
-                    $q->orWhere($notDone(self::LASTFM));
-                }
+                $q->where(fn (Builder $a) => $a->where($hasMbid)->where(fn (Builder $b) => $b->where($notDone(self::MUSICBRAINZ))->orWhere($notDone(self::AUDIODB))->orWhere($notDone(self::LISTENBRAINZ))));
             });
     }
 
@@ -351,9 +336,6 @@ class Enrichment
                         ->whereHas('metadata', fn ($m) => $m->where('key', 'release_group_mbid'))
                         ->where($notDone(self::AUDIODB)));
 
-                if (LastfmInfoClient::enabled()) {
-                    $q->orWhere($notDone(self::LASTFM));
-                }
                 if (DiscogsClient::enabled()) {
                     $q->orWhere($notDone(self::DISCOGS));
                 }
@@ -376,9 +358,6 @@ class Enrichment
                 if (self::spotifyConnected()) {
                     $q->orWhere(fn (Builder $s) => $s->where('source', 'spotify')->where($missing(self::SPOTIFY)));
                 }
-                if (LastfmInfoClient::enabled()) {
-                    $q->orWhere($missing(self::LASTFM));
-                }
             });
     }
 
@@ -392,10 +371,6 @@ class Enrichment
 
         if ($track->source === 'spotify' && self::spotifyConnected()) {
             $jobs[self::SPOTIFY] = new EnrichTrackSpotify($track);
-        }
-
-        if (LastfmInfoClient::enabled()) {
-            $jobs[self::LASTFM] = new EnrichTrackLastfm($track);
         }
 
         return $jobs;

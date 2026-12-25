@@ -7,11 +7,13 @@ use App\Jobs\AnalyzeAudioFile;
 use App\Jobs\AnalyzeTrackDeep;
 use App\Jobs\BuildSdCardExport;
 use App\Jobs\ExportLibrarySelection;
+use App\Jobs\FetchListenCounts;
 use App\Jobs\PollRadioTitle;
 use App\Jobs\PrepareSyncArtifact;
 use App\Jobs\ProcessArtwork;
 use App\Jobs\ProcessLibraryUpload;
 use App\Jobs\RefreshPodcast;
+use App\Jobs\RemoveDlnaServer;
 use App\Jobs\ReportRadioClick;
 use App\Jobs\RestoreAfterAnnouncement;
 use App\Jobs\RunScene;
@@ -118,6 +120,8 @@ class QueueWorkerConfigTest extends TestCase
             PrepareSyncArtifact::class => fn () => new PrepareSyncArtifact('f', []),
             SyncFollower::class => fn () => new SyncFollower(1, 1, 'play'),
             SendAlertPush::class => fn () => new SendAlertPush(1, 'critical'),
+            FetchListenCounts::class => fn () => new FetchListenCounts,
+            RemoveDlnaServer::class => fn () => new RemoveDlnaServer(1),
             PollRadioTitle::class => fn () => new PollRadioTitle(1),
             RestoreAfterAnnouncement::class => fn () => new RestoreAfterAnnouncement(1, 'r'),
             ReportRadioClick::class => fn () => new ReportRadioClick('u'),

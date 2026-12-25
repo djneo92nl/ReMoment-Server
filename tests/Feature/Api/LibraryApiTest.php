@@ -396,6 +396,24 @@ class LibraryApiTest extends TestCase
             ]);
     }
 
+    public function test_album_tracks_carry_their_own_number(): void
+    {
+        $album = $this->album($this->artist('The Weeknd'), 'Starboy', '2016-11-25');
+        // Track 1 is not in the library; one track has no position and one is tagged 0.
+        foreach ([['Untagged', []], ['Zero', ['track_number' => 0]], ['False Alarm', ['track_number' => 3, 'disc_number' => 1]], ['Party Monster', ['track_number' => 2, 'disc_number' => 1]]] as [$name, $position]) {
+            $track = $this->track($album, $name);
+            foreach ($position as $key => $value) {
+                $track->metadata()->create(['key' => $key, 'value' => (string) $value, 'type' => 'int', 'source' => 'files']);
+            }
+        }
+
+        $this->getJson("/api/library/albums/{$album->id}")
+            ->assertOk()
+            ->assertJsonPath('tracks.*.name', ['Party Monster', 'False Alarm', 'Untagged', 'Zero'])
+            ->assertJsonPath('tracks.*.number', [2, 3, null, null])
+            ->assertJsonPath('tracks.*.disc', [1, 1, null, null]);
+    }
+
     public function test_album_detail(): void
     {
         $artist = $this->artist('Muse');
@@ -422,12 +440,12 @@ class LibraryApiTest extends TestCase
                     'release_date' => null, 'country' => null, 'track_count' => null, 'disc_count' => null,
                     'summary' => null, 'wikipedia_url' => null, 'format' => null, 'mood' => null, 'style' => null,
                     'theme' => null, 'rating' => null, 'tags' => [], 'credits' => [], 'discogs_url' => null,
-                    'listeners' => null, 'playcount' => null,
+                    'listeners' => null, 'playcount' => null, 'listeners_source' => null,
                 ],
                 'playable' => true,
                 'tracks' => [
-                    ['id' => $one->id, 'name' => 'Intro', 'duration' => 200, 'playable' => true, 'favorite' => false, 'plays' => 0, 'last_played_at' => null, 'details' => ['genres' => [], 'quality' => null, 'credits' => [], 'isrc' => null, 'lyrics_language' => null, 'explicit' => null, 'popularity' => null, 'listeners' => null, 'playcount' => null, 'analysis' => null, 'sections' => null, 'sections_reason' => null, 'stems' => null, 'vocal_ratio' => null, 'instrumental' => null, 'mood_curve' => null]],
-                    ['id' => $two->id, 'name' => 'Apocalypse Please', 'duration' => 200, 'playable' => false, 'favorite' => false, 'plays' => 0, 'last_played_at' => null, 'details' => ['genres' => [], 'quality' => null, 'credits' => [], 'isrc' => null, 'lyrics_language' => null, 'explicit' => null, 'popularity' => null, 'listeners' => null, 'playcount' => null, 'analysis' => null, 'sections' => null, 'sections_reason' => null, 'stems' => null, 'vocal_ratio' => null, 'instrumental' => null, 'mood_curve' => null]],
+                    ['id' => $one->id, 'name' => 'Intro', 'duration' => 200, 'playable' => true, 'favorite' => false, 'plays' => 0, 'last_played_at' => null, 'number' => null, 'disc' => null, 'details' => ['genres' => [], 'quality' => null, 'credits' => [], 'isrc' => null, 'lyrics_language' => null, 'explicit' => null, 'popularity' => null, 'listeners' => null, 'playcount' => null, 'listeners_source' => null, 'analysis' => null, 'sections' => null, 'sections_reason' => null, 'stems' => null, 'vocal_ratio' => null, 'instrumental' => null, 'mood_curve' => null]],
+                    ['id' => $two->id, 'name' => 'Apocalypse Please', 'duration' => 200, 'playable' => false, 'favorite' => false, 'plays' => 0, 'last_played_at' => null, 'number' => null, 'disc' => null, 'details' => ['genres' => [], 'quality' => null, 'credits' => [], 'isrc' => null, 'lyrics_language' => null, 'explicit' => null, 'popularity' => null, 'listeners' => null, 'playcount' => null, 'listeners_source' => null, 'analysis' => null, 'sections' => null, 'sections_reason' => null, 'stems' => null, 'vocal_ratio' => null, 'instrumental' => null, 'mood_curve' => null]],
                 ],
             ]);
 

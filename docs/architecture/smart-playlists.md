@@ -42,7 +42,7 @@ A smart playlist with `kind = mood` is a **mood**: always read from the Local li
 | `artist`, `title` | name contains / does not contain |
 | `country` | `country` metadata of the artist or album (MusicBrainz) |
 | `label`, `release_type` | album metadata (MusicBrainz) |
-| `tag` | Last.fm `tags` metadata of the track, album or artist |
+| `tag` | `tags` metadata (MusicBrainz tags, earlier ones from Last.fm) of the track, album or artist |
 | `source` | available from `dlna` / `spotify` (`LibrarySources::availableFrom`) |
 | `favorite` | the album or the artist is favorited |
 | `explicit`, `lossless` | track metadata (`explicit`, `mime_type` of FLAC/WAV/AIFF) |

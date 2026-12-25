@@ -1746,6 +1746,7 @@ paths:
                 album: { type: string, nullable: true }
                 image_url: { type: string, nullable: true }
                 source: { type: string, enum: [history, radio, manual, streaming] }
+                spotify_uri: { type: string, description: 'The `spotify:track:` URI when the song was found on Spotify; without it the server looks the song up.' }
       responses:
         "200":
           description: Already wished
@@ -1774,6 +1775,33 @@ paths:
                 type: object
                 properties:
                   status: { type: string, enum: [ok] }
+        "403": { description: Forbidden for client devices }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /library/suggested-artists/{id}/dismissed:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Library]
+      operationId: dismissSuggestedArtist
+      description: "\"Not interested\" in an artist of the `suggested_artists` Discover shelf (household-wide), or shows it again."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dismissed]
+              properties:
+                dismissed: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dismissed: { type: boolean }
         "403": { description: Forbidden for client devices }
         "404": { $ref: "#/components/responses/NotFound" }
   /library/catalogue/{id}:
@@ -3629,6 +3657,35 @@ paths:
                 properties:
                   status: { type: string, example: ok }
                   queued: { type: integer }
+        "422": { $ref: "#/components/responses/DeviceError" }
+  /devices/{device}/library/play-wishlist:
+    parameters: [{ $ref: "#/components/parameters/device" }]
+    post:
+      tags: [Library playback]
+      summary: Listen to the wished songs
+      operationId: playWishlist
+      description: "Plays the open wished songs that Spotify has, newest first, as one Spotify queue of at most 100, or with `song_id` one of them (the library's copy when the device plays it, else Spotify). `skipped` counts the wishes left out: not found on Spotify, or past the 100. Playing never closes a wish. Not available to client devices. 422 `not_playable` when nothing can play. See docs/api/availability.md."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                song_id: { type: integer, description: "Only this wished song (`WantedSong.id`)" }
+                shuffle: { type: boolean, default: false }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  queued: { type: integer }
+                  skipped: { type: integer }
+        "403": { description: Forbidden for client devices }
         "422": { $ref: "#/components/responses/DeviceError" }
   /devices/{device}/library/play-journey:
     parameters: [{ $ref: "#/components/parameters/device" }]
@@ -9976,8 +10033,9 @@ components:
         lyrics_language: { type: string, nullable: true, example: nl, description: "ISO 639-1 code detected locally from the stored lyrics; null when there are none or the language could not be told" }
         explicit: { type: boolean, nullable: true, description: "From the source (Spotify) or, when it gave none, a guess from the lyrics; true or null, never a guessed false" }
         popularity: { type: integer, nullable: true, description: "Spotify, 0 to 100" }
-        listeners: { type: integer, nullable: true, description: Last.fm }
-        playcount: { type: integer, nullable: true, description: Last.fm }
+        listeners: { type: integer, nullable: true, description: "People who listened, on the service in listeners_source" }
+        playcount: { type: integer, nullable: true, description: Plays on the service in listeners_source }
+        listeners_source: { type: string, nullable: true, enum: [listenbrainz, lastfm, null], description: "Where both numbers come from. Never compare numbers of different sources." }
         analysis:
           allOf: [{ $ref: "#/components/schemas/TrackAnalysis" }]
           nullable: true
@@ -10715,6 +10773,7 @@ components:
         title: { type: string }
         album: { type: string, nullable: true }
         track_id: { type: integer, nullable: true, description: 'The library track of the song, when there is one.' }
+        spotify_uri: { type: string, nullable: true, example: 'spotify:track:4uLU6hMCjMI75M1A2tKUQC', description: 'Where the song can be listened to; null while it was not looked up or not found.' }
         fulfilled: { type: boolean, description: 'The library track has an own file or a DLNA copy: the wish is closed.' }
         source: { type: string, enum: [history, radio, manual, streaming] }
         wanted_at: { type: string, format: date-time }
@@ -10764,7 +10823,7 @@ components:
         details:
           type: object
           additionalProperties: true
-          description: "bio, wikipedia_url, links, images, mood, style, tags, listeners, playcount, fanart (processed artwork object with proxy_bg backdrops, or null) … all may be null; see docs/api/library.md"
+          description: "bio, wikipedia_url, links, images, mood, style, tags, listeners, playcount, listeners_source (listenbrainz or lastfm), fanart (processed artwork object with proxy_bg backdrops, or null) … all may be null; see docs/api/library.md"
         source: { type: string, enum: [files, dlna, spotify], nullable: true, description: The library the albums are from. }
         sources:
           type: array
@@ -10782,7 +10841,7 @@ components:
           items: { $ref: "#/components/schemas/CatalogueItem" }
         related_artists:
           type: array
-          description: "Last.fm similar artists that exist in the library (only those with albums), most relevant first, at most 12. Empty while Last.fm has not been read for the artist. `artwork` is null while the cover is processed."
+          description: "Similar artists (ListenBrainz, else earlier Last.fm data) that exist in the library (only those with albums), most relevant first, at most 12. Empty while no source has been read for the artist. `artwork` is null while the cover is processed."
           items:
             type: object
             properties:
@@ -10836,6 +10895,8 @@ components:
               favorite: { type: boolean }
               plays: { type: integer, description: "Plays logged of this track; 0 when never played" }
               last_played_at: { type: string, format: date-time, nullable: true }
+              number: { type: integer, nullable: true, description: "Track number on its disc, from the tags; null when the track has none. Show this, not the row's place: the library may lack tracks." }
+              disc: { type: integer, nullable: true, description: "Disc number, from the tags; null when the track has none" }
               details: { $ref: "#/components/schemas/TrackDetails" }
     PlaylistDetail:
       type: object
@@ -10898,12 +10959,12 @@ components:
               missing_locally: { type: boolean, description: "Local mode only: the track has no copy in the Local library (not playable)" }
     DiscoverSection:
       type: object
-      description: One Discover shelf. `items` are AlbumItem, ArtistItem, SearchTrack, CatalogueItem or a listening mode according to `kind`, each with a `reason`.
+      description: One Discover shelf. `items` are AlbumItem, ArtistItem, SearchTrack, CatalogueItem, a listening mode or an artist the library lacks (`external_artist`) according to `kind`, each with a `reason`.
       properties:
         key: { type: string, example: forgotten_favorites }
         title: { type: string, example: Forgotten favorites }
         description: { type: string, description: "What the shelf is, in one sentence" }
-        kind: { type: string, enum: [album, artist, track, catalogue, mode] }
+        kind: { type: string, enum: [album, artist, track, catalogue, mode, external_artist], description: "More kinds may come: skip one you do not know." }
         seed:
           type: object
           description: "`mixes_well` only: the analysed track the tracks mix well with"
@@ -10917,7 +10978,7 @@ components:
           type: array
           items:
             type: object
-            description: "The item of the section's kind plus `reason`. Rediscover items add `last_played_at` (null when never played), `play_days` (albums, artists) or `plays` (tracks) and `favorite`; `mixes_well` tracks add bpm, camelot, key_relation, tempo_relation and tempo_diff_percent like mixes-with; `new_releases` items are CatalogueItem plus release_date."
+            description: "The item of the section's kind plus `reason`. Rediscover items add `last_played_at` (null when never played), `play_days` (albums, artists) or `plays` (tracks) and `favorite`; `mixes_well` tracks add bpm, camelot, key_relation, tempo_relation and tempo_diff_percent like mixes-with; `new_releases` items are CatalogueItem plus release_date; `external_artist` items have name, artwork, spotify_id (null when Spotify lacks the artist or is not connected) and lastfm_url, and their `id` is a suggestion's, not a library artist's."
             properties:
               id: { type: integer }
               reason: { type: string, example: "Favorite, played on 5 days, last played 1 year ago" }
