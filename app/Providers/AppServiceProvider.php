@@ -122,9 +122,10 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(MultiRoomUpdated::class, UpdateDeviceCache::class);
         Event::listen(MultiRoomUpdated::class, PublishMultiRoomToMqtt::class);
-        Event::listen(DeviceStateChanged::class, \App\Listeners\Device\RecordDeviceEvent::class);
+        // The state goes out first: RecordDeviceEvent recomputes the health of the whole fleet, which takes seconds.
         Event::listen(DeviceStateChanged::class, PublishStateToMqtt::class);
         Event::listen(DeviceStateChanged::class, SyncNowPlayingDataWithState::class);
+        Event::listen(DeviceStateChanged::class, \App\Listeners\Device\RecordDeviceEvent::class);
         Event::listen(DeviceStateChanged::class, SwitchToDefaultSource::class);
         Event::listen(DeviceStateChanged::class, TrackSubDeviceLinks::class);
         Event::listen(DeviceStateChanged::class, SyncGroupMirror::class);

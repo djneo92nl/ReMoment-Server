@@ -82,13 +82,23 @@ class MqttService
             $client = new MqttClient(
                 config('mqtt.host'),
                 config('mqtt.port'),
-                config('mqtt.client_id').'-'.getmypid(),
+                $this->clientId(),
             );
             $client->connect((new ConnectionSettings)->setKeepAliveInterval(self::KEEP_ALIVE_SECONDS));
             $this->client = $client;
         }
 
         return $this->client;
+    }
+
+    /**
+     * Unique per connection. The pid alone is not: FrankenPHP serves every request from threads of one process, and
+     * a broker drops the older of two connections with the same id. The QoS 0 publish that followed on the dropped
+     * one was lost without an error, which left a retained topic (`/state`) on its previous value.
+     */
+    protected function clientId(): string
+    {
+        return config('mqtt.client_id').'-'.getmypid().'-'.bin2hex(random_bytes(4));
     }
 
     public function __destruct()

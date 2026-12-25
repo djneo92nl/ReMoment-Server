@@ -12,8 +12,11 @@ use App\Events\Device\NowPlayingUpdated;
 use App\Events\Device\ProgressUpdated;
 use App\Events\Device\VolumeUpdated;
 use App\Models\Device;
+use App\Services\MqttService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\Support\FakeBareDriver;
+use Tests\Support\FakeMqttService;
 use Tests\TestCase;
 
 class LiveUpdatesMqttTest extends TestCase
@@ -64,6 +67,66 @@ class LiveUpdatesMqttTest extends TestCase
             ['{"state":"playing"}', '{"state":"paused"}'],
             array_column($this->statePublishes(), 'message')
         );
+    }
+
+    public function test_state_goes_out_before_the_slow_status_and_fleet_summary(): void
+    {
+        DeviceCache::updateState(7, State::Playing);
+
+        $topics = $this->mqtt->topics();
+        $this->assertContains('remoment/player/7/status', $topics);
+        $this->assertLessThan(array_search('remoment/player/7/status', $topics), array_search('remoment/player/7/state', $topics));
+    }
+
+    public function test_a_state_overtaken_by_another_process_does_not_stay_retained(): void
+    {
+        // The other process stores and publishes "playing" while this one is still publishing "standby".
+        $this->mqtt = new class extends FakeMqttService
+        {
+            public function publish(string $topic, string $message, int $qualityOfService = 0, bool $retain = false): void
+            {
+                if ($message === '{"state":"standby"}') {
+                    Cache::put('device:7:state', State::Playing->value, 60);
+                    parent::publish($topic, '{"state":"playing"}', $qualityOfService, $retain);
+                }
+                parent::publish($topic, $message, $qualityOfService, $retain);
+            }
+        };
+        $this->app->instance(MqttService::class, $this->mqtt);
+
+        DeviceCache::updateState(7, State::Standby);
+
+        $this->assertSame(State::Playing, DeviceCache::getState(7));
+        $this->assertSame(
+            ['{"state":"playing"}', '{"state":"standby"}', '{"state":"playing"}'],
+            array_column($this->statePublishes(), 'message')
+        );
+    }
+
+    public function test_connections_of_one_process_have_their_own_client_id(): void
+    {
+        // FrankenPHP threads share a pid; the broker drops the older of two connections with the same id.
+        $id = fn () => (new \ReflectionMethod(MqttService::class, 'clientId'))->invoke(new MqttService);
+
+        $this->assertNotSame($id(), $id());
+    }
+
+    public function test_state_agrees_with_the_api_and_status_after_a_player_drops_and_reconnects_while_playing(): void
+    {
+        $player = $this->postJson('/api/players/register', ['name' => 'Phone', 'kind' => 'web'])->json();
+        $id = $player['device_id'];
+        $report = fn (string $state) => $this->putJson("/api/players/{$player['player_token']}/state", ['state' => $state, 'position' => 5])->assertOk();
+
+        $report('playing');
+        DeviceCache::markUnreachable($id);
+        $this->postJson('/api/players/register', ['name' => 'Phone', 'kind' => 'web', 'token' => $player['player_token']])->assertCreated();
+        $report('stopped');
+        $report('playing');
+
+        $last = fn (string $topic) => json_decode((string) collect($this->messagesOn("remoment/player/{$id}/{$topic}"))->last(), true)['state'];
+        $this->assertSame('playing', $this->getJson("/api/devices/{$id}/status")->json('data.state'));
+        $this->assertSame('playing', $last('status'));
+        $this->assertSame('playing', $last('state'));
     }
 
     public function test_volume_changes_publish_once_per_level(): void
